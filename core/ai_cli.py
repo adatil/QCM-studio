@@ -108,8 +108,7 @@ def _run(cmd, *, engine, timeout, cwd, input_text=None):
         proc = subprocess.run(
             cmd,
             input=input_text,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             errors="replace",
             cwd=cwd,
@@ -131,15 +130,16 @@ def run_claude(prompt, *, timeout=DEFAULT_TIMEOUT_S, read_dirs=(), cwd=None, str
 
     read_dirs vide : aucun outil (prompt passé par stdin, `--tools ""`).
     read_dirs non vide : outil Read uniquement, limité à ces dossiers.
+    Dans les deux cas le prompt passe par stdin (jamais visible dans la liste des processus).
     """
     cli = get_claude_cli_path()
     if not cli_available(cli):
         raise FileNotFoundError(f"L'exécutable Claude CLI est introuvable : {cli}")
     if read_dirs:
-        cmd = [cli, "-p", prompt, "--allowedTools", "Read", "--output-format", "text"]
+        cmd = [cli, "-p", "--output-format", "text", "--allowedTools", "Read"]
         for d in read_dirs:
             cmd += ["--add-dir", d]
-        proc = _run(cmd, engine="claude", timeout=timeout, cwd=cwd or read_dirs[0])
+        proc = _run(cmd, engine="claude", timeout=timeout, cwd=cwd or read_dirs[0], input_text=prompt)
     else:
         # Prompt via stdin (évite les soucis d'arguments multi-valeurs de --tools)
         cmd = [cli, "-p", "--tools", ""]
@@ -157,7 +157,11 @@ def run_claude(prompt, *, timeout=DEFAULT_TIMEOUT_S, read_dirs=(), cwd=None, str
 
 
 def run_agy(prompt, *, model, timeout=DEFAULT_TIMEOUT_S, read_dirs=(), cwd=None, strip_fences=False):
-    """Exécute Antigravity CLI (agy) en mode headless + sandbox et renvoie la sortie texte."""
+    """Exécute Antigravity CLI (agy) en mode headless + sandbox et renvoie la sortie texte.
+
+    agy n'accepte pas de prompt sur stdin (``--print "texte"`` obligatoire) : le prompt reste en
+    argument. Ne jamais y mettre de données d'élèves.
+    """
     cli = get_agy_cli_path()
     if not cli_available(cli):
         raise FileNotFoundError(f"L'exécutable Antigravity CLI (agy) est introuvable : {cli}")

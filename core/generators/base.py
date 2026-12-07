@@ -5,9 +5,9 @@ Fournit les dataclasses, le rendu LaTeX compatible AMC / qcm_engine.sty,
 la génération de paires A/B distinctes et le registre global.
 """
 
-from dataclasses import dataclass, field
 import random
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
+from dataclasses import dataclass
 
 
 @dataclass
@@ -15,13 +15,13 @@ class GeneratedQuestion:
     """Instance concrète d'une question générée à la volée."""
     statement_qcm: str
     correct_latex: str
-    distractors_latex: List[str]
-    statement_short: Optional[str] = None
-    short_answer_latex: Optional[str] = None
+    distractors_latex: list[str]
+    statement_short: str | None = None
+    short_answer_latex: str | None = None
     is_multi: bool = False
     wrap_math_choices: bool = True
 
-    def signature(self) -> Tuple[str, str]:
+    def signature(self) -> tuple[str, str]:
         """Signature unique de l'énoncé et de la réponse pour garantir des tirages distincts."""
         return (self.statement_qcm.strip(), self.correct_latex.strip())
 
@@ -30,7 +30,7 @@ class GeneratedQuestion:
 class QuestionTemplate:
     """Modèle générique d'une question d'automatisme paramétrée."""
     id: str
-    levels: List[str]
+    levels: list[str]
     subject: str
     theme: str
     title: str
@@ -86,7 +86,7 @@ class QuestionTemplate:
             return s
         return f"${s}$"
 
-    def format_latex_block(self, instance: GeneratedQuestion, qid_override: Optional[str] = None) -> str:
+    def format_latex_block(self, instance: GeneratedQuestion, qid_override: str | None = None) -> str:
         """Formate une instance concrète en bloc \\begin{question}{qid}...\\end{question} standard."""
         qid = (qid_override or self.id).strip()
         env = "questionmult" if instance.is_multi else "question"
@@ -131,11 +131,11 @@ class QuestionTemplate:
             f"  \\end{{{env}}}"
         )
 
-    def render_latex_block(self, rng: random.Random, qid_override: Optional[str] = None, seen_signatures=None) -> str:
+    def render_latex_block(self, rng: random.Random, qid_override: str | None = None, seen_signatures=None) -> str:
         inst = self.generate_distinct(rng, seen_signatures=seen_signatures)
         return self.format_latex_block(inst, qid_override=qid_override)
 
-    def render_ab_pair(self, rng: random.Random, qid_a: str, qid_b: str, seen_signatures=None) -> Tuple[str, str]:
+    def render_ab_pair(self, rng: random.Random, qid_a: str, qid_b: str, seen_signatures=None) -> tuple[str, str]:
         """Génère deux blocs LaTeX numériquement distincts pour Sujet A et Sujet B."""
         local_seen = set(seen_signatures) if seen_signatures is not None else set()
         inst_a = self.generate_distinct(rng, seen_signatures=local_seen)
@@ -174,16 +174,16 @@ def is_dynamic_qid(qid: str) -> bool:
     return isinstance(qid, str) and qid.strip().startswith("dyn-")
 
 
-def get_template_by_id(qid: str) -> Optional[QuestionTemplate]:
+def get_template_by_id(qid: str) -> QuestionTemplate | None:
     return REGISTRY.get((qid or "").strip())
 
 
 def get_templates(
-    level: Optional[str] = None,
-    subject: Optional[str] = None,
-    theme: Optional[str] = None,
-    answer_format: Optional[str] = None,
-) -> List[QuestionTemplate]:
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    answer_format: str | None = None,
+) -> list[QuestionTemplate]:
     """Retourne les modèles dynamiques correspondant aux filtres donnés."""
     out = []
     for tpl in REGISTRY.values():

@@ -11,6 +11,7 @@ Vérifie :
 import csv
 import os
 import re
+
 import cv2
 import numpy as np
 import pymupdf
@@ -59,7 +60,7 @@ def run_preflight_check(pdf_path, layout_csv=None, log_path=None, paper_format="
     if layout_csv and os.path.exists(layout_csv):
         pages_by_copy = {}
         try:
-            with open(layout_csv, "r", encoding="utf-8") as f:
+            with open(layout_csv, encoding="utf-8") as f:
                 reader = csv.DictReader(f, delimiter=";")
                 for r in reader:
                     try:
@@ -84,7 +85,7 @@ def run_preflight_check(pdf_path, layout_csv=None, log_path=None, paper_format="
     # 2. Analyse optionnelle du log LaTeX (Overfull \hbox > 10pt)
     if log_path and os.path.exists(log_path):
         try:
-            with open(log_path, "r", encoding="utf-8", errors="ignore") as lf:
+            with open(log_path, encoding="utf-8", errors="ignore") as lf:
                 log_txt = lf.read()
             overfull_h = [
                 float(m.group(1))

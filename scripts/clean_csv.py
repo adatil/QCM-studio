@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import sys
 import os
+import sys
 
 # Ajouter le répertoire de base au chemin Python
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -284,7 +284,7 @@ def load_accepted_variants(answer_key_path: str, qid: str) -> list:
     if not answer_key_path or not qid or not os.path.exists(answer_key_path):
         return []
     try:
-        with open(answer_key_path, "r", encoding="utf-8") as f:
+        with open(answer_key_path, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, json.JSONDecodeError):
         return []
@@ -316,7 +316,7 @@ def save_accepted_variant(
     data = {}
     if os.path.exists(answer_key_path):
         try:
-            with open(answer_key_path, "r", encoding="utf-8") as f:
+            with open(answer_key_path, encoding="utf-8") as f:
                 loaded = json.load(f)
                 if isinstance(loaded, dict):
                     data = loaded

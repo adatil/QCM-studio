@@ -23,14 +23,14 @@ from core.grader import Grader  # noqa: E402
 from core.omr_engine import (  # noqa: E402
     BOX_SIZE_PX,
     DPI,
-    OMREngine,
     PAGE_H_PT,
     PAGE_H_PX,
     PAGE_W_PX,
-    PARALLEL_MIN_PAGES,
     PAPER_SPECS,
+    PARALLEL_MIN_PAGES,
     PT_TO_PX,
     SP_TO_PT,
+    OMREngine,
 )
 
 
@@ -244,7 +244,7 @@ class TestParallelProcessPdf(unittest.TestCase):
                 list(p_entry["pages_unwarped"].keys()),
             )
             self.assertEqual(len(s_entry["boxes"]), len(p_entry["boxes"]))
-            for sb, pb in zip(s_entry["boxes"], p_entry["boxes"]):
+            for sb, pb in zip(s_entry["boxes"], p_entry["boxes"], strict=False):
                 self.assertEqual(sb["qid"], pb["qid"])
                 self.assertEqual(sb["rid"], pb["rid"])
                 self.assertEqual(sb["status"], pb["status"])

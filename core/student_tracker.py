@@ -10,6 +10,7 @@ correction_session.pkl en lecture seule) qu'en dernier recours.
 import csv
 import logging
 import os
+
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,6 @@ logger = logging.getLogger(__name__)
 from core.evaluation_manager import list_evaluations
 from core.grader import Grader
 from core.name_recognizer import load_students
-from core.short_mosaic_helpers import normalize_skill_id
 from core.session_store import load_scores, scores_json_path
 
 
@@ -39,7 +39,7 @@ def _read_eval_scores_from_pronote_csv(csv_path):
     if not csv_path or not os.path.exists(csv_path):
         return records
     try:
-        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
+        with open(csv_path, encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f, delimiter=";")
             for row in reader:
                 sid = (row.get("ID") or row.get("id") or "").strip()
@@ -356,7 +356,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
         ak_path = paths.get("answer_key", "")
         if ak_path and os.path.exists(ak_path):
             try:
-                with open(ak_path, "r", encoding="utf-8") as f:
+                with open(ak_path, encoding="utf-8") as f:
                     ak = json.load(f)
             except Exception:
                 ak = {}

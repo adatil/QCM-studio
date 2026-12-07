@@ -3,13 +3,12 @@
 Générateurs à la volée — Thème : fonctions-representations (2nde & 1ère Automatismes).
 """
 
-from fractions import Fraction
 import random
+from fractions import Fraction
 
 from core.generators.base import GeneratedQuestion, QuestionTemplate, register_template
 from core.generators.math_utils import (
     fmt_affine,
-    fmt_dec,
     fmt_frac,
     fmt_int,
     fmt_quadratic,

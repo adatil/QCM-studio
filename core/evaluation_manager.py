@@ -5,12 +5,12 @@ Gestionnaire d'évaluations et stockage propre des sujets par classe :
 evaluations/<classe>/<date>_<matiere>/
 """
 
+import csv
+import json
+import logging
 import os
 import re
 import shutil
-import json
-import csv
-import logging
 import tempfile
 from datetime import datetime
 
@@ -112,7 +112,7 @@ def archive_generation_artifacts(eval_dir, pdf_src, layout_src, tex_src, student
     meta = {}
     if os.path.exists(meta_file):
         try:
-            with open(meta_file, "r", encoding="utf-8") as f:
+            with open(meta_file, encoding="utf-8") as f:
                 meta = json.load(f)
         except Exception as exc:
             logger.warning("Lecture meta.json (%s) impossible : %s", meta_file, exc)
@@ -129,7 +129,7 @@ def archive_generation_artifacts(eval_dir, pdf_src, layout_src, tex_src, student
     layout_dest = os.path.join(eval_dir, "layout.csv")
     if os.path.exists(layout_src):
         # Validation robuste : gère champs vides/non numériques et tolère une case isolée à (0,0)
-        with open(layout_src, "r", encoding="utf-8") as lf:
+        with open(layout_src, encoding="utf-8") as lf:
             reader = csv.DictReader(lf, delimiter=";")
             rows = [r for r in reader if r and any((v or "").strip() for v in r.values())]
 
@@ -210,7 +210,7 @@ def get_evaluation_paths(eval_dir):
     subject = "matiere"
     if os.path.exists(meta_file):
         try:
-            with open(meta_file, "r", encoding="utf-8") as f:
+            with open(meta_file, encoding="utf-8") as f:
                 data = json.load(f)
                 classe = data.get("classe", classe)
                 subject = data.get("subject", subject)
@@ -339,7 +339,7 @@ def list_evaluations(base_dir):
             meta = {}
             if os.path.exists(meta_file):
                 try:
-                    with open(meta_file, "r", encoding="utf-8") as f:
+                    with open(meta_file, encoding="utf-8") as f:
                         meta = json.load(f)
                 except Exception as exc:
                     logger.warning("Lecture meta.json (%s) impossible : %s", meta_file, exc)
@@ -403,7 +403,7 @@ def rename_evaluation(eval_dir, new_name):
     meta_file = os.path.join(dest_dir, "meta.json")
     if os.path.exists(meta_file):
         try:
-            with open(meta_file, "r", encoding="utf-8") as f:
+            with open(meta_file, encoding="utf-8") as f:
                 meta = json.load(f)
             meta["name"] = clean_new
             with open(meta_file, "w", encoding="utf-8") as f:
@@ -445,7 +445,6 @@ def generate_absent_makeup_pdf(eval_dir, absent_students, base_dir):
     coordonnées dans layout.csv pour permettre l'ajout direct via '➕ Ajouter un scan'.
     """
     import random
-    import subprocess
     import tempfile
 
     if not absent_students:
@@ -461,7 +460,7 @@ def generate_absent_makeup_pdf(eval_dir, absent_students, base_dir):
 
     # 1. Trouver le numéro de copie maximum existant dans layout.csv
     max_copy_id = 0
-    with open(layout_csv, "r", encoding="utf-8") as lf:
+    with open(layout_csv, encoding="utf-8") as lf:
         reader = csv.DictReader(lf, delimiter=";")
         for r in reader:
             try:
@@ -475,13 +474,13 @@ def generate_absent_makeup_pdf(eval_dir, absent_students, base_dir):
     meta_file = os.path.join(eval_dir, "meta.json")
     if os.path.exists(meta_file):
         try:
-            with open(meta_file, "r", encoding="utf-8") as mf:
+            with open(meta_file, encoding="utf-8") as mf:
                 meta = json.load(mf)
         except Exception as exc:
             logger.warning("Lecture meta.json (%s) impossible : %s", meta_file, exc)
     is_a5 = str(meta.get("paper_format", "A4")).upper() == "A5"
 
-    with open(source_tex, "r", encoding="utf-8") as sf:
+    with open(source_tex, encoding="utf-8") as sf:
         tex_content = sf.read()
 
     # Patcher : nouvelle graine aléatoire, nombre de copies anonymes, et offset de copycount
@@ -548,12 +547,12 @@ def generate_absent_makeup_pdf(eval_dir, absent_students, base_dir):
             raise RuntimeError("PDF ou layout.csv de rattrapage non généré.")
 
         # Fusionner les nouvelles lignes de layout.csv dans le layout.csv de l'évaluation
-        with open(layout_tmp, "r", encoding="utf-8") as f:
+        with open(layout_tmp, encoding="utf-8") as f:
             new_lines = [line for line in f.readlines()[1:] if line.strip()]
         if new_lines:
             # Ajout ATOMIQUE : on réécrit l'ensemble dans un fichier temporaire du même
             # dossier puis os.replace (un plantage ne laisse jamais un layout.csv tronqué).
-            with open(layout_csv, "r", encoding="utf-8") as lf:
+            with open(layout_csv, encoding="utf-8") as lf:
                 existing = lf.read()
             if existing and not existing.endswith("\n"):
                 existing += "\n"
@@ -606,7 +605,7 @@ def _count_csv_students(csv_path):
     if not csv_path or not os.path.exists(csv_path):
         return 0
     try:
-        with open(csv_path, "r", encoding="utf-8-sig") as f:
+        with open(csv_path, encoding="utf-8-sig") as f:
             reader = csv.reader(f)
             next(reader, None)
             return sum(1 for row in reader if row and any(c.strip() for c in row))
@@ -624,7 +623,7 @@ def inspect_evaluation_reuse_compatibility(base_dir, source_eval_dir, target_cla
     src_tex = paths.get("source", "")
     if src_tex and os.path.exists(src_tex):
         try:
-            with open(src_tex, "r", encoding="utf-8", errors="ignore") as f:
+            with open(src_tex, encoding="utf-8", errors="ignore") as f:
                 tex = f.read()
             if re.search(r"\\(?:provide|renew|def)command\{\\anonymousmode\}\{0\}", tex) or re.search(
                 r"\\def\\anonymousmode\{0\}", tex
@@ -639,7 +638,7 @@ def inspect_evaluation_reuse_compatibility(base_dir, source_eval_dir, target_cla
     if layout_csv and os.path.exists(layout_csv):
         try:
             copy_ids = set()
-            with open(layout_csv, "r", encoding="utf-8") as f:
+            with open(layout_csv, encoding="utf-8") as f:
                 reader = csv.DictReader(f, delimiter=";")
                 for row in reader:
                     c = (row.get("copy") or "").strip()
@@ -698,7 +697,7 @@ def duplicate_evaluation_to_class(base_dir, source_eval_dir, target_class, custo
     src_meta = {}
     if os.path.exists(src_meta_file):
         try:
-            with open(src_meta_file, "r", encoding="utf-8") as f:
+            with open(src_meta_file, encoding="utf-8") as f:
                 src_meta = json.load(f)
         except Exception as exc:
             logger.warning("Lecture meta.json source (%s) impossible : %s", src_meta_file, exc)

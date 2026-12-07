@@ -4,8 +4,8 @@ import tempfile
 import unittest
 
 from core.evaluation_manager import (
-    inspect_evaluation_reuse_compatibility,
     duplicate_evaluation_to_class,
+    inspect_evaluation_reuse_compatibility,
 )
 
 

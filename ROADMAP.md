@@ -39,25 +39,25 @@ Ce document récapitule l'avancement et les évolutions prévues pour le pipelin
   - Test réel sur un PC Windows standard sans droits admin (dézippage → double-clic `QCM-Studio.bat` → génération PDF → scan → export Pronote) puis publication d'une Release `v0.1.0`.
   - *(Optionnel)* Support `dnf`/`pacman`/`zypper` dans `install.sh` et pack macOS.
 
-## 🔍 Audit du 7 décembre 2026 (à traiter)
+## 🔍 Audit du 7 décembre 2026 (code traité ✅ — données à faire)
 État constaté : 674 tests verts, `make lint` OK (44 fichiers, 1808 questions), socle sécurité Web solide (127.0.0.1, jeton + cookie `HttpOnly; SameSite=Strict`, anti DNS-rebinding, CSP stricte, validation des identifiants anti path-traversal, `subprocess` sans shell avec timeout).
 
 **Bugs**
-- [ ] `core/grader.py` : `export_pronote_csv` ne renvoie plus `output_csv_path` (le `return` a été déplacé par erreur après `build_pronote_clipboard_column`, ~l. 540, code mort — régression de `cf9cee8`).
-- [ ] `core/latex_engine.py` (~l. 1014) : `res2` non défini dans le catalogue réponses courtes (utiliser `_out2` / `_err2`) → `NameError` si la 2ᵉ passe échoue sans `.log`.
-- [ ] `web/services/correction_service.py` (`_unique_scan_pdf_path`) : `uuid` utilisé sans import.
+- [x] `core/grader.py` : `export_pronote_csv` renvoie de nouveau `output_csv_path` (régression de `cf9cee8`).
+- [x] `core/latex_engine.py` : variable `res2` inexistante dans le catalogue réponses courtes (`NameError` si la 2ᵉ passe échouait sans `.log`).
+- [x] `web/services/correction_service.py` (`_unique_scan_pdf_path`) : import `uuid` manquant.
 
 **Sécurité**
-- [ ] Imposer `-no-shell-escape` à toutes les compilations `pdflatex` (idéalement dans `core/compiler.run_latex_compilation`) : absent de `core/generation.py`, `core/evaluation_manager.py` (rattrapage), `core/latex_engine.py`, `core/detailed_solution.py`. Important car des questions générées par IA entrent dans la banque.
-- [ ] Migrer définitivement les `correction_session.pkl` hérités vers JSON puis supprimer `pickle.load` (`core/session_store.py`).
-- [ ] `core/ai_cli.py` : passer le prompt par stdin aussi en mode `read_dirs` (sinon visible dans `ps`).
-- [ ] `.github/workflows/build-windows-portable.yml` : ne pas interpoler `${{ inputs.version }}` directement dans le script PowerShell (passer par `env:`).
+- [x] `-no-shell-escape` imposé à **toutes** les compilations `pdflatex` dans `core/compiler.run_latex_compilation` (tout `-shell-escape` explicite est retiré).
+- [x] `correction_session.pkl` hérités : `pickle.load` remplacé par un désérialiseur restreint (types natifs + tableaux numpy uniquement) ; les anciennes sessions restent lisibles, un `.pkl` piégé est refusé.
+- [x] `core/ai_cli.py` : prompt Claude CLI toujours passé par stdin (jamais visible dans `ps`). *Limite connue : `agy` n'accepte pas de prompt sur stdin, il reste en argument — n'y jamais mettre de données d'élèves.*
+- [x] `.github/workflows/build-windows-portable.yml` : version passée par `env:` et validée (`^[A-Za-z0-9._-]{1,40}$`).
 
 **Qualité / CI**
-- [ ] Ajouter un workflow CI Linux `pytest` + `ruff check` (aucun workflow n'exécute les tests actuellement).
-- [ ] Ajouter `ruff` aux dépendances de développement ; 215 avertissements dont 181 corrigeables par `ruff check --fix`.
+- [x] Workflow `.github/workflows/tests.yml` (Ubuntu, Python 3.14) : `ruff check`, linter de la banque et `pytest` à chaque push / PR.
+- [x] `requirements-dev.txt` (`pytest`, `ruff` épinglés) + cible `make ruff` ; 215 avertissements ruff corrigés (`ruff check .` propre).
 
-**Données (hors dépôt, Stockage_2)**
+**Données (hors dépôt, Stockage_2) — à faire par l'enseignant**
 - [ ] Le pack partagé (`git archive`, `install.sh`, build Windows) ne contient que `src/questions/` + `demo/` : partager via ces canaux, **jamais** en zippant le dossier de travail.
 - [ ] Archiver / supprimer les anciennes données réelles restées dans le dépôt de travail (`data/`, `evaluations/`, `projets/`, `scratch/`, PDF racine, 2ᵉ copie du profil Chrome Éléa + cookies) : l'espace de travail actif est `QCM-Studio/`.
 - [ ] Ancien dossier `AMC-QCM/` : `.env` (clé Gemini) en `664` → révoquer la clé si inutilisée ; passer `mapping_SECRET_*.csv` et exports Éléa en `600`.

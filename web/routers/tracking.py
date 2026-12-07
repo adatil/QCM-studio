@@ -35,7 +35,7 @@ def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
 
-async def _call(func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+async def _call[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     try:
         return await run_in_threadpool(func, *args, **kwargs)
     except TrackingNotFoundError as exc:

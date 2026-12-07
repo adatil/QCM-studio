@@ -165,7 +165,7 @@ def read_dotenv(path=None):
     if not target or not os.path.exists(target):
         return result
     try:
-        with open(target, "r", encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             for raw_line in f:
                 line = raw_line.strip()
                 if not line or line.startswith("#") or "=" not in line:
@@ -235,7 +235,7 @@ def _filter_keys(payload, allowed):
 
 
 def _read_json_object(path):
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         payload = json.load(f)
     if not isinstance(payload, dict):
         raise ValueError("la racine du fichier doit être un objet JSON")

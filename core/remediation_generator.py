@@ -7,13 +7,12 @@ Produit deux PDF propres (sans mires OMR ni QR codes) dans <eval_dir>/exports/re
   - fiche_remediation_<classe>_<date>_corrige.pdf
 """
 
-from datetime import datetime
 import os
 import random
 import re
 import shutil
-import subprocess
 import tempfile
+from datetime import datetime
 
 from core.generators import get_template_by_id, get_templates
 from core.latex_engine import extract_all_elements, is_question_compatible
@@ -37,7 +36,7 @@ def _collect_static_bank(base_dir, subject_hint=""):
             fpath = os.path.join(root, fname)
             theme_name = os.path.splitext(fname)[0]
             try:
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
             except Exception:
                 continue

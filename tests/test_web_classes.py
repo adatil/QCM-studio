@@ -54,7 +54,7 @@ def test_import_pronote_csv_list_edit_and_delete(env) -> None:
     client, headers, tmp_path = env["client"], env["headers"], env["tmp_path"]
 
     # 1. Import CSV Pronote (séparateur ;)
-    csv_bytes = "Nom;Prénom\ndupont;jean-luc\nMARTIN;sophie\n".encode("utf-8")
+    csv_bytes = "Nom;Prénom\ndupont;jean-luc\nMARTIN;sophie\n".encode()
     r_imp = client.post(
         "/api/classes/importer",
         headers=headers,

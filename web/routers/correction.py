@@ -53,7 +53,7 @@ def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
 
-async def _call(func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+async def _call[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Exécute un traitement du service hors boucle et traduit ses erreurs en HTTP."""
     try:
         return await run_in_threadpool(func, *args, **kwargs)
@@ -73,7 +73,7 @@ async def _call(func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-async def _parse_body(request: Request, model: type[M], optional: bool = False) -> M:
+async def _parse_body[M: BaseModel](request: Request, model: type[M], optional: bool = False) -> M:
     """Validation explicite : toute entrée invalide renvoie 400 (et non 422).
 
     ``optional`` : un corps vide équivaut à ``{}`` (paramètres tous facultatifs).

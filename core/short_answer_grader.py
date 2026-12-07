@@ -9,7 +9,6 @@ Module de pré-correction des réponses courtes (Bac anticipé Maths 1ère) :
 
 import ast
 import base64
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
 import math
@@ -22,6 +21,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import cv2
 import numpy as np
@@ -29,10 +29,16 @@ import numpy as np
 try:
     import sympy as sp
     from sympy.parsing.sympy_parser import (
-        parse_expr as _sp_parse_expr,
-        standard_transformations as _sp_std_trans,
-        implicit_multiplication_application as _sp_impl_mult,
         convert_xor as _sp_convert_xor,
+    )
+    from sympy.parsing.sympy_parser import (
+        implicit_multiplication_application as _sp_impl_mult,
+    )
+    from sympy.parsing.sympy_parser import (
+        parse_expr as _sp_parse_expr,
+    )
+    from sympy.parsing.sympy_parser import (
+        standard_transformations as _sp_std_trans,
     )
     _HAS_SYMPY = True
 except ImportError:
@@ -41,6 +47,7 @@ except ImportError:
 
 from core import ai_cli, albert_client, config
 from core import llm_openai_compat as llm
+
 # Ré-exports historiques
 from core.ai_cli import get_agy_cli_path, get_claude_cli_path  # noqa: F401
 from core.latex_engine import extract_balanced_block
@@ -809,7 +816,7 @@ def detect_borderline_reason(ai_latex, expected_latex, constraints=None):
                 candidate = "(" + m_tup.group(1).replace(",", ";") + ")"
                 s_vec = _parse_tuple_or_vector(candidate)
                 if s_vec is not None and len(s_vec) == len(e_vec):
-                    if all(_sympy_equal(sv, ev) for sv, ev in zip(s_vec, e_vec)):
+                    if all(_sympy_equal(sv, ev) for sv, ev in zip(s_vec, e_vec, strict=False)):
                         return "NOTATION_VARIANT", "Variante de notation (virgule / point-virgule)"
 
         # 5c. Ensemble de solutions avec virgule, parenthèses ou conjonction (« -3 et 3 », « x = -3 et x = 3 »)
@@ -958,7 +965,7 @@ def _check_math_equivalence_core(student_latex, expected_latex, constraints=None
         if e_vec is not None and s_vec is not None:
             if len(e_vec) != len(s_vec):
                 return "MISMATCH", "Dimensions différentes"
-            if all(_sympy_equal(sv, ev) for sv, ev in zip(s_vec, e_vec)):
+            if all(_sympy_equal(sv, ev) for sv, ev in zip(s_vec, e_vec, strict=False)):
                 return "MATCH", "Couple / vecteur équivalent"
             return "MISMATCH", "Coordonnées différentes"
 
@@ -1075,7 +1082,7 @@ def _check_math_equivalence_core(student_latex, expected_latex, constraints=None
 
     valid_evals = 0
     all_vars = sorted(e_vars)
-    for idx, base_val in enumerate(test_scalars):
+    for _idx, base_val in enumerate(test_scalars):
         env = {v: base_val + 0.17 * i for i, v in enumerate(all_vars)}
         try:
             sv = _eval_ast_node(s_tree, env)
@@ -1097,7 +1104,7 @@ def _check_math_equivalence_core(student_latex, expected_latex, constraints=None
         return "UNKNOWN", ""
 
     # Seuil strict 1e-7 revérifié pour valider le MATCH
-    for idx, base_val in enumerate(test_scalars):
+    for _idx, base_val in enumerate(test_scalars):
         env = {v: base_val + 0.17 * i for i, v in enumerate(all_vars)}
         try:
             sv = _eval_ast_node(s_tree, env)

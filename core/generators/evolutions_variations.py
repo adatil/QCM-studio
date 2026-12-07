@@ -3,8 +3,8 @@
 Générateurs à la volée — Thème : evolutions-variations (2nde & 1ère Automatismes).
 """
 
-from fractions import Fraction
 import random
+from fractions import Fraction
 
 from core.generators.base import GeneratedQuestion, QuestionTemplate, register_template
 from core.generators.math_utils import fmt_dec, fmt_int, fmt_pct, unique_distractors

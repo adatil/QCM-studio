@@ -34,14 +34,14 @@ SPACING ?= 3
 SHOWTHEMES ?= 1
 FIXED ?= 1
 
-.PHONY: all prepare catalogue clean stats help csv imports lint lint-target test aidememoire
+.PHONY: all prepare catalogue clean stats help csv imports lint lint-target test ruff aidememoire
 
 all: help
 
 help:
 	@echo "Logiciel de Pilotage AMC-QCM"
 	@echo "Usage : make prepare CLASS=xxx LEVEL=2nde SUBJECT=yyy THEMES=t1/n1,t2/n2 [SHUFFLE=1]"
-	@echo "        make lint   (toute la banque)   |   make test   (suite de tests)"
+	@echo "        make lint   (toute la banque)   |   make test   (suite de tests)   |   make ruff   (qualité Python)"
 
 # Force 3eme pour l'histoire si non spécifié
 ifeq ($(SUBJECT),histoire)
@@ -111,6 +111,11 @@ lint-target:
 # Suite de tests complète (pytest si installé, sinon unittest + tests style pytest)
 test:
 	@$(PYTHON) -B $(APP_DIR)scripts/run_tests.py
+
+# Qualité du code Python (ruff : .venv si requirements-dev.txt installé, sinon uvx)
+ruff:
+	@if [ -x "$(APP_DIR).venv/bin/ruff" ]; then "$(APP_DIR).venv/bin/ruff" check "$(APP_DIR)."; \
+	else uvx ruff@0.17.6 check "$(APP_DIR)."; fi
 
 clean:
 	@echo "Nettoyage..."

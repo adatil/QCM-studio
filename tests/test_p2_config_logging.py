@@ -63,7 +63,7 @@ def test_config_defaults_without_file():
 def test_config_example_json_is_valid_and_matches_defaults():
     example_path = os.path.join(config.PROJECT_ROOT, "config.example.json")
     assert os.path.exists(example_path)
-    with open(example_path, "r", encoding="utf-8") as f:
+    with open(example_path, encoding="utf-8") as f:
         data = json.load(f)
     assert isinstance(data, dict)
     for section, defaults in config.DEFAULTS.items():
@@ -74,7 +74,7 @@ def test_config_example_json_is_valid_and_matches_defaults():
 
 def test_gitignore_ignores_config_json_and_logs():
     gitignore_path = os.path.join(config.PROJECT_ROOT, ".gitignore")
-    with open(gitignore_path, "r", encoding="utf-8") as f:
+    with open(gitignore_path, encoding="utf-8") as f:
         lines = [line.strip() for line in f if line.strip() and not line.strip().startswith("#")]
     assert any(line in ("/config.json", "config.json") for line in lines)
     assert "logs/" in lines

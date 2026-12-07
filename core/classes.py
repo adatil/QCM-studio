@@ -96,7 +96,7 @@ def get_classes_meta(base_dir):
     meta_path = os.path.join(base_dir, "data", "classes_meta.json")
     if os.path.exists(meta_path):
         try:
-            with open(meta_path, "r", encoding="utf-8") as f:
+            with open(meta_path, encoding="utf-8") as f:
                 return json.load(f)
         except Exception as exc:
             logger.warning("Lecture classes_meta.json (%s) impossible : %s", meta_path, exc)

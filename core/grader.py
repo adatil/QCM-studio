@@ -5,12 +5,12 @@ Moteur de notation, export Pronote et génération de copies corrigées annotée
 100% autonome en Python.
 """
 
-import os
-import re
 import csv
 import logging
-import zipfile
+import os
+import re
 import unicodedata
+import zipfile
 
 logger = logging.getLogger(__name__)
 import cv2
@@ -18,8 +18,8 @@ import numpy as np
 import pymupdf
 from PIL import Image, ImageDraw, ImageFont
 
-from core.short_mosaic_helpers import normalize_skill_id, get_short_answer_points
 from core.latex_engine import latex_to_plain_display
+from core.short_mosaic_helpers import get_short_answer_points, normalize_skill_id
 from utils.csv_helper import (
     find_student_columns,
     norm_student_key,
@@ -231,8 +231,6 @@ class Grader:
         """Calcule les points et la note /20 d'une copie (QCM, Réponses courtes binaires 0/1, ou mixte) avec détection d'incomplétude (C4)."""
         boxes = student_copy_data.get("boxes", [])
         short_answers = student_copy_data.get("short_answers", [])
-        scanned_qids = set(b["qid"] for b in boxes)
-        scanned_short_qids = set(sa["qid"] for sa in short_answers)
 
         # C4 : Contrôle d'exhaustivité à partir du layout attendu
         is_complete = True
@@ -390,7 +388,7 @@ class Grader:
         """Exporte les notes au format compatible avec Pronote."""
         students_info = {}
         if os.path.exists(students_csv_path):
-            with open(students_csv_path, "r", encoding="utf-8-sig") as f:
+            with open(students_csv_path, encoding="utf-8-sig") as f:
                 reader = csv.DictReader(f)
                 for row in reader:
                     sid = row.get("id", "").strip()
@@ -464,6 +462,7 @@ class Grader:
                 len(unmatched),
                 ", ".join(str(c) for c in unmatched),
             )
+        return output_csv_path
 
     def build_pronote_clipboard_column(self, all_scores, students_csv_path, absent_token="Abs"):
         """Construit la colonne de notes prête à coller (Ctrl+V) dans Pronote.
@@ -484,7 +483,7 @@ class Grader:
             raise FileNotFoundError(f"Liste d'élèves introuvable : {students_csv_path}")
 
         students = []
-        with open(students_csv_path, "r", encoding="utf-8-sig") as f:
+        with open(students_csv_path, encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 sid = (row.get("id") or "").strip()
                 if sid:
@@ -496,7 +495,7 @@ class Grader:
 
         # Indexer par student_id en privilégiant les copies complètes
         by_sid = {}
-        for copy_id, score_data in (all_scores or {}).items():
+        for _copy_id, score_data in (all_scores or {}).items():
             sid = str(score_data.get("student_id") or "").strip()
             if not sid or sid.upper() == "UNMATCHED":
                 continue
@@ -537,7 +536,6 @@ class Grader:
             "first_label": labels[0] if labels else "",
             "last_label": labels[-1] if labels else "",
         }
-        return output_csv_path
 
     def _write_pronote_group_csv(self, output_csv_path, group_students, scored_by_sid, default_bareme):
         """Écrit un fichier CSV Pronote pour un sous-ensemble d'élèves donné."""
@@ -846,7 +844,7 @@ class Grader:
         """
         students_info = {}
         if students_csv_path and os.path.exists(students_csv_path):
-            with open(students_csv_path, "r", encoding="utf-8-sig") as f:
+            with open(students_csv_path, encoding="utf-8-sig") as f:
                 for row in csv.DictReader(f):
                     sid = row.get("id", "").strip()
                     if sid:
@@ -888,7 +886,7 @@ class Grader:
         raw_text = None
         for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
             try:
-                with open(elea_worksheet_csv_path, "r", encoding=enc) as f:
+                with open(elea_worksheet_csv_path, encoding=enc) as f:
                     raw_text = f.read()
                 break
             except UnicodeDecodeError:
@@ -1175,7 +1173,7 @@ class Grader:
                 draw.rectangle((bg_x0, bg_y0, bg_x1, bg_y1), fill=(255, 255, 255))
 
                 cur_y = badge_y
-                for txt, col, fnt, lw, lh, ox, oy in measured:
+                for txt, col, fnt, _lw, lh, ox, oy in measured:
                     draw.text((badge_x - ox, cur_y - oy), txt, fill=col, font=fnt)
                     cur_y += lh + line_gap
 
@@ -1321,8 +1319,8 @@ class Grader:
         group_ab=True,
     ):
         """Génère un bilan de classe PDF (KPIs + histogramme + taux par compétence + tableau des élèves)."""
-        from matplotlib.figure import Figure
         from matplotlib.backends.backend_pdf import PdfPages
+        from matplotlib.figure import Figure
 
         parent = os.path.dirname(output_pdf_path)
         if parent:

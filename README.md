@@ -28,8 +28,8 @@ Avec [`uv`](https://docs.astral.sh/uv/) (recommandé) :
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-# Optionnel pour exécuter pytest directement :
-uv pip install --python .venv/bin/python pytest
+# Optionnel (développement : pytest + ruff) :
+uv pip install --python .venv/bin/python -r requirements-dev.txt
 ```
 
 Alternative avec `venv` + `pip` standard :
@@ -70,6 +70,7 @@ Le `Makefile` est réservé au développement (`lint`, `test`, `clean`) ; l'appl
 make lint          # Vérifie l'intégralité de la banque de questions (IDs, syntaxe LaTeX)
 make lint-target LEVEL=2nde SUBJECT=maths  # Linter ciblé sur un niveau/matière
 make test          # Exécute la suite de tests complète
+make ruff          # Qualité du code Python (ruff)
 # Cibles historiques, en ligne de commande uniquement :
 make prepare CLASS=<classe> LEVEL=<niveau> SUBJECT=<matiere> THEMES=<t1/n1,t2/n2>
 make catalogue LEVEL=<niveau> SUBJECT=<matiere> THEMES=<t1/1>

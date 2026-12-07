@@ -562,7 +562,7 @@ def _load_session_cookies(context, cookies_path):
     if not cookies_path or not os.path.exists(cookies_path):
         return
     try:
-        with open(cookies_path, "r", encoding="utf-8") as f:
+        with open(cookies_path, encoding="utf-8") as f:
             raw_cookies = json.load(f)
         valid = []
         for c in raw_cookies or []:

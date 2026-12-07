@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import tempfile
+
 import numpy as np
 import pymupdf
 
@@ -20,21 +21,21 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from core.evaluation_manager import (
+    archive_evaluation,
+    create_evaluation,
+    delete_evaluation,
+    rename_evaluation,
+)
 from core.grader import Grader
+from core.preflight import run_preflight_check
+from core.session_store import build_scores_payload, scores_json_path
 from core.short_mosaic_helpers import (
+    apply_same_answer_decision,
     get_short_answer_points,
     group_identical_answers,
-    apply_same_answer_decision,
 )
-from core.evaluation_manager import (
-    create_evaluation,
-    rename_evaluation,
-    archive_evaluation,
-    delete_evaluation,
-)
-from core.session_store import build_scores_payload, scores_json_path
 from core.student_tracker import collect_class_skills_tracking
-from core.preflight import run_preflight_check
 
 
 def test_half_points_and_grouping():

@@ -632,10 +632,10 @@ def test_scan_pdf_rejects_non_pdf_file(env) -> None:
 def test_elea_manual_bundle_and_download(env) -> None:
     client, headers, eval_id = env["client"], env["headers"], env["eval_id"]
     worksheet = (
-        "Identifiant,Nom complet,Adresse de courriel,Statut,Note,Note maximale\n"
-        "Participant 101,DUPONT Alice,alice@example.invalid,Aucun travail remis,,20\n"
-        "Participant 102,MARTIN Bruno,bruno@example.invalid,Aucun travail remis,,20\n"
-    ).encode("utf-8")
+        b"Identifiant,Nom complet,Adresse de courriel,Statut,Note,Note maximale\n"
+        b"Participant 101,DUPONT Alice,alice@example.invalid,Aucun travail remis,,20\n"
+        b"Participant 102,MARTIN Bruno,bruno@example.invalid,Aucun travail remis,,20\n"
+    )
 
     r = client.post(
         f"/api/correction/evaluations/{eval_id}/elea/bundle",

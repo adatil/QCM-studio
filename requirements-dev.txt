@@ -1,0 +1,5 @@
+# Outils de développement (tests + qualité), en plus de requirements.txt
+# Installation : uv pip install --python .venv/bin/python -r requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
+ruff==0.17.6

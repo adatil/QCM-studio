@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import os
-import re
 import random
+import re
 from collections import Counter
 
-from core.generators import get_templates, get_template_by_id, is_dynamic_qid
+from core.generators import get_template_by_id, get_templates, is_dynamic_qid
 from core.paths import bank_root
 
 RE_QCM_ONLY_PHRASING = re.compile(
@@ -314,10 +314,10 @@ def patch_main_tex(base_dir, classe, subject, themes_str, shuffle, columns, spac
     main_path = os.path.join(base_dir, "main.tex")
     if not os.path.exists(main_path):
         return False
-        
-    with open(main_path, "r", encoding="utf-8") as f:
+
+    with open(main_path, encoding="utf-8") as f:
         content = f.read()
-        
+
     shuffle_val = "1" if shuffle in (True, 1, "1") else "0"
     show_themes_val = "1" if show_themes in (True, 1, "1") else "0"
     short_val = "1" if short_answer_mode in (True, 1, "1") else "0"
@@ -336,7 +336,7 @@ def patch_main_tex(base_dir, classe, subject, themes_str, shuffle, columns, spac
     content = _sub_providecommand(content, "shortanswermode", short_val)
     content = _sub_providecommand(content, "paperformat", paper_val)
     content = _sub_providecommand(content, "twoversions", two_ver_val)
-    
+
     with open(main_path, "w", encoding="utf-8") as f:
         f.write(content)
     return True
@@ -344,12 +344,12 @@ def patch_main_tex(base_dir, classe, subject, themes_str, shuffle, columns, spac
 def extract_question_latex(theme_file, theme_name, q_id):
     """Extrait le code LaTeX d'une question spécifique à partir de son ID."""
     try:
-        with open(theme_file, "r", encoding="utf-8") as f:
+        with open(theme_file, encoding="utf-8") as f:
             content = f.read()
-        
+
         sep = f"\\element{{{theme_name}}}"
         parts = content.split(sep)
-        
+
         for part in parts[1:]:
             if f"{{{q_id}}}" in part:
                 count = 0
@@ -513,12 +513,12 @@ def build_monolithic_latex(
     bank = os.fspath(bank_root(base_dir, banque_dir))
     if not os.path.exists(template_path):
         raise FileNotFoundError(f"Modèle introuvable : {template_path}")
-    with open(template_path, "r", encoding="utf-8") as f:
+    with open(template_path, encoding="utf-8") as f:
         template = f.read()
-        
-    with open(preamble_path, "r", encoding="utf-8") as f:
+
+    with open(preamble_path, encoding="utf-8") as f:
         preamble = f.read()
-    
+
     if seed is None:
         seed = random.randint(1000, 999999)
 
@@ -541,19 +541,19 @@ def build_monolithic_latex(
 
     if is_solution:
         template = template.replace("\\begin{document}", "\\begin{document}\n\\setProfessorSolution\n")
-    
+
     template = template.replace("\\input{src/preamble.tex}", f"% --- DEBUT PREAMBULE INLINE ---\n{preamble}\n% --- FIN PREAMBULE INLINE ---")
-    
+
     all_questions_tex = ["% --- BANQUE DE QUESTIONS INLINE ---"]
     themes_params = []
     answer_fmt = "short" if short_answer_mode in (True, 1, "1") else "qcm"
     ab_rng = random.Random(int(seed))
-    
+
     for theme, count_or_ids in selected_data:
         theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
         content = ""
         if os.path.exists(theme_path):
-            with open(theme_path, "r", encoding="utf-8") as f:
+            with open(theme_path, encoding="utf-8") as f:
                 content = f.read()
             rel_path = os.path.relpath(theme_path, base_dir)
             all_questions_tex.append(f"\n% >>> SOURCE: {rel_path}")
@@ -759,22 +759,22 @@ def build_monolithic_latex(
                         prepared.append(_wrap_snippet_path(b, level, subject, bank))
                     for b in prepared:
                         all_questions_tex.append(f"\\element{{{theme}}}{{{b}}}")
-    
+
     questions_block = "\n".join(all_questions_tex)
-    
+
     placeholder = "\\IfFileExists{questions_imports.tex}{\\input{questions_imports.tex}}{}"
     template = template.replace(placeholder, f"% --- QUESTIONS STANDALONE ---\n{questions_block}\n")
-    
+
     escaped_classe = escape_latex(classe)
     escaped_subject = escape_latex(subject)
     themes_str = ",".join(themes_params)
-    
+
     shuffle_val = "1" if shuffle in (True, 1, "1") else "0"
     show_themes_val = "1" if show_themes in (True, 1, "1") else "0"
     fixed_selection_val = "1" if fixed_selection in (True, 1, "1") else "0"
     short_val = "1" if short_answer_mode in (True, 1, "1") else "0"
     two_ver_val = "1" if two_ver_bool else "0"
-    
+
     template = re.sub(r"\\csvreader\[head to column names\]\{.*?\}", lambda _m: r"\csvreader[head to column names]{students.csv}", template)
     template = _sub_providecommand(template, "targetclasse", escaped_classe)
     template = _sub_providecommand(template, "targetsubject", escaped_subject)
@@ -794,21 +794,21 @@ def build_monolithic_latex(
         students_csv = students_csv or os.path.join(base_dir, "students.csv")
         count_students = 0
         if os.path.exists(students_csv):
-            with open(students_csv, "r", encoding="utf-8-sig") as sf:
-                lines = [l for l in sf.read().splitlines() if l.strip()]
+            with open(students_csv, encoding="utf-8-sig") as sf:
+                lines = [ln for ln in sf.read().splitlines() if ln.strip()]
                 count_students = max(0, len(lines) - 1)
         anonymous_copies = max(1, count_students + 2) if count_students > 0 else 30
 
     template = _sub_providecommand(template, "anonymousmode", anon_val)
     template = _sub_providecommand(template, "anonymouscopies", int(anonymous_copies))
 
-    
+
     def abs_snippet_repl(match):
         rel_sub_path = match.group(1)
         abs_path = os.path.join(bank, rel_sub_path, "snippets").replace("\\", "/")
         return f"{{{abs_path}}}"
     template = re.sub(r"\{src/questions/([^/]+/[^/]+)/snippets/?\}", abs_snippet_repl, template)
-    
+
     return template
 
 
@@ -882,7 +882,7 @@ def build_answer_key(base_dir, level, subject, selected_data, short_answer_mode=
         theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
         if not os.path.exists(theme_path):
             continue
-        with open(theme_path, "r", encoding="utf-8") as f:
+        with open(theme_path, encoding="utf-8") as f:
             content = f.read()
 
         if isinstance(count_or_ids, list):
@@ -902,7 +902,6 @@ def build_answer_key(base_dir, level, subject, selected_data, short_answer_mode=
 def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path, timeout=60, banque_dir=None):
     """Compile un catalogue PDF 2 colonnes adapté au mode Réponses courtes (questions compatibles + corrigés verts)."""
     import shutil
-    import subprocess
     import tempfile
 
     base_dir_abs = os.path.abspath(base_dir)
@@ -916,7 +915,7 @@ def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path,
         theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
         compatible = []
         if os.path.exists(theme_path):
-            with open(theme_path, "r", encoding="utf-8") as f:
+            with open(theme_path, encoding="utf-8") as f:
                 content = f.read()
             blocks = extract_all_elements(content, theme)
             compatible = [b for b in blocks if is_question_compatible(b, "short")]
@@ -999,18 +998,18 @@ def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path,
         if rc1 != 0:
             log_path = os.path.join(tmp_dir, "short_catalogue.log")
             if os.path.exists(log_path):
-                with open(log_path, "r", encoding="utf-8", errors="ignore") as lf:
+                with open(log_path, encoding="utf-8", errors="ignore") as lf:
                     return False, lf.read()
             return False, (out1 or "") + "\n" + (err1 or "")
-        rc2, _out2, _err2 = run_latex_compilation(cmd, cwd=tmp_dir, timeout=timeout)
+        rc2, out2, err2 = run_latex_compilation(cmd, cwd=tmp_dir, timeout=timeout)
         pdf_tmp = os.path.join(tmp_dir, "short_catalogue.pdf")
         if rc2 == 0 and os.path.exists(pdf_tmp):
             shutil.copy2(pdf_tmp, out_pdf_path)
             return True, ""
         log_path = os.path.join(tmp_dir, "short_catalogue.log")
         if os.path.exists(log_path):
-            with open(log_path, "r", encoding="utf-8", errors="ignore") as lf:
+            with open(log_path, encoding="utf-8", errors="ignore") as lf:
                 return False, lf.read()
-        return False, (res2.stdout or "") + "\n" + (res2.stderr or "")
+        return False, (out2 or "") + "\n" + (err2 or "")
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

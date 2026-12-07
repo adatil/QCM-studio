@@ -4,9 +4,8 @@ Utilitaires mathématiques et formatage LaTeX (conventions françaises)
 pour la génération à la volée de questions d'automatismes.
 """
 
-from fractions import Fraction
-import math
 import re
+from fractions import Fraction
 
 try:
     import sympy as sp

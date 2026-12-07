@@ -3,11 +3,11 @@
 Générateurs à la volée — Thème : probabilites (2nde & 1ère Automatismes).
 """
 
-from fractions import Fraction
 import random
+from fractions import Fraction
 
 from core.generators.base import GeneratedQuestion, QuestionTemplate, register_template
-from core.generators.math_utils import fmt_dec, fmt_frac, fmt_int, unique_distractors
+from core.generators.math_utils import fmt_dec, fmt_frac, unique_distractors
 
 
 def _gen_prob_urne(rng: random.Random) -> GeneratedQuestion:
@@ -61,7 +61,8 @@ def _gen_prob_contraire(rng: random.Random) -> GeneratedQuestion:
             fmt_dec(Fraction(100 - p_hundredths, 10)),
         ]
         p_str = fmt_dec(p)
-        fallback = lambda k: fmt_dec(q + Fraction(k, 20))
+        def fallback(k):
+            return fmt_dec(q + Fraction(k, 20))
     else:
         # Format fraction
         den = rng.choice([5, 6, 7, 8, 9, 10, 12])
@@ -76,7 +77,8 @@ def _gen_prob_contraire(rng: random.Random) -> GeneratedQuestion:
             fmt_frac(Fraction(max(1, q.numerator - 1), q.denominator)),
         ]
         p_str = fmt_frac(p)
-        fallback = lambda k: fmt_frac(Fraction((q.numerator + k) % den or 1, den))
+        def fallback(k):
+            return fmt_frac(Fraction((q.numerator + k) % den or 1, den))
 
     distractors = unique_distractors(correct, cands, fallback_fn=fallback)
     return GeneratedQuestion(

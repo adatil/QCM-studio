@@ -10,20 +10,19 @@ Conforme aux spécifications de CLAUDE.md :
 - Validation sandbox pdflatex avec contrôle de présence de questions dans layout.csv.
 """
 
+import glob
 import os
 import re
-import sys
 import shutil
 import tempfile
-import subprocess
-import glob
 import unicodedata
 
 from core import ai_cli, albert_client, config
 from core import llm_openai_compat as llm
-from core.paths import questions_dir
+
 # Ré-exports historiques (utilisés par d'autres modules)
 from core.ai_cli import get_agy_cli_path, get_claude_cli_path  # noqa: F401
+from core.paths import questions_dir
 
 
 def get_courses_dir():
@@ -199,7 +198,7 @@ def get_existing_ids(tex_path):
     """Extrait tous les IDs de questions d'un fichier .tex."""
     if not os.path.exists(tex_path):
         return set()
-    with open(tex_path, "r", encoding="utf-8", errors="ignore") as f:
+    with open(tex_path, encoding="utf-8", errors="ignore") as f:
         content = f.read()
     return set(re.findall(r"\\begin\{question(?:mult)?\}\{([^}]+)\}", content))
 
@@ -291,7 +290,7 @@ def sanitize_tikz_blocks(text):
     def clean_tikz_inner(m):
         opt = m.group(1) or ""
         body = m.group(2)
-        lines = [l for l in body.splitlines() if l.strip()]
+        lines = [ln for ln in body.splitlines() if ln.strip()]
         cleaned_body = "\n".join(lines)
         cleaned_body = fix_foreach_in_code(cleaned_body)
         return f"\\begin{{tikzpicture}}{opt}\n{cleaned_body}\n\\end{{tikzpicture}}"
@@ -746,9 +745,9 @@ def validate_questions_sandbox(base_dir, latex_content, theme_name, short_answer
             log_path = os.path.join(tmp_dir, "test.log")
             err_details = ""
             if os.path.exists(log_path):
-                with open(log_path, "r", encoding="utf-8", errors="ignore") as lf:
+                with open(log_path, encoding="utf-8", errors="ignore") as lf:
                     lines = lf.readlines()
-                    err_lines = [l for l in lines if l.startswith("!") or "Error" in l or "Fatal" in l]
+                    err_lines = [ln for ln in lines if ln.startswith("!") or "Error" in ln or "Fatal" in ln]
                     err_details = "".join(err_lines[-10:]) if err_lines else "".join(lines[-20:])
             return False, err_details or out
 
@@ -757,8 +756,8 @@ def validate_questions_sandbox(base_dir, latex_content, theme_name, short_answer
         if not os.path.exists(layout_path):
             return False, "Le fichier de positionnement layout.csv n'a pas été produit."
 
-        with open(layout_path, "r", encoding="utf-8") as lf:
-            lines = [l.strip() for l in lf.readlines() if l.strip()]
+        with open(layout_path, encoding="utf-8") as lf:
+            lines = [ln.strip() for ln in lf.readlines() if ln.strip()]
         if len(lines) <= 1:
             return False, f"Le groupe \\element{{{theme_name}}} est introuvable ou ne contient aucune question valide (0 case générée)."
 
@@ -945,7 +944,7 @@ def delete_question_from_file(base_dir, tex_filepath, theme_name, target_qid):
     if not os.path.exists(tex_filepath):
         return False, f"Fichier introuvable : {tex_filepath}"
 
-    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+    with open(tex_filepath, encoding="utf-8", errors="ignore") as f:
         original_content = f.read()
 
     # Regex ciblée pour extraire le bloc complet de la question (avec \element optionnel)
@@ -998,7 +997,7 @@ def set_question_qcm_only(base_dir, tex_filepath, theme_name, target_qid, qcm_on
     if not os.path.exists(tex_filepath):
         return False, f"Fichier introuvable : {tex_filepath}"
 
-    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+    with open(tex_filepath, encoding="utf-8", errors="ignore") as f:
         original_content = f.read()
 
     q_pat = re.compile(
@@ -1059,7 +1058,7 @@ def find_question_tex_file(base_dir, target_qid):
                 continue
             fpath = os.path.join(root, fn)
             try:
-                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                with open(fpath, encoding="utf-8", errors="ignore") as f:
                     txt = f.read()
                 if needle in txt and q_pat.search(txt):
                     return fpath, os.path.splitext(fn)[0]
@@ -1101,7 +1100,7 @@ def update_question_correct_answer(base_dir, tex_filepath, theme_name, target_qi
     if not new_ans:
         return False, "La nouvelle réponse ne peut pas être vide."
 
-    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+    with open(tex_filepath, encoding="utf-8", errors="ignore") as f:
         original_content = f.read()
 
     q_pat = re.compile(

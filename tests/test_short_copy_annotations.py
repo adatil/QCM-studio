@@ -8,8 +8,9 @@ Tests unitaires pour :
 
 import os
 import sys
-import numpy as np
+
 import cv2
+import numpy as np
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -21,13 +22,13 @@ from core.omr_engine import (
     NAME_CROP_PAD_LEFT_PX,
     NAME_CROP_PAD_RIGHT_PX,
     NAME_CROP_PAD_TOP_PX,
-    OMREngine,
     PT_TO_PX,
     SHORT_CROP_PAD_BOTTOM_PX,
     SHORT_CROP_PAD_LEFT_PX,
     SHORT_CROP_PAD_RIGHT_PX,
     SHORT_CROP_PAD_TOP_PX,
     SP_TO_PT,
+    OMREngine,
 )
 
 
@@ -88,7 +89,7 @@ def test_short_annotation_fallback_below_if_no_right_space():
 
 def test_qcm_engine_sty_frame_visibility():
     sty_path = os.path.join(BASE_DIR, "core", "qcm_engine.sty")
-    with open(sty_path, "r", encoding="utf-8") as f:
+    with open(sty_path, encoding="utf-8") as f:
         content = f.read()
     assert r"\draw[color=black, line width=1.1pt] (0,0) rectangle (\qcm@boxwidth, #1);" in content
     print("[OK] test_qcm_engine_sty_frame_visibility")
@@ -157,8 +158,8 @@ def test_omr_name_crop_keeps_margin():
 
 
 def test_grade_scale_raw_points_and_rescaled():
-    import tempfile
     import csv as _csv
+    import tempfile
 
     copy_data = {
         "student_id": "101",
@@ -195,7 +196,7 @@ def test_grade_scale_raw_points_and_rescaled():
             w.writerow(["101", "DUPONT", "Alice"])
             w.writerow(["102", "MARTIN", "Bob"])
         g_raw.export_pronote_csv({1: sc_raw}, students_csv, out_csv)
-        with open(out_csv, "r", encoding="utf-8-sig") as f:
+        with open(out_csv, encoding="utf-8-sig") as f:
             rows = list(_csv.reader(f, delimiter=";"))
         assert rows[1] == ["101", "DUPONT", "Alice", "4", "5", ""], f"Inattendu : {rows[1]}"
         assert rows[2] == ["102", "MARTIN", "Bob", "Abs", "5", ""], f"Inattendu : {rows[2]}"
@@ -203,8 +204,9 @@ def test_grade_scale_raw_points_and_rescaled():
 
 
 def test_name_associations_preserved_on_recorrection():
-    import tempfile
     import csv as _csv
+    import tempfile
+
     from core.correction_pipeline import restore_saved_name_associations
     from core.name_recognizer import associate_copies
 

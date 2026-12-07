@@ -116,7 +116,7 @@ def _assert_deep_equal(tc, a, b, path="root"):
             _assert_deep_equal(tc, a[k], b[k], f"{path}.{k}")
     elif isinstance(a, (list, tuple)):
         tc.assertEqual(len(a), len(b), path)
-        for i, (x, y) in enumerate(zip(a, b)):
+        for i, (x, y) in enumerate(zip(a, b, strict=False)):
             _assert_deep_equal(tc, x, y, f"{path}[{i}]")
     elif isinstance(a, float) and a != a:
         tc.assertTrue(b != b, path)  # NaN

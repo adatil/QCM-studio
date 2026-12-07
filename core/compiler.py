@@ -146,17 +146,28 @@ def extract_latex_errors(log_content):
             i += 1
     return errors
 
+def enforce_no_shell_escape(args):
+    """Retire toute option ``shell-escape`` / ``enable-write18`` et place ``-no-shell-escape`` en tête."""
+    blocked = {"shell-escape", "no-shell-escape", "shell-restricted", "enable-write18", "disable-write18"}
+    kept = [a for a in args if str(a).lstrip("-") not in blocked]
+    return ["-no-shell-escape", *kept]
+
+
 def run_latex_compilation(cmd, cwd, timeout=None, env=None):
     """Exécute pdflatex ou un make et renvoie le code de retour, stdout et stderr.
 
     timeout : délai maximal en secondes (défaut MAKE_TIMEOUT_S = 300 s,
     modifiable via la variable d'environnement AMC_MAKE_TIMEOUT).
+
+    Sécurité : ``-no-shell-escape`` est toujours imposé à pdflatex (questions générées par IA,
+    LaTeX édité par l'utilisateur) ; un ``-shell-escape`` explicite est refusé.
     """
     if timeout is None:
         timeout = MAKE_TIMEOUT_S
     cmd_list = list(cmd)
     resolved_exe = None
     if cmd_list and cmd_list[0] == "pdflatex":
+        cmd_list = [cmd_list[0], *enforce_no_shell_escape(cmd_list[1:])]
         resolved_exe = find_pdflatex()
         if resolved_exe:
             cmd_list[0] = resolved_exe

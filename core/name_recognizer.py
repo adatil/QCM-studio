@@ -6,15 +6,14 @@ Combine prétraitement OpenCV, OCR local (Tesseract) / Vision IA optionnelle,
 et fuzzy matching sur la liste fermée de la classe (students.csv).
 """
 
+import hashlib
+import json
 import os
 import re
-import csv
-import json
-import time
 import shutil
-import hashlib
-import tempfile
 import subprocess
+import tempfile
+import time
 import unicodedata
 from difflib import SequenceMatcher
 
@@ -24,7 +23,6 @@ import numpy as np
 # Normalisation des noms factorisée (P1c) ; normalize_text reste importable d'ici.
 from core import config
 from utils.csv_helper import normalize_text, read_csv_rows  # noqa: F401
-
 
 TEMPLATE_STOPWORDS = {
     "ecrire", "votre", "voire", "nom", "prenom", "lisiblement", "lisiblerment",
@@ -359,7 +357,7 @@ def load_name_aliases(base_dir, class_name=None):
     if not os.path.exists(path):
         return {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             raw = json.load(f)
     except Exception:
         return {}
@@ -407,7 +405,7 @@ def save_name_alias(base_dir, ocr_or_alias_text, student_id, class_name=None):
     data = {}
     if os.path.exists(path):
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 loaded = json.load(f)
                 if isinstance(loaded, dict):
                     data = loaded

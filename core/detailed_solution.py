@@ -17,16 +17,15 @@ pédagogique et rédigé étape par étape pour les élèves :
     dans le dossier de l'évaluation et à la racine du projet.
 """
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
 import csv
 import json
 import logging
 import os
 import re
 import shutil
-import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 
 from core import config
 from core.ai_service import run_unified_ai_generation, sanitize_latex_code
@@ -234,7 +233,7 @@ def _read_layout_order(layout_path):
         return {}
     by_copy = {}
     try:
-        with open(layout_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(layout_path, encoding="utf-8", errors="ignore") as f:
             reader = csv.DictReader(f, delimiter=";")
             for row in reader:
                 qid = (row.get("qid") or "").strip()
@@ -285,14 +284,14 @@ def extract_evaluation_questions(eval_dir):
     if not os.path.exists(source_path):
         raise FileNotFoundError(f"Fichier source.tex introuvable dans {eval_dir}")
 
-    with open(source_path, "r", encoding="utf-8", errors="replace") as f:
+    with open(source_path, encoding="utf-8", errors="replace") as f:
         tex_code = f.read()
 
     meta = {}
     meta_path = os.path.join(eval_dir, "meta.json")
     if os.path.exists(meta_path):
         try:
-            with open(meta_path, "r", encoding="utf-8") as mf:
+            with open(meta_path, encoding="utf-8") as mf:
                 meta = json.load(mf)
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Lecture meta.json (%s) impossible : %s", meta_path, exc)
@@ -301,7 +300,7 @@ def extract_evaluation_questions(eval_dir):
     ak_path = os.path.join(eval_dir, "answer_key.json")
     if os.path.exists(ak_path):
         try:
-            with open(ak_path, "r", encoding="utf-8") as akf:
+            with open(ak_path, encoding="utf-8") as akf:
                 answer_key = json.load(akf)
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Lecture answer_key.json (%s) impossible : %s", ak_path, exc)
@@ -392,7 +391,7 @@ def find_active_evaluation_dir(base_dir, classe, subject, last_eval_dir=None):
         meta_p = os.path.join(last_eval_dir, "meta.json")
         if os.path.exists(meta_p) and os.path.exists(os.path.join(last_eval_dir, "source.tex")):
             try:
-                with open(meta_p, "r", encoding="utf-8") as mf:
+                with open(meta_p, encoding="utf-8") as mf:
                     m = json.load(mf)
                 if m.get("classe") == classe and m.get("subject") == subject:
                     return last_eval_dir
@@ -407,7 +406,7 @@ def find_active_evaluation_dir(base_dir, classe, subject, last_eval_dir=None):
             meta_p = os.path.join(full_d, "meta.json")
             if os.path.isdir(full_d) and os.path.exists(meta_p) and os.path.exists(os.path.join(full_d, "source.tex")):
                 try:
-                    with open(meta_p, "r", encoding="utf-8") as mf:
+                    with open(meta_p, encoding="utf-8") as mf:
                         m = json.load(mf)
                     if m.get("classe") == classe and m.get("subject") == subject:
                         created_at = m.get("created_at") or str(os.path.getmtime(full_d))
@@ -612,7 +611,7 @@ def parse_detailed_solutions_response(raw_text):
         if m_end:
             chunk = chunk[: m_end.start()]
 
-        def _extract_tag(tag_pattern, strip_tip=False):
+        def _extract_tag(tag_pattern, strip_tip=False, chunk=chunk):
             pat = re.compile(
                 rf"<{{2,3}}\s*{tag_pattern}\s*>{{2,3}}([\s\S]*?)(?={any_tag}|$)",
                 re.IGNORECASE,
@@ -1041,7 +1040,7 @@ def compile_detailed_solution_tex(base_dir, tex_code, eval_dir, classe, subject)
         if rc2 != 0 or not os.path.exists(pdf_temp):
             log_p = os.path.join(temp_dir, "corrige_detaille.log")
             if os.path.exists(log_p):
-                with open(log_p, "r", encoding="utf-8", errors="ignore") as lf:
+                with open(log_p, encoding="utf-8", errors="ignore") as lf:
                     err_log = lf.read()
             else:
                 err_log = (out2 or "") + "\n" + (err2 or "")

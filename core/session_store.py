@@ -364,18 +364,47 @@ def prune_unreferenced_pages(eval_dir, referenced):
 
 def _load_json(path):
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError) as exc:
         raise SessionStoreError(f"{os.path.basename(path)} illisible : {exc}") from exc
 
 
+# Seuls les objets réellement présents dans les anciennes sessions (types natifs + tableaux
+# numpy) sont reconstruits : tout autre global est refusé, ce qui empêche l'exécution de code
+# arbitraire via un .pkl piégé.
+_PICKLE_ALLOWED_GLOBALS = frozenset(
+    {
+        ("numpy", "dtype"),
+        ("numpy", "ndarray"),
+        ("numpy._core.numeric", "_frombuffer"),
+        ("numpy.core.numeric", "_frombuffer"),
+        ("numpy._core.multiarray", "_reconstruct"),
+        ("numpy.core.multiarray", "_reconstruct"),
+        ("numpy._core.multiarray", "scalar"),
+        ("numpy.core.multiarray", "scalar"),
+        ("builtins", "set"),
+        ("builtins", "frozenset"),
+        ("collections", "OrderedDict"),
+    }
+)
+
+
+class _SafeUnpickler(pickle.Unpickler):
+    """Désérialiseur restreint pour ``correction_session.pkl`` (format hérité)."""
+
+    def find_class(self, module, name):
+        if (module, name) in _PICKLE_ALLOWED_GLOBALS:
+            return super().find_class(module, name)
+        raise pickle.UnpicklingError(f"objet non autorisé dans la session héritée : {module}.{name}")
+
+
 def _load_legacy_pickle(eval_dir):
-    """Lecture seule de l'ancien correction_session.pkl (jamais modifié)."""
+    """Lecture seule de l'ancien correction_session.pkl (jamais modifié), via un désérialiseur restreint."""
     path = legacy_pickle_path(eval_dir)
     try:
         with open(path, "rb") as f:
-            payload = pickle.load(f)
+            payload = _SafeUnpickler(f).load()
     except Exception as exc:
         raise SessionStoreError(f"{LEGACY_PICKLE} illisible : {exc}") from exc
     if not isinstance(payload, dict):

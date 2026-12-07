@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -19,7 +19,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from core import ai_cli, correction_pipeline as cp, session_store  # noqa: E402
+from core import ai_cli, session_store  # noqa: E402
+from core import correction_pipeline as cp
 from utils import csv_helper as ch  # noqa: E402
 
 
@@ -306,10 +307,13 @@ class TestAiCli(unittest.TestCase):
 
     def test_claude_with_read_dirs_only_read_tool(self):
         with patch.object(ai_cli.subprocess, "run", return_value=_completed(0, "r")) as run:
-            ai_cli.run_claude("p", read_dirs=("/data/tmp",))
+            ai_cli.run_claude("prompt-secret-123", read_dirs=("/data/tmp",))
         cmd = run.call_args.args[0]
         self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "Read")
         self.assertEqual(run.call_args.kwargs["cwd"], "/data/tmp")
+        # Prompt via stdin, jamais en argument (visible dans `ps`)
+        self.assertNotIn("prompt-secret-123", cmd)
+        self.assertEqual(run.call_args.kwargs["input"], "prompt-secret-123")
 
     def test_errors_and_timeout(self):
         with patch.object(ai_cli.subprocess, "run", return_value=_completed(1, "", "boom")):

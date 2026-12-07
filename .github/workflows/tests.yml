@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Dépendances système (zbar pour pyzbar, libGL pour OpenCV)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libzbar0 libgl1 libglib2.0-0t64
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Environnement Python 3.14
+        run: |
+          uv python install 3.14
+          uv venv --python 3.14 .venv
+          uv pip install --python .venv/bin/python -r requirements-dev.txt
+
+      - name: Ruff
+        run: .venv/bin/ruff check .
+
+      - name: Linter de la banque de questions
+        run: .venv/bin/python scripts/linter.py --banque src/questions
+
+      - name: Pytest
+        run: .venv/bin/python -m pytest -q

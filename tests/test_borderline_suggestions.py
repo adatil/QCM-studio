@@ -314,7 +314,7 @@ class TestAcceptedVariantsPersistence(unittest.TestCase):
             self.assertEqual(loaded, [{"latex": "25", "points": 0.5}, {"latex": "0,25", "points": 1.0}])
 
             # Les autres champs de answer_key.json sont préservés
-            with open(ak_path, "r", encoding="utf-8") as f:
+            with open(ak_path, encoding="utf-8") as f:
                 raw = json.load(f)
             self.assertEqual(raw["q1"]["expected_latex"], "25%")
 

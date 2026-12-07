@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import ast
 import os
 import re
-import sys
-import ast
 
 # Color codes for output
 RED = "\033[91m"
@@ -74,35 +73,35 @@ def strip_latex_comments(content):
             comment_idx = line.find('%', idx)
             if comment_idx == -1:
                 break
-            
+
             # Compter les anti-slashs précédant le %
             slash_count = 0
             j = comment_idx - 1
             while j >= 0 and line[j] == '\\':
                 slash_count += 1
                 j -= 1
-                
+
             if slash_count % 2 == 0:
                 # Vrai commentaire
                 break
             else:
                 # % échappé
                 idx = comment_idx + 1
-                
+
         if comment_idx != -1:
             clean_lines.append(line[:comment_idx])
         else:
             clean_lines.append(line)
-            
+
     return "\n".join(clean_lines)
 
 def check_file(filepath):
     errors = []
     warnings = []
     q_ids = []
-    
+
     try:
-        with open(filepath, 'r', encoding='utf-8') as f:
+        with open(filepath, encoding='utf-8') as f:
             content = f.read()
     except Exception as e:
         return [f"Could not read file: {e}"], [], []
@@ -112,7 +111,7 @@ def check_file(filepath):
 
     # 1. Global matching of elements and questions
     all_questions = RE_QUESTION.findall(clean_content)
-    for q_type, q_id in all_questions:
+    for _q_type, q_id in all_questions:
         q_ids.append(q_id)
         if "_" in q_id:
             warnings.append(f"Question ID '{q_id}' contains underscores (prefer hyphens).")
@@ -122,7 +121,7 @@ def check_file(filepath):
     for chunk in chunks[1:]:
         q_id_match = re.search(r'\{(.*?)\}', chunk)
         q_id = q_id_match.group(1) if q_id_match else "unknown"
-        
+
         has_choices = bool(RE_CHOICES.search(chunk))
         has_short = bool(RE_SHORT_ANSWER.search(chunk))
         if not has_choices and not has_short:
@@ -134,7 +133,7 @@ def check_file(filepath):
     element_names = RE_ELEMENT.findall(clean_content)
     element_count = len(element_names)
     expected_element = os.path.splitext(os.path.basename(filepath))[0]
-    
+
     for name in element_names:
         if name and name[-1].isdigit():
             errors.append(f"CRITICAL: \\element name '{name}' ends with a digit. AMC will crash with 'Missing number'.")
@@ -185,7 +184,7 @@ def check_file(filepath):
             snip_path = os.path.join(snippets_dir, f"{snip_name}.py")
             if os.path.exists(snip_path):
                 try:
-                    with open(snip_path, "r", encoding="utf-8") as sf:
+                    with open(snip_path, encoding="utf-8") as sf:
                         snip_c = sf.read()
                     try:
                         tree = ast.parse(snip_c)
@@ -242,7 +241,7 @@ def run_linter(base_dir="src/questions"):
     all_errors = {}
     all_warnings = {}
     global_ids = {}
-    
+
     exit_code = 0
     total_files = 0
     total_questions = 0
@@ -270,7 +269,7 @@ def run_linter(base_dir="src/questions"):
             all_warnings[filepath] = warnings
 
     # Output report
-    print(f"\n--- AMC-QCM Linter Report ---")
+    print("\n--- AMC-QCM Linter Report ---")
     print(f"Scanned {total_files} files, {total_questions} questions.\n")
 
     if all_errors:

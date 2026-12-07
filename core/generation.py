@@ -27,7 +27,7 @@ __all__ = [
 ]
 
 LOG_TAIL_CHARS = 6000
-PDFLATEX_CMD = ("pdflatex", "-interaction=nonstopmode", "-halt-on-error")
+PDFLATEX_CMD = ("pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error")
 ANONYMOUS_COPIES = 30
 
 

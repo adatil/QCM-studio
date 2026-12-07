@@ -99,7 +99,7 @@ def load_answer_key(base_dir, active_eval):
         ak_path = os.path.join(base_dir, "answer_key.json")
     if ak_path and os.path.exists(ak_path):
         try:
-            with open(ak_path, "r", encoding="utf-8") as f:
+            with open(ak_path, encoding="utf-8") as f:
                 return heal_answer_key_display(json.load(f))
         except Exception as exc:
             logger.warning("[Correction] answer_key.json illisible (%s) : %s", ak_path, exc)
@@ -114,7 +114,7 @@ def load_saved_short_grades(active_eval):
         sg_path = active_eval["paths"]["short_grades"]
         if os.path.exists(sg_path):
             try:
-                with open(sg_path, "r", encoding="utf-8") as f:
+                with open(sg_path, encoding="utf-8") as f:
                     return json.load(f)
             except Exception as exc:
                 logger.warning("[Correction] %s illisible : %s", sg_path, exc)
@@ -189,7 +189,7 @@ def save_short_grades(sg_path, scan_results):
             merged = {}
             if os.path.exists(sg_path):
                 try:
-                    with open(sg_path, "r", encoding="utf-8") as f:
+                    with open(sg_path, encoding="utf-8") as f:
                         existing = json.load(f)
                     if isinstance(existing, dict):
                         merged = existing
@@ -226,7 +226,7 @@ def load_saved_name_associations(assoc_path, session_eval_dir=None):
     """name_associations.json, avec repli sur la session (sans charger les images)."""
     if assoc_path and os.path.exists(assoc_path):
         try:
-            with open(assoc_path, "r", encoding="utf-8") as f:
+            with open(assoc_path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 return data
@@ -265,7 +265,7 @@ def save_name_associations(assoc_path, scan_results):
             merged = {}
             if os.path.exists(assoc_path):
                 try:
-                    with open(assoc_path, "r", encoding="utf-8") as f:
+                    with open(assoc_path, encoding="utf-8") as f:
                         existing = json.load(f)
                     if isinstance(existing, dict):
                         merged = existing

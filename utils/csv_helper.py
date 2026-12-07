@@ -2,7 +2,6 @@
 import csv
 import os
 import re
-import sys
 import unicodedata
 
 # ---------------------------------------------------------------------------
@@ -53,7 +52,7 @@ def read_text_with_fallback(path, encodings=CSV_ENCODINGS):
     """Lit un fichier texte en essayant plusieurs encodages ("" si illisible)."""
     for enc in encodings:
         try:
-            with open(path, "r", encoding=enc) as f:
+            with open(path, encoding=enc) as f:
                 return f.read()
         except UnicodeDecodeError:
             continue
@@ -184,7 +183,7 @@ def load_student_id_map(amc_csv_path):
     if not amc_csv_path or not os.path.exists(amc_csv_path):
         return id_map, max_id
     try:
-        with open(amc_csv_path, "r", encoding="utf-8-sig", newline="") as f:
+        with open(amc_csv_path, encoding="utf-8-sig", newline="") as f:
             first = f.readline()
             f.seek(0)
             delim = ";" if first.count(";") > first.count(",") else ","

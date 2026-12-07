@@ -7,7 +7,7 @@ from core.grader import Grader, detect_matching_subgroups, export_pronote_split
 
 
 def _read_pronote_csv(path):
-    with open(path, "r", encoding="utf-8-sig", newline="") as f:
+    with open(path, encoding="utf-8-sig", newline="") as f:
         return list(csv.reader(f, delimiter=";"))
 
 

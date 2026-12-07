@@ -5,13 +5,15 @@ OMR Engine Autonome - Détection et correction optique de QCM.
 100% indépendant d'Auto-Multiple-Choice.
 """
 
-import os
+import concurrent.futures
 import csv
 import json
-import concurrent.futures
-import numpy as np
+import os
+
 import cv2
+import numpy as np
 import pymupdf
+
 try:
     from pyzbar.pyzbar import decode as pyzbar_decode
 except ImportError:
@@ -156,7 +158,7 @@ class OMREngine:
         copy_page_state = {}  # copy_num -> [true_page, prev_x_sp, prev_y_sp]
         short_qid_page = {}   # (copy_num, qid) -> true_page
 
-        with open(layout_csv_path, "r", encoding="utf-8") as f:
+        with open(layout_csv_path, encoding="utf-8") as f:
             reader = csv.DictReader(f, delimiter=";")
             for row in reader:
                 qid = row["qid"]
@@ -489,7 +491,7 @@ class OMREngine:
 
         for thresh in thresh_list:
             contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            
+
             # Quadrants de recherche (30% des bords)
             quadrants = {
                 "tl": [],

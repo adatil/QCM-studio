@@ -64,7 +64,7 @@ def _write(path, lines):
 
 
 def _read_ids(amc_path):
-    with open(amc_path, "r", encoding="utf-8") as f:
+    with open(amc_path, encoding="utf-8") as f:
         return {(r["nom"], r["prenom"]): int(r["id"]) for r in csv.DictReader(f)}
 
 

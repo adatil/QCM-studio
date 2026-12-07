@@ -135,7 +135,7 @@ def test_pdflatex_compile_all_generators():
                 tf.write(tex_code)
 
             cmd = ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"]
-            res = subprocess.run(cmd, cwd=tmp_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", timeout=60)
+            res = subprocess.run(cmd, cwd=tmp_dir, capture_output=True, text=True, errors="replace", timeout=60)
             if res.returncode != 0:
                 log_p = os.path.join(tmp_dir, "main.log")
                 tail = open(log_p, errors="ignore").read()[-2000:] if os.path.exists(log_p) else res.stdout[-2000:]

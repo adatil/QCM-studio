@@ -31,6 +31,7 @@ import os
 import re
 import statistics
 import subprocess
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path

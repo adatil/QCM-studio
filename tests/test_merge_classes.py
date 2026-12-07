@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from core.classes import merge_classes, parse_students_from_csv, get_classes_meta
+from core.classes import get_classes_meta, merge_classes, parse_students_from_csv
 
 
 class TestMergeClasses(unittest.TestCase):

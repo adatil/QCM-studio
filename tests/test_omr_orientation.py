@@ -19,13 +19,13 @@ if BASE_DIR not in sys.path:
 from core.omr_engine import (  # noqa: E402
     BOX_SIZE_PX,
     DPI,
-    OMREngine,
     PAGE_H_PT,
     PAGE_H_PX,
     PAGE_W_PX,
     PAPER_SPECS,
     PT_TO_PX,
     SP_TO_PT,
+    OMREngine,
 )
 
 

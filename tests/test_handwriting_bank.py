@@ -9,12 +9,12 @@ import cv2
 import numpy as np
 
 from core.name_recognizer import (
-    save_handwriting_sample,
-    load_handwriting_bank,
-    compute_visual_name_similarity,
     _build_reference_contact_sheet,
-    ocr_batch_vision_names,
     associate_copies,
+    compute_visual_name_similarity,
+    load_handwriting_bank,
+    ocr_batch_vision_names,
+    save_handwriting_sample,
 )
 
 

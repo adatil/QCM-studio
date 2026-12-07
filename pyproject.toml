@@ -39,6 +39,10 @@ ignore = [
     "E402",  # sys.path.insert avant imports dans les scripts/tests
 ]
 
+[tool.ruff.lint.flake8-bugbear]
+# Dépendances FastAPI déclarées en valeur par défaut (idiome officiel du framework)
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Query", "fastapi.Depends", "fastapi.Body"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["B011", "S101"]
 
