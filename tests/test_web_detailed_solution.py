@@ -182,10 +182,15 @@ def test_recompile_edited_tex(app, client, fake_ai):
 
 @pytest.mark.parametrize(
     "danger",
-    [r"\immediate\write18{rm -rf ~}", r"\input{/etc/passwd}", r"\input{../../secret}", r"\input /etc/passwd", r"\openin5=x"],
+    [r"\immediate\write18{rm -rf ~}", r"\input{/etc/passwd}", r"\input{../../secret}", r"\input /etc/passwd", r"\openin5=x",
+     r"\openout3=f", r"\read16 to \x", r"\write1{x}"],
 )
-def test_recompile_rejects_dangerous_tex(base, danger):
-    with pytest.raises(ConceptionError):
+def test_recompile_rejects_dangerous_tex(base, danger, monkeypatch):
+    def must_not_compile(*args, **kwargs):
+        raise AssertionError("le filtre aurait dû refuser avant toute compilation")
+
+    monkeypatch.setattr(ds, "compile_detailed_solution_tex", must_not_compile)
+    with pytest.raises(ConceptionError, match="interdite"):
         svc.recompile_detailed_solution_job(FakeReporter(), base, eval_id=EVAL_ID, tex=FAKE_TEX + danger)
 
 

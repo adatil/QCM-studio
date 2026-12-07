@@ -1140,7 +1140,8 @@ DETAILED_TEX_MAX = 400_000
 DETAILED_TIMEOUT_S = 180
 # Corrigé complet (préambule inclus) : on n'interdit que les primitives d'E/S et l'accès hors du dossier.
 _DETAILED_FORBIDDEN_RE = re.compile(
-    r"\\(?:write18|immediate|openout|openin|read|directlua|catcode|special)\b"
+    # Fin de mot de contrôle TeX = premier caractère non-lettre (\openin5, \read16… doivent être bloqués)
+    r"\\(?:write|immediate|openout|openin|read|directlua|catcode|special)(?![A-Za-z])"
     r"|\\(?:input|include)\s*\{\s*(?:/|~|[A-Za-z]:|[^}]*\.\.)"
     r"|\\input\s+[^\s{]"
 )

@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 
+import pytest
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
@@ -97,6 +99,7 @@ def test_ab_pairs_and_multi_reuse():
     print("[OK] Paires A/B, réutilisation multiple (x3) et answer_key synchronisé validés.")
 
 
+@pytest.mark.skipif(shutil.which("pdflatex") is None, reason="pdflatex non installé")
 def test_pdflatex_compile_all_generators():
     tpl_path = os.path.join(BASE_DIR, "main.template.tex")
     pre_path = os.path.join(BASE_DIR, "src/preamble.tex")
