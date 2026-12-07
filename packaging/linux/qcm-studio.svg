@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Icône QCM Studio : feuille de QCM avec cases à cocher, la bonne réponse cochée. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">QCM Studio</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f6fd8"/>
+      <stop offset="1" stop-color="#2a4fa8"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eef2fa"/>
+    </linearGradient>
+  </defs>
+  <!-- Fond arrondi -->
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="url(#bg)"/>
+  <!-- Feuille -->
+  <rect x="30" y="20" width="68" height="88" rx="6" fill="#1d3a80" opacity="0.35" transform="translate(2 3)"/>
+  <rect x="30" y="20" width="68" height="88" rx="6" fill="url(#paper)"/>
+  <!-- Titre de la feuille -->
+  <rect x="40" y="30" width="36" height="5" rx="2.5" fill="#2a4fa8"/>
+  <!-- Réponse A (non cochée) -->
+  <rect x="40" y="46" width="11" height="11" rx="2.5" fill="none" stroke="#7a8bb3" stroke-width="2.5"/>
+  <rect x="57" y="49.5" width="31" height="4" rx="2" fill="#b8c3dc"/>
+  <!-- Réponse B (cochée) -->
+  <rect x="40" y="65" width="11" height="11" rx="2.5" fill="#2fa36b" stroke="#2fa36b" stroke-width="2.5"/>
+  <path d="M42.5 70.5 l3 3 l5.5 -6.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="57" y="68.5" width="25" height="4" rx="2" fill="#2a4fa8"/>
+  <!-- Réponse C (non cochée) -->
+  <rect x="40" y="84" width="11" height="11" rx="2.5" fill="none" stroke="#7a8bb3" stroke-width="2.5"/>
+  <rect x="57" y="87.5" width="28" height="4" rx="2" fill="#b8c3dc"/>
+</svg>

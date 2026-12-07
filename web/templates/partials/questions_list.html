@@ -1,0 +1,26 @@
+{% if questions %}
+<p class="question-list__meta muted">
+  {{ questions | length }} question(s) · {{ questions | selectattr("compatible") | list | length }} compatible(s)
+  {% if answer_format == "short" %}réponses courtes{% else %}QCM{% endif %}
+</p>
+<ul class="question-list__items">
+  {% for q in questions %}
+  <li class="question-item{% if not q.compatible %} question-item--incompatible{% endif %}"
+      data-qid="{{ q.id }}" data-theme="{{ q.theme }}" data-key="{{ q.theme }}::{{ q.id }}">
+    <input type="checkbox" class="question-item__check" aria-label="Sélectionner {{ q.id }}"
+           {% if not q.compatible %}disabled title="Incompatible avec ce format"{% endif %}>
+    <button type="button" class="question-item__open">
+      <span class="question-item__id">{% if q.dynamic %}<span class="badge-dyn" title="Question dynamique : valeurs tirées à la volée" aria-label="Question dynamique">🎲</span> {% endif %}{{ q.id }}{% if q.multiple %} <span class="muted">(multiple)</span>{% endif %}</span>
+      <span class="question-item__text">{{ q.preview_text or "(énoncé vide)" }}</span>
+    </button>
+    <button type="button" class="icon-btn icon-btn--sm question-item__loupe"
+            title="Loupe : aperçu PDF de {{ q.id }}" aria-label="Loupe : aperçu PDF de {{ q.id }}">🔎</button>
+    <pre class="question-item__latex" hidden>{{ q.latex }}</pre>
+  </li>
+  {% endfor %}
+</ul>
+{% elif theme %}
+<p class="empty-state">Aucune question dans ce thème.</p>
+{% else %}
+<p class="empty-state">Choisissez un thème pour afficher ses questions.</p>
+{% endif %}

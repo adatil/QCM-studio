@@ -1,0 +1,1144 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""
+Module de Service IA pour la génération automatique de questions QCM.
+Conforme aux spécifications de CLAUDE.md :
+- Garantie d'unicité et de non-collision des IDs (détection et renumérotation automatique).
+- Encodage strict du nom de groupe LaTeX identique au fichier cible.
+- Règles pédagogiques adaptées au niveau (NSI, SNT, Maths, Histoire).
+- Invocation sécurisée de Claude CLI en sandbox isolé sans permissions d'outils.
+- Validation sandbox pdflatex avec contrôle de présence de questions dans layout.csv.
+"""
+
+import os
+import re
+import sys
+import shutil
+import tempfile
+import subprocess
+import glob
+import unicodedata
+
+from core import ai_cli, albert_client, config
+from core import llm_openai_compat as llm
+from core.paths import questions_dir
+# Ré-exports historiques (utilisés par d'autres modules)
+from core.ai_cli import get_agy_cli_path, get_claude_cli_path  # noqa: F401
+
+
+def get_courses_dir():
+    """Dossier des supports de cours (``paths.courses_dir`` / ``AMC_COURSES_DIR``).
+
+    Relu à chaque appel : une modification dans Paramètres (``save_user_config``) est prise en
+    compte sans redémarrage.
+    """
+    return config.courses_dir()
+
+
+# Compatibilité : valeur figée à l'import (préférer get_courses_dir()).
+TWAKE_BASE_PATH = get_courses_dir()
+
+FRENCH_STOPWORDS = {
+    "les", "des", "une", "pour", "dans", "avec", "sur", "aux", "par",
+    "est", "sont", "que", "qui", "quel", "quelle", "quels", "quelles",
+    "leur", "leurs", "cette", "ces", "cet", "tout", "tous", "toute", "toutes",
+    "cours", "fiche", "chapitre", "partie", "theme"
+}
+
+
+def normalize_search_text(text):
+    """Supprime accents et ponctuation pour comparaison floue."""
+    if not text:
+        return ""
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = re.sub(r"[^a-zA-Z0-9]+", " ", text).lower().strip()
+    return text
+
+
+def find_twake_courses(level="", subject="", topic="", max_results=25):
+    """
+    Recherche et classe intelligemment les cours (paths.courses_dir) correspondants
+    au niveau, à la matière et au sujet renseignés.
+    Retourne une liste de tuples : (label_affiche, chemin_absolu, score)
+    """
+    base_path = get_courses_dir()
+    if not os.path.isdir(base_path):
+        return []
+
+    lvl = level.lower() if level else ""
+    subj = subject.lower() if subject else ""
+    norm_topic = normalize_search_text(topic)
+    topic_words = [
+        w for w in norm_topic.split()
+        if len(w) >= 3 and w not in FRENCH_STOPWORDS
+    ]
+
+    # Mots-clés pour filtrer les répertoires principaux du dossier de cours
+    keywords = []
+    if "nsi" in subj:
+        # En NSI, cibler exclusivement les dossiers NSI pour ne pas mélanger avec la spé Maths
+        keywords.extend(["nsi terminale", "nsi-2025", "nsi"])
+    elif "snt" in subj:
+        keywords.extend(["snt"])
+    elif "automatisme" in subj:
+        keywords.extend(["maths specifiques-2026-2027", "premiere spécialité-2026-2027", "seconde-2026-2027", "cahier de calcul", "automatismes"])
+    else:
+        # Maths ou général
+        if "2nde" in lvl or "seconde" in lvl:
+            keywords.extend(["seconde-2026-2027", "seconde-2025", "seconde"])
+        elif "1ere" in lvl or "premiere" in lvl:
+            keywords.extend(["premiere spécialité-2026-2027", "premiere spécialité-2025", "premiere"])
+        elif "term" in lvl:
+            keywords.extend(["terminale-spe-expert", "terminale", "maths complémentaires"])
+
+    matching_dirs = []
+    for d in os.listdir(base_path):
+        dp = os.path.join(base_path, d)
+        if os.path.isdir(dp) and not d.startswith("."):
+            dl = d.lower()
+            if any(k in dl for k in keywords):
+                matching_dirs.append(dp)
+
+    if not matching_dirs:
+        # Repli sur les dossiers généraux non cachés
+        matching_dirs = [
+            os.path.join(base_path, d)
+            for d in os.listdir(base_path)
+            if os.path.isdir(os.path.join(base_path, d)) and not d.startswith(".")
+        ]
+
+    # Regex d'exclusion précise pour ne pas exclure 'standards' avec 'ds'
+    re_excluded = re.compile(r"(?:elea|corrige|exercice|\bds\d*\b)", re.IGNORECASE)
+
+    candidates = []
+    for td in matching_dirs:
+        for root, _, files in os.walk(td):
+            if any(part.startswith(".") for part in root.split(os.sep)):
+                continue
+            for f in files:
+                ext = os.path.splitext(f)[1].lower()
+                if ext in (".tex", ".pdf", ".html"):
+                    fl = f.lower()
+                    is_auto = "automatisme" in fl or "fascicule" in fl
+                    # On cible les fichiers de cours, topos, fiches, résumés ou fascicules d'automatismes
+                    is_doc = any(k in fl for k in ("cours", "resume", "topo", "fiche", "synthese", "pionnier", "repere")) or is_auto
+                    if is_doc and not re_excluded.search(fl):
+                        full_p = os.path.join(root, f)
+                        rel_p = os.path.relpath(full_p, base_path)
+                        candidates.append((rel_p, full_p))
+
+    def compute_score(item):
+        rel_p, full_p = item
+        score = 0
+        rl = rel_p.lower()
+        norm_rel = normalize_search_text(rel_p)
+        rel_tokens = set(norm_rel.split())
+
+        # Priorité aux automatismes si demandé
+        if "automatisme" in subj:
+            if "annexe" in rl:
+                score += 1000  # Document officiel BO du dossier 1ère (référence absolue)
+            if "automatisme" in rl:
+                score += 250
+            if "fascicule" in rl:
+                score += 200
+
+        # Priorité au niveau sélectionné
+        if "1ere" in lvl or "premiere" in lvl:
+            if "premiere" in rl:
+                score += 200
+        elif "2nde" in lvl or "seconde" in lvl:
+            if "seconde" in rl:
+                score += 200
+
+        # Priorité à l'année en cours
+        if "2026-2027" in rl:
+            score += 100
+        elif "2025-2026" in rl or "2025" in rl:
+            score += 30
+
+        # Priorité aux correspondances exactes de mots du sujet (tokens entiers)
+        for w in topic_words:
+            if w in rel_tokens:
+                score += 150
+            elif w in norm_rel:
+                score += 50
+
+        # Préférer le fichier source TeX (meilleure fidélité des maths/code) au PDF
+        if full_p.endswith(".tex"):
+            score += 25
+        elif full_p.endswith(".html"):
+            score += 20
+        return score
+
+    scored = []
+    for rel_p, full_p in candidates:
+        score = compute_score((rel_p, full_p))
+        parts = rel_p.split(os.sep)
+        year_or_level = parts[0]
+        chap = parts[1] if len(parts) > 2 else ""
+        filename = os.path.basename(full_p)
+        if full_p.endswith(".tex"):
+            badge = "📄 [TeX]"
+        elif full_p.endswith(".html"):
+            badge = "🌐 [HTML]"
+        else:
+            badge = "📕 [PDF]"
+        if chap:
+            label = f"{badge} [{year_or_level[:12]}] {chap} ➔ {filename}"
+        else:
+            label = f"{badge} {year_or_level} ➔ {filename}"
+        scored.append((label, full_p, score))
+
+    scored.sort(key=lambda x: x[2], reverse=True)
+    return scored[:max_results]
+
+
+def get_existing_ids(tex_path):
+    """Extrait tous les IDs de questions d'un fichier .tex."""
+    if not os.path.exists(tex_path):
+        return set()
+    with open(tex_path, "r", encoding="utf-8", errors="ignore") as f:
+        content = f.read()
+    return set(re.findall(r"\\begin\{question(?:mult)?\}\{([^}]+)\}", content))
+
+
+def get_all_existing_ids(base_dir):
+    """Scanne tous les fichiers .tex de src/questions pour collecter les IDs existants."""
+    all_ids = set()
+    for tex_file in glob.glob(os.path.join(os.fspath(questions_dir(base_dir)), "**", "*.tex"), recursive=True):
+        all_ids |= get_existing_ids(tex_file)
+    return all_ids
+
+
+def get_next_available_id_number(target_path, theme_name):
+    """Calcule le prochain numéro disponible pour les IDs du thème."""
+    existing_in_file = get_existing_ids(target_path)
+    max_num = 0
+    clean_prefix = sanitize_theme_name(theme_name)
+    pattern = rf"{re.escape(clean_prefix)}-(\d+)"
+    for qid in existing_in_file:
+        m = re.search(pattern, qid)
+        if m:
+            try:
+                num = int(m.group(1))
+                if num > max_num:
+                    max_num = num
+            except ValueError:
+                pass
+    return max_num + 1
+
+
+def sanitize_theme_name(name):
+    """Normalise un nom de thème en identifiant LaTeX ASCII propre (sans accent ni underscore, ne finissant pas par un chiffre)."""
+    name = unicodedata.normalize("NFD", name)
+    name = "".join(c for c in name if unicodedata.category(c) != "Mn")
+    name = name.lower().replace(" ", "-").replace("_", "-")
+    name = re.sub(r"[^a-z0-9\-]", "", name).strip("-")
+    if not name:
+        return "questions"
+    # Si le nom se termine par un chiffre, ajouter un suffixe pour éviter le crash AMC 'Missing number' sur \element{...}
+    if name[-1].isdigit():
+        name = f"{name}-q"
+    return name
+
+
+def fix_foreach_in_code(text):
+    """Garantit que tout \\foreach a bien son corps d'instructions entouré d'accolades { ... }."""
+    p = re.compile(r"\\foreach\s+([^{]+?)\s*in\s*(\{[^}]+\})")
+    result = []
+    last_end = 0
+    for m in p.finditer(text):
+        result.append(text[last_end:m.start()])
+        header = m.group(0)
+        pos = m.end()
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        if pos < len(text) and text[pos] == "{":
+            result.append(text[m.start():pos])
+            last_end = pos
+        else:
+            stmt_start = pos
+            depth = 0
+            while pos < len(text):
+                c = text[pos]
+                if c == "\\":
+                    pos += 2
+                    continue
+                elif c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                elif c == ";" and depth == 0:
+                    pos += 1
+                    break
+                pos += 1
+            stmt = text[stmt_start:pos].strip()
+            result.append(f"{header} {{ {stmt} }}")
+            last_end = pos
+    result.append(text[last_end:])
+    return "".join(result)
+
+
+def sanitize_tikz_blocks(text):
+    """
+    Assainit les blocs tikzpicture :
+    1. Supprime les lignes vides (qui créent des \\par interdits dans \\element et \\pgffor).
+    2. Encapsule tout \\foreach sans accolades autour de son instruction.
+    Empêche l'erreur fatale LaTeX : '! Paragraph ended before \\pgffor@next was complete'.
+    """
+    def clean_tikz_inner(m):
+        opt = m.group(1) or ""
+        body = m.group(2)
+        lines = [l for l in body.splitlines() if l.strip()]
+        cleaned_body = "\n".join(lines)
+        cleaned_body = fix_foreach_in_code(cleaned_body)
+        return f"\\begin{{tikzpicture}}{opt}\n{cleaned_body}\n\\end{{tikzpicture}}"
+
+    return re.sub(r"\\begin\{tikzpicture\}(\[[^\]]*\])?([\s\S]*?)\\end\{tikzpicture\}", clean_tikz_inner, text)
+
+
+def sanitize_latex_code(latex_code):
+    """
+    Assainit le code LaTeX généré en remplaçant les commandes verbatim incompatibles
+    avec les arguments de macros LaTeX (ex: \\element{...}{...}) par des équivalents sûrs (\\texttt),
+    et en sécurisant la syntaxe TikZ (lignes vides, boucles \\foreach).
+    Empêche les erreurs fatales LaTeX :
+    - '! Paragraph ended before \\@xverbatim was complete'
+    - '! Paragraph ended before \\pgffor@next was complete'
+    """
+    if not latex_code:
+        return ""
+
+    # 1. Remplacement des blocs \begin{verbatim}...\end{verbatim} et \begin{lstlisting}...\end{lstlisting}
+    def replace_verbatim_block(m):
+        content = m.group(2).strip()
+        lines = content.splitlines()
+        clean_lines = []
+        for line in lines:
+            stripped = line.lstrip()
+            indent = len(line) - len(stripped)
+            prefix = r"\mbox{\quad}" * (indent // 2) if indent > 0 else ""
+            esc = stripped.replace("\\", r"\textbackslash{}")
+            esc = esc.replace("_", r"\_").replace("&", r"\&").replace("%", r"\%")
+            esc = esc.replace("#", r"\#").replace("$", r"\$").replace("^", r"\^{}")
+            clean_lines.append(prefix + esc)
+        joined = r"\\ ".join(clean_lines) if clean_lines else ""
+        return r"\begin{quote}\ttfamily " + joined + r"\end{quote}"
+
+    code = re.sub(r"\\begin\{(verbatim|lstlisting)\}([\s\S]*?)\\end\{\1\}", replace_verbatim_block, latex_code)
+
+    # 2. Remplacement de \verb|...| ou \verb*|...| ou \lstinline|...|
+    def replace_verb_inline(m):
+        inner = m.group(2)
+        esc = inner.replace("\\", r"\textbackslash{}")
+        esc = esc.replace("_", r"\_").replace("&", r"\&").replace("%", r"\%").replace("#", r"\#")
+        return r"\texttt{" + esc + "}"
+
+    code = re.sub(r"\\(?:verb\*?|lstinline)([^a-zA-Z0-9\s])(.*?)\1", replace_verb_inline, code)
+
+    # 3. Assainissement automatique des blocs TikZ (courbes, figures, repères)
+    code = sanitize_tikz_blocks(code)
+
+    return code
+
+
+def extract_balanced_arg(text, start_pos):
+    """Extrait le contenu entre accolades équilibrées à partir d'une position start_pos."""
+    open_idx = text.find("{", start_pos)
+    if open_idx == -1:
+        return "", start_pos
+    depth = 1
+    idx = open_idx + 1
+    n = len(text)
+    while idx < n and depth > 0:
+        c = text[idx]
+        if c == "\\":
+            idx += 2
+            continue
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_idx + 1:idx], idx + 1
+        idx += 1
+    return text[open_idx + 1:idx], idx
+
+
+def extract_choices_with_balanced_braces(body):
+    """Extrait correctement les choix (correctchoice, wrongchoice, bonne, mauvaise) avec accolades imbriquées."""
+    correct = []
+    wrong = []
+    patterns = [
+        (r"\\correctchoice\b|\\bonne\b", correct),
+        (r"\\wrongchoice\b|\\mauvaise\b", wrong)
+    ]
+    for pattern, target_list in patterns:
+        for m in re.finditer(pattern, body):
+            content, _ = extract_balanced_arg(body, m.end())
+            if content:
+                target_list.append(content.strip())
+    return correct, wrong
+
+
+def get_pedagogical_guidelines(level, subject, question_format="qcm"):
+    """Retourne les contraintes de programme spécifiques documentées dans CLAUDE.md."""
+    subj = str(subject).lower()
+    guidelines = []
+
+    if "nsi" in subj:
+        guidelines.append(
+            "RÈGLES NSI :\n"
+            "- Les lois de De Morgan ne sont PAS au programme. Ne PAS les mentionner ni les opposer dans les distracteurs.\n"
+            "- Portes logiques : symbologie US/ANSI uniquement. Pas de simple question de reconnaissance de nom de porte.\n"
+            "- Programmation Python : manipulations de base uniquement. PAS d'effets de bord, PAS de slicing (ex: L[1:3]), PAS de méthode .get() sur les dictionnaires, PAS de fusion de conteneurs."
+        )
+
+    if "snt" in subj:
+        guidelines.append(
+            "RÈGLES SNT :\n"
+            "- Pas de notions trop techniques (pas de NAT, pas d'adresses MAC complexes, pas de programmation de sockets).\n"
+            "- En Python : niveau initiation très simple (pas de listes, pas de boucles complexes)."
+        )
+
+    if "histoire" in subj:
+        guidelines.append(
+            "RÈGLES HISTOIRE-GÉOGRAPHIE :\n"
+            "- Éviter absolument les anachronismes absurdes (pas de technologie moderne en Antiquité).\n"
+            "- Privilégier des distracteurs pédagogiques plausibles ou des contrastes historiques réels."
+        )
+
+    if "automatisme" in subj:
+        guidelines.append(
+            "RÉFÉRENTIEL OFFICIEL DES AUTOMATISMES (BO N° 24 DU 12 JUIN 2025 - ÉPREUVE ANTICIPÉE DE MATHÉMATIQUES) :\n"
+            "Ce document officiel définit strictement les 6 familles d'automatismes évaluables sans calculatrice :\n"
+            "\n"
+            "1. CALCUL NUMÉRIQUE ET ALGÉBRIQUE :\n"
+            "- Comparer deux nombres directement ou par calcul (différence A - B ou quotient x/y si x, y > 0).\n"
+            "- Opérations et comparaisons entre fractions simples (somme, produit, quotient de fractions a/b / c/d).\n"
+            "- Opérations sur les puissances de 10 et puissances entières.\n"
+            "- Passer d'une écriture à une autre (décimale, fractionnaire, pourcentage).\n"
+            "- Estimer un ordre de grandeur et s'assurer de la vraisemblance d'un résultat.\n"
+            "- Effectuer des conversions d'unités (longueurs, aires, volumes, contenances, durées, vitesses, masses).\n"
+            "- Calcul littéral élémentaire :\n"
+            "  * Expressions additives : -(a + b) = -a - b, -(a - b) = b - a.\n"
+            "  * Multiplicatives : x = 1*x, x = x/1, (-1)*a = -a, 0 = 0x, 0/a = 0, x/a = (1/a)*x, ab/c = a*(b/c) = (a/c)*b.\n"
+            "  * Fractions de fractions : 1/(1/a) = a, 1/(a/b) = b/a, (a/b)/(c/d) = (ad)/(bc).\n"
+            "- Développer, factoriser, réduire une expression algébrique simple :\n"
+            "  * Identités remarquables : (a + b)², (a - b)², (a + b)(a - b).\n"
+            "  * Factorisation par facteur commun : ax² + bx, ax + bx.\n"
+            "- Résoudre une équation : x² = a, ax + b = cx + d, a/x = b, ou inéquation du 1er degré.\n"
+            "- Isoler une variable dans une égalité en comportant plusieurs (ex: Ec = 1/2 m v², U = R*I, etc.).\n"
+            "- Application numérique directe d'une formule.\n"
+            "- Solutions d'une équation produit nul (A(x)*B(x) = 0).\n"
+            "- Signe d'une expression du 1er degré (ax+b) ou factorisée du second degré.\n"
+            "\n"
+            "2. PROPORTIONS ET POURCENTAGES :\n"
+            "- Calculer, appliquer, exprimer une proportion sous différentes formes (décimale, fraction, pourcentage).\n"
+            "- Utiliser une proportion pour calculer une partie connaissant le tout, ou le tout connaissant une partie.\n"
+            "\n"
+            "3. ÉVOLUTIONS ET VARIATIONS :\n"
+            "- Passer d'une formulation additive (« augmenter de 5 % ») à multiplicative (multiplier par 1,05).\n"
+            "- Appliquer un taux d'évolution pour calculer valeur finale ou initiale (VF = VI * CM, VI = VF / CM).\n"
+            "- Calculer un taux d'évolution en pourcentage : t = (VF - VI) / VI.\n"
+            "- Taux d'évolution équivalent à plusieurs évolutions successives : CM_global = CM1 * CM2 * ...\n"
+            "- Taux d'évolution réciproque : CM_reciproque = 1 / CM.\n"
+            "\n"
+            "4. FONCTIONS ET REPRÉSENTATIONS :\n"
+            "- Déterminer graphiquement des images et antécédents.\n"
+            "- Exploiter une équation de courbe (appartenance d'un point, calcul de coordonnées).\n"
+            "- Reconnaître l'expression d'une fonction linéaire ou affine (représentation graphique = droite).\n"
+            "- Résoudre graphiquement une équation ou inéquation : f(x) = k, f(x) < k.\n"
+            "- Déterminer graphiquement le signe d'une fonction ou son tableau de variations.\n"
+            "- Tracer une droite (équation réduite ou point et coefficient directeur).\n"
+            "- Lire graphiquement l'équation réduite d'une droite y = ax + b.\n"
+            "- Déterminer le coefficient directeur à partir de deux points : a = (yB - yA) / (xB - xA).\n"
+            "\n"
+            "5. STATISTIQUES :\n"
+            "- Lire et commenter des graphiques usuels (barres, circulaire, nuage de points).\n"
+            "- Calculer et interpréter indicateurs statistiques (moyenne, médiane, quartiles).\n"
+            "- Comparer des distributions à l'aide de boîtes à moustaches.\n"
+            "- Passer du graphique aux données et vice-versa.\n"
+            "\n"
+            "6. PROBABILITÉS :\n"
+            "- Probabilité entre 0 et 1, événement contraire P(non A) = 1 - P(A).\n"
+            "- Somme des probabilités des issues, équiprobabilité P(A) = Card(A)/Card(Omega).\n"
+            "- Probabilités conditionnelles (tableaux croisés d'effectifs, arbres pondérés).\n"
+            "- Distinguer rigoureusement P(A inter B), P_A(B) et P_B(A).\n"
+            "\n"
+            "DIRECTIVES DE GÉNÉRATION :\n"
+            "1. RESPECT DU THÈME CHOISI :\n"
+            "   - Si l'enseignant choisit une « Série variée / Panachage », panacher obligatoirement plusieurs sous-compétences différentes du programme officiel.\n"
+            "   - Si l'enseignant choisit un thème ou une micro-compétence SPÉCIFIQUE (ex: conversions d'unités, isoler une variable, équations produit nul, taux réciproque...), TOUTES les questions doivent cibler précisément ce thème pour un entraînement approfondi, en variant les données numériques, les contextes, les grandeurs et les pièges classiques.\n"
+            "2. CADRE SANS CALCULATRICE : Nombres simples, calcul mental, fractions irréductibles simples, pas de calculs lourds.\n"
+            + (
+                "3. RÈGLES DE FORMAT RÉPONSE COURTE (BAC 1ÈRE) : Question autonome sans propositions, réponse courte unique attendue via \\reponsecourte{...}. Préciser la forme exigée si besoin (ex: fraction irréductible, forme développée et réduite).\n"
+                if question_format == "short"
+                else "3. RÈGLES DE FORMAT AMC : Exactement une seule bonne réponse (\\begin{question}, 1 \\correctchoice) et 3 mauvaises réponses crédibles (\\wrongchoice) basées sur les pièges classiques d'élèves.\n"
+            )
+            + "4. TYPOGRAPHIE FRANÇAISE : Virgule décimale entre accolades dans les maths (ex: $1{,}05$, $22{,}5\\,\\%$).\n"
+            + "5. TAG DE COMPÉTENCE : Ajoute systématiquement un commentaire `% skill: <Compétence courte en français>` juste après `\\begin{question}{...}` (ex: `% skill: Coefficient multiplicateur`) pour le suivi et les remédiations."
+        )
+
+    return "\n\n".join(guidelines)
+
+
+def build_generation_prompt(topic, level, subject, theme_name, count, target_path="", existing_ids=None, doc_context="", custom_instructions="", question_format="qcm"):
+    """Construit un prompt complet conforme à CLAUDE.md avec numérotation prédictive."""
+    ascii_prefix = sanitize_theme_name(theme_name)
+    start_num = get_next_available_id_number(target_path, theme_name) if target_path else 1
+
+    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format)
+    pedagogical_section = f"\nCONTRAINTES OFFICIELLES DU PROGRAMME ({level} - {subject}) :\n{pedagogical}\n" if pedagogical else ""
+
+    # Ciblage spécifique vs panachage
+    is_mixed = any(k in topic.lower() for k in ["panachage", "variée", "variee", "mixte"])
+    if is_mixed:
+        focus_block = f"""
+OBJECTIF PÉDAGOGIQUE : SÉRIE VARIÉE / PANACHAGE OFFICIEL
+Génère une série variée où chaque question teste un aspect ou une sous-compétence différente du thème "{topic}", sans répétition redondante.
+"""
+    else:
+        focus_block = f"""
+OBJECTIF PÉDAGOGIQUE : ENTRAÎNEMENT CIBLÉ SUR LE THÈME SPÉCIFIQUE "{topic}"
+Toutes les {count} questions doivent impérativement porter sur ce thème précis afin de permettre à l'enseignant de faire travailler spécifiquement cette notion avec ses élèves.
+Veille à varier les valeurs numériques, les cas particuliers, les niveaux de difficulté (direct, avec piège, calcul inverse) et les contextes, tout en restant strictement dans le champ de "{topic}".
+"""
+
+    doc_section = ""
+    if doc_context.strip():
+        doc_section = f"""
+EXTRAIT DU COURS / DOCUMENTS FOURNIS PAR LE PROFESSEUR :
+{doc_context}
+(Consigne : Utilise ce vocabulaire et ces notions pour cibler exactement le niveau de la classe, mais invente des questions et données numériques INÉDITES).
+"""
+
+    instructions_section = ""
+    if custom_instructions.strip():
+        instructions_section = f"\nCONSIGNES PARTICULIÈRES DU PROFESSEUR :\n{custom_instructions.strip()}\n"
+
+    suggested_ids_example = ", ".join(f"{ascii_prefix}-{start_num + i:02d}" for i in range(min(count, 4)))
+
+    if question_format == "short":
+        format_block = f"""Agis en tant qu'enseignant expert et spécialiste de LaTeX et des épreuves d'automatismes (Bac anticipé 1ère).
+Génère exactement {count} questions à RÉPONSE COURTE (sans propositions QCM) sur le thème "{topic}" pour des élèves de niveau {level} en {subject}.
+
+NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
+Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).
+Ne JAMAIS utiliser d'underscore '_' dans les IDs (tirets uniquement).
+
+{focus_block}{pedagogical_section}{instructions_section}{doc_section}
+RÈGLES DE FORMAT STRICTES (RÉPONSES COURTES - CONVENTIONS DU PROJET) :
+1. RÈGLE D'OR DE MISE EN PAGE :
+   Le bloc \\begin{{question}} DOIT IMPÉRATIVEMENT être sur une nouvelle ligne après l'ouverture de l'élément :
+   \\element{{{theme_name}}}{{
+     \\begin{{question}}{{{ascii_prefix}-XX}}
+       % format:short
+       Énoncé autonome de la question ici...
+       \\reponsecourte{{$réponse\\_attendue$}}
+     \\end{{question}}}}
+2. NOM DE GROUPE : Le premier argument de \\element{{{theme_name}}}{{...}} doit être STRICTEMENT "{theme_name}".
+3. FORMAT RÉPONSE COURTE :
+   - INTERDICTION d'utiliser \\begin{{choices}}, \\correctchoice, \\wrongchoice ou \\begin{{questionmult}}.
+   - Utilise EXCLUSIVEMENT \\reponsecourte{{...}} avec la réponse exacte attendue (concise, ex: $\\dfrac{{5}}{{12}}$, $3x^2 - 12x + 10$, $150\\text{{ €}}$, $22{{,}}5\\,\\%$).
+   - L'énoncé doit être 100 % autonome (interdiction de "Parmi les valeurs suivantes...", "Laquelle de ces droites...") et préciser la forme attendue si ambiguë ("sous forme de fraction irréductible", "sous forme développée et réduite", etc.)."""
+    else:
+        format_block = f"""Agis en tant qu'enseignant expert et spécialiste de LaTeX et Auto-Multiple-Choice (AMC).
+Génère exactement {count} questions de QCM sur le thème "{topic}" pour des élèves de niveau {level} en {subject}.
+
+NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
+Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).
+Ne JAMAIS utiliser d'underscore '_' dans les IDs (tirets uniquement).
+
+{focus_block}{pedagogical_section}{instructions_section}{doc_section}
+RÈGLES DE FORMAT STRICTES (NON NÉGOCIABLES - CONVENTIONS DU PROJET) :
+1. RÈGLE D'OR DE MISE EN PAGE :
+   Le bloc \\begin{{question}} (ou \\begin{{questionmult}}) DOIT IMPÉRATIVEMENT être sur une nouvelle ligne après l'ouverture de l'élément :
+   \\element{{{theme_name}}}{{
+     \\begin{{question}}{{{ascii_prefix}-XX}}
+       Énoncé de la question ici...
+       \\begin{{choices}}
+         \\correctchoice{{Bonne réponse}}
+         \\wrongchoice{{Mauvaise réponse 1}}
+         \\wrongchoice{{Mauvaise réponse 2}}
+         \\wrongchoice{{Mauvaise réponse 3}}
+       \\end{{choices}}
+     \\end{{question}}}}
+2. NOM DE GROUPE : Le premier argument de \\element{{{theme_name}}}{{...}} doit être STRICTEMENT "{theme_name}".
+3. CHOIX MULTIPLES :
+   - Pour une question simple : \\begin{{question}}, 1 \\correctchoice et 3 \\wrongchoice crédibles.
+   - Pour une question à choix multiples : \\begin{{questionmult}}, au moins 2 \\correctchoice et des \\wrongchoice.
+   - Ne JAMAIS ajouter le symbole $\\clubsuit$ manuellement dans l'énoncé (AMC le génère automatiquement)."""
+
+    prompt = f"""{format_block}
+4. CODE & MATHS :
+   - INTERDICTION STRICTE DE \\verb ET DE VERBATIM :
+     Ne JAMAIS utiliser \\verb, \\lstinline, \\begin{{verbatim}} ou \\begin{{lstlisting}}.
+     Dans AMC, tout le contenu est passé en argument de la macro \\element{{{theme_name}}}{{...}}, ce qui fait PLANTER LaTeX avec l'erreur fatale:
+     "! Paragraph ended before \\@xverbatim was complete".
+     Pour afficher du code, des algorithmes ou des variables :
+     * En ligne : utiliser EXCLUSIVEMENT \\texttt{{...}} (ex: \\texttt{{u = 2 * u + 1}}).
+     * En bloc : utiliser \\texttt{{...}} avec des retours à la ligne \\\\, ou l'écriture mathématique entre $ ... $ (ex: $u_{{n+1}} = 2u_n + 1$).
+   - Maths : exclusivement des formules propres entre $ ... $ ou commandes amsmath.
+   - Pas de préambule, pas de \\documentclass, pas de \\begin{{document}}.
+5. FIGURES TIKZ (GRAPHES DE FONCTIONS, DROITES, STATISTIQUES) :
+   - Pour les questions nécessitant un graphique (lecture d'images, antécédents, droite $y = ax+b$, etc.) :
+   - Utiliser un repère orthonormé propre, simple et compact :
+     \\begin{{tikzpicture}}[scale=0.6]
+       \\draw[gray!30, thin] (-4,-3) grid (4,4);
+       \\draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {{$x$}};
+       \\draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {{$y$}};
+       \\node[below left] at (0,0) {{$O$}};
+       \\foreach \\x in {{-3,-2,-1,1,2,3}} {{ \\draw (\\x,0.1) -- (\\x,-0.1) node[below] {{\\footnotesize $\\x$}}; }}
+       \\foreach \\y in {{-2,-1,1,2,3}} {{ \\draw (0.1,\\y) -- (-0.1,\\y) node[left] {{\\footnotesize $\\y$}}; }}
+       \\draw[thick, blue] plot[smooth] coordinates {{ (-3,1) (-2,0) (0,-2) (1,-1) (2,1) (3,3) }};
+     \\end{{tikzpicture}}
+   - RÈGLE CRITIQUE \\foreach : Tout \\foreach DOIT impérativement avoir des accolades {{ ... }} autour de son corps d'instructions.
+   - AUCUNE ligne vide à l'intérieur de \\begin{{tikzpicture}} ... \\end{{tikzpicture}}.
+   - Les points clés de la courbe doivent avoir des coordonnées ENTIÈRES simples sur la grille pour que la lecture soit évidente et sans ambiguïté pour l'élève.
+6. INTERDICTION D'OUTILS OU RECHERCHE EXTERNE : N'utilise AUCUN outil, terminal bash ou recherche de fichier. Rédige immédiatement et uniquement le code LaTeX attendu en te basant exclusivement sur les éléments de ce prompt et tes connaissances.
+7. Réponds UNIQUEMENT avec les blocs \\element{{{theme_name}}}{{...}}, sans aucun commentaire, sans markdown (pas de ```latex).
+"""
+    return prompt.strip()
+
+
+def run_claude_generation(prompt, timeout_seconds=120):
+    """Claude CLI sans aucun outil, dans un dossier temporaire isolé (voir core/ai_cli.py)."""
+    return ai_cli.run_claude(prompt, timeout=timeout_seconds, strip_fences=True)
+
+
+def run_agy_generation(prompt, model=None, timeout_seconds=120):
+    """Antigravity CLI (agy) en headless + sandbox, dossier temporaire isolé (voir core/ai_cli.py).
+
+    model=None : modèle de génération configuré (ai.agy_generation_model).
+    """
+    return ai_cli.run_agy(
+        prompt, model=model or config.agy_generation_model(), timeout=timeout_seconds, strip_fences=True
+    )
+
+
+OLLAMA_DEFAULT_GENERATION_MODEL = "qwen2.5:7b"
+
+
+def _ollama_text_client(timeout_seconds=120):
+    """Client OpenAI-compatible vers l'Ollama **local** configuré (``ai.ollama_host`` + ``/v1``).
+
+    ``normalize_base_url`` refuse tout HTTP non chiffré hors machine locale.
+    """
+    host = str(config.ollama_host() or "http://localhost:11434").strip().rstrip("/")
+    if "://" not in host:
+        host = f"http://{host}"
+    model = str(config.get("ai", "ollama_generation_model", "") or OLLAMA_DEFAULT_GENERATION_MODEL)
+    return llm.OpenAICompatClient(f"{host}/v1", model=model, timeout=timeout_seconds, profile="ollama")
+
+
+def run_compat_generation(client, prompt, model=None, on_status_callback=None, temperature=0.2):
+    """Génération texte via le connecteur unifié ; retourne ``(texte, libellé_moteur)``."""
+    chosen = client.resolve_model(model)
+    label = f"{client.label} ({chosen})"
+    if on_status_callback:
+        badge = client.profile.badge + " " if client.profile else ""
+        on_status_callback(f"{badge}Génération via {label}...")
+    text = client.complete(prompt, model=chosen, temperature=temperature)
+    text = ai_cli.strip_code_fences(text)
+    if not text:
+        raise llm.LLMResponseError(f"{label} a renvoyé une réponse vide.")
+    return text, label
+
+
+def run_unified_ai_generation(
+    prompt,
+    engine="auto",
+    agy_model=None,
+    timeout_seconds=120,
+    on_status_callback=None
+):
+    """
+    Génération IA avec bascule automatique (logique commune : core.ai_cli.run_with_fallback) :
+    - 'auto' : Claude CLI d'abord ; en cas de délai, limite/quota ou indisponibilité -> agy.
+    - 'claude' : Claude CLI uniquement.
+    - 'agy' : Antigravity CLI (agy) avec le modèle spécifié.
+    - 'albert' : Albert API (DINUM / État français, compatible OpenAI).
+    - profil OpenAI-compatible ('ollama', 'lmstudio', 'albert', 'mistral', 'openai', 'custom') :
+      connecteur unifié ``core.llm_openai_compat`` lorsque ce profil est le moteur actif
+      (Paramètres). 'ollama' non actif passe aussi par ce connecteur (``/v1`` local) ; 'albert'
+      non actif conserve ``core.albert_client`` (clé historique ALBERT_API_KEY).
+    Les contenus envoyés ici sont pédagogiques (aucune donnée d'élève) : pas de garde RGPD élève.
+    Retourne un tuple: (latex_content, engine_info_str)
+    """
+    if llm.is_compat_engine(engine):
+        client = llm.engine_client(engine, timeout=timeout_seconds)
+        if client is None and engine == "ollama":
+            client = _ollama_text_client(timeout_seconds)
+        if client is not None:
+            return run_compat_generation(client, prompt, model=agy_model, on_status_callback=on_status_callback)
+    if engine == "albert":
+        model = agy_model or config.albert_generation_model()
+        if on_status_callback:
+            on_status_callback(f"🇫🇷 Génération via Albert API ({model})...")
+        return albert_client.chat_completion(
+            prompt,
+            model=model,
+            temperature=0.2,
+            timeout=timeout_seconds,
+            strip_fences=True,
+        )
+    return ai_cli.run_with_fallback(
+        prompt,
+        engine=engine,
+        agy_model=agy_model or config.agy_generation_model(),
+        timeout=timeout_seconds,
+        strip_fences=True,
+        on_status=on_status_callback,
+    )
+
+
+def validate_questions_sandbox(base_dir, latex_content, theme_name, short_answer_mode=False):
+    """Vérifie la syntaxe en compilant les questions dans un document LaTeX avec pdflatex.
+    Vérifie également que layout.csv contient bien les cases ou cadres SHORTANS générés pour s'assurer que le groupe n'est pas vide.
+    Retourne (True, None) si OK, sinon (False, err_msg)."""
+    latex_content = sanitize_latex_code(latex_content)
+    tmp_dir = tempfile.mkdtemp(prefix="amc_validate_")
+    base_dir_abs = os.path.abspath(base_dir)
+    from core.compiler import link_or_copy_dir, run_latex_compilation
+
+    try:
+        link_or_copy_dir(os.path.join(base_dir_abs, "core"), os.path.join(tmp_dir, "core"))
+        link_or_copy_dir(os.path.join(base_dir_abs, "src"), os.path.join(tmp_dir, "src"))
+
+        with open(os.path.join(tmp_dir, "students.csv"), "w", encoding="utf-8") as f:
+            f.write("id,nom,prenom\n1,TEST,VALIDATION\n")
+
+        short_cmd = "\\setShortAnswerMode\n" if (short_answer_mode or "\\reponsecourte" in latex_content) else ""
+        test_doc = rf"""\documentclass[a4paper]{{article}}
+\input{{src/preamble.tex}}
+\usepackage{{core/qcm_engine}}
+\openLayoutFile{{layout.csv}}
+\setupAMCShared
+
+{latex_content}
+
+\begin{{document}}
+{short_cmd}\csvreader{{students.csv}}{{id=\id, nom=\nom, prenom=\prenom}}{{%
+    \stepcounter{{qcm@copycount}}%
+    \setCopyId{{\the\value{{qcm@copycount}}}}%
+    \setStudentId{{\id}}%
+    \setStudentName{{\nom\ \prenom}}%
+    \setExamId{{test}}%
+    \onecopy{{1}}{{%
+        \insertgroup{{{theme_name}}}%
+    }}%
+}}
+\end{{document}}
+"""
+        tex_path = os.path.join(tmp_dir, "test.tex")
+        with open(tex_path, "w", encoding="utf-8") as f:
+            f.write(test_doc)
+
+        cmd = ["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "test.tex"]
+        rc, out, err = run_latex_compilation(cmd, cwd=tmp_dir, timeout=30)
+
+        if rc != 0:
+            if "Timeout dépassé" in (err or ""):
+                return False, "La compilation LaTeX a dépassé le délai imparti (boucle infinie détectée dans le code généré)."
+            log_path = os.path.join(tmp_dir, "test.log")
+            err_details = ""
+            if os.path.exists(log_path):
+                with open(log_path, "r", encoding="utf-8", errors="ignore") as lf:
+                    lines = lf.readlines()
+                    err_lines = [l for l in lines if l.startswith("!") or "Error" in l or "Fatal" in l]
+                    err_details = "".join(err_lines[-10:]) if err_lines else "".join(lines[-20:])
+            return False, err_details or out
+
+        # Contrôle critique : vérifier que layout.csv n'est pas vide (le groupe a bien été trouvé)
+        layout_path = os.path.join(tmp_dir, "layout.csv")
+        if not os.path.exists(layout_path):
+            return False, "Le fichier de positionnement layout.csv n'a pas été produit."
+
+        with open(layout_path, "r", encoding="utf-8") as lf:
+            lines = [l.strip() for l in lf.readlines() if l.strip()]
+        if len(lines) <= 1:
+            return False, f"Le groupe \\element{{{theme_name}}} est introuvable ou ne contient aucune question valide (0 case générée)."
+
+        return True, None
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def parse_questions_into_cards(latex_code, target_theme, existing_ids=None):
+    """Découpe le code LaTeX en questions individuelles pour relecture.
+    Garantit l'absence de doublons d'IDs par renumérotation automatique (M1) et évite le bug de backspace (B1)."""
+    latex_code = sanitize_latex_code(latex_code)
+    cards = []
+    ascii_prefix = sanitize_theme_name(target_theme)
+    all_used_ids = set(existing_ids or set())
+
+    # Extraction des blocs de questions
+    q_blocks = []
+    pattern = r"\\begin\{(question(?:mult)?)\}\{([^}]+)\}([\s\S]*?)\\end\{\1\}"
+    for m in re.finditer(pattern, latex_code):
+        q_type = m.group(1)
+        orig_qid = m.group(2).strip().replace("_", "-")
+        inner_content = m.group(3)
+        full_q_block = m.group(0)
+        q_blocks.append((q_type, orig_qid, inner_content, full_q_block))
+
+    next_num = 1
+    for qid in all_used_ids:
+        m_num = re.search(rf"^{re.escape(ascii_prefix)}-(\d+)$", qid)
+        if m_num:
+            try:
+                val = int(m_num.group(1))
+                if val >= next_num:
+                    next_num = val + 1
+            except ValueError:
+                pass
+
+    for q_type, qid, inner_content, full_q_block in q_blocks:
+        # Contrôle et correction automatique anti-doublon (M1 : boucle while candidate in all_used_ids)
+        final_qid = qid
+        if final_qid in all_used_ids or not final_qid.startswith(ascii_prefix):
+            candidate = f"{ascii_prefix}-{next_num:02d}"
+            while candidate in all_used_ids:
+                next_num += 1
+                candidate = f"{ascii_prefix}-{next_num:02d}"
+            final_qid = candidate
+            next_num += 1
+
+        all_used_ids.add(final_qid)
+
+        # Remplacement propre de l'en-tête SANS re.sub pour éviter le piège \b -> \x08 (B1 fix)
+        header_tag = f"\\begin{{{q_type}}}"
+        idx_open = full_q_block.find(header_tag)
+        if idx_open != -1:
+            idx_brace_open = full_q_block.find("{", idx_open + len(header_tag))
+            idx_brace_close = full_q_block.find("}", idx_brace_open) if idx_brace_open != -1 else -1
+            if idx_brace_open != -1 and idx_brace_close != -1:
+                normalized_q_body = header_tag + "{" + final_qid + "}" + full_q_block[idx_brace_close + 1:]
+            else:
+                normalized_q_body = full_q_block
+        else:
+            normalized_q_body = full_q_block
+
+        # Retrait des $\clubsuit$ manuels si présents
+        normalized_q_body = re.sub(r"\$\s*\\clubsuit\s*\$|\\clubsuit\b", "", normalized_q_body)
+
+        normalized_latex = f"\\element{{{target_theme}}}{{\n  {normalized_q_body.strip()}\n}}"
+
+        # Extraction des choix ou de la réponse courte avec accolades équilibrées
+        correct_choices, wrong_choices = extract_choices_with_balanced_braces(inner_content)
+        is_short = False
+        m_short = re.search(r"\\reponsecourte(?:\s*\[[^\]]*\])?", inner_content)
+        if m_short:
+            is_short = True
+            short_ans, _ = extract_balanced_arg(inner_content, m_short.end())
+            if short_ans and not correct_choices:
+                correct_choices = [short_ans.strip()]
+        statement = _extract_statement_from_inner(inner_content)
+
+        cards.append({
+            "theme": target_theme,
+            "qid": final_qid,
+            "type": "short" if is_short else q_type,
+            "is_short": is_short,
+            "raw_latex": normalized_latex,
+            "statement": statement,
+            "correct_choices": correct_choices,
+            "wrong_choices": wrong_choices,
+        })
+
+    return cards
+
+
+def _extract_statement_from_inner(inner_content):
+    """Extrait l'énoncé textuel en amont des choix ou de \\reponsecourte."""
+    m = re.search(r"^([\s\S]*?)(?:\\begin\{(?:choices|reponses)(?:horiz)?\}|\\reponsecourte(?:\s*\[[^\]]*\])?\{)", inner_content)
+    if m:
+        text = m.group(1).strip()
+        text = re.sub(r"%\s*format:\S+", "", text)
+        text = re.sub(r"\s+", " ", text)
+        return text.strip()
+    return inner_content[:150].strip()
+
+
+def render_cards_to_images(base_dir, cards, dpi=130):
+    """
+    Compile chaque carte de question individuellement en image PNG haute fidélité
+    utilisant le préambule LaTeX et le moteur de rendu AMC officiel.
+    Une erreur sur une carte isolée ne bloque pas les autres cartes.
+    Retourne la liste des chemins de fichiers PNG générés (None pour les échecs éventuels).
+    """
+    if not cards:
+        return []
+
+    tmp_dir = tempfile.mkdtemp(prefix="amc_render_cards_")
+    base_dir_abs = os.path.abspath(base_dir)
+
+    from core.compiler import link_or_copy_dir, run_latex_compilation
+
+    try:
+        # Liens symboliques (ou copie sous Windows) vers core et src pour que preamble.tex trouve tout
+        link_or_copy_dir(os.path.join(base_dir_abs, "core"), os.path.join(tmp_dir, "core"))
+        link_or_copy_dir(os.path.join(base_dir_abs, "src"), os.path.join(tmp_dir, "src"))
+
+        preamble_path = os.path.join(base_dir_abs, "src", "preamble.tex").replace("\\", "/")
+        png_results = []
+
+        for idx, card in enumerate(cards):
+            gid = f"grp{idx}"
+            raw = card.get("raw_latex", "")
+            block = re.sub(r"\\element\{[^}]+\}", f"\\\\element{{{gid}}}", raw, count=1)
+
+            doc_tex = f"""\\documentclass[preview,border=14pt,varwidth=180mm]{{standalone}}
+\\input{{{preamble_path}}}
+\\usepackage[box,completemulti,correc]{{automultiplechoice}}
+\\setupAMCShared
+{block}
+\\begin{{document}}
+\\vspace*{{2mm}}
+\\insertgroup{{{gid}}}
+\\end{{document}}
+"""
+            tex_path = os.path.join(tmp_dir, f"q_{idx}.tex")
+            with open(tex_path, "w", encoding="utf-8") as f:
+                f.write(doc_tex)
+
+            rc, _out, _err = run_latex_compilation(
+                ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", f"q_{idx}.tex"],
+                cwd=tmp_dir,
+                timeout=15,
+            )
+            pdf_path = os.path.join(tmp_dir, f"q_{idx}.pdf")
+            out_png = os.path.join(tmp_dir, f"card_{idx}.png")
+
+            if rc == 0 and os.path.exists(pdf_path):
+                try:
+                    import fitz
+
+                    with fitz.open(pdf_path) as doc:
+                        if len(doc) > 0:
+                            pix = doc[0].get_pixmap(dpi=int(dpi))
+                            pix.save(out_png)
+                except Exception:
+                    pass
+                png_results.append(out_png if os.path.exists(out_png) else None)
+            else:
+                png_results.append(None)
+
+        return png_results
+
+    except Exception:
+        return []
+
+
+def delete_question_from_file(base_dir, tex_filepath, theme_name, target_qid):
+    """
+    Supprime de manière transactionnelle une question d'un fichier .tex.
+    1. Crée une sauvegarde .bak.
+    2. Supprime le bloc de la question ciblée.
+    3. Valide le fichier restant par compilation sandbox avec layout.
+    4. En cas d'erreur de compilation, restaure le .bak (rollback).
+    Retourne (True, None) si succès, ou (False, message_erreur).
+    """
+    if not os.path.exists(tex_filepath):
+        return False, f"Fichier introuvable : {tex_filepath}"
+
+    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+        original_content = f.read()
+
+    # Regex ciblée pour extraire le bloc complet de la question (avec \element optionnel)
+    pattern = rf"(\\element\{{[^}}]+\}}\{{\s*)?\\begin\{{question(?:mult)?\}}\{{{re.escape(target_qid)}\}}[\s\S]*?\\end\{{question(?:mult)?\}}\s*\}}?"
+    new_content, count = re.subn(pattern, "", original_content)
+
+    if count == 0:
+        return False, f"La question '{target_qid}' n'a pas été trouvée dans le fichier."
+
+    new_content = re.sub(r"\n{3,}", "\n\n", new_content).strip() + "\n"
+
+    # Sauvegarde de précaution .bak
+    bak_path = tex_filepath + ".bak"
+    shutil.copy2(tex_filepath, bak_path)
+
+    try:
+        with open(tex_filepath, "w", encoding="utf-8") as f:
+            f.write(new_content)
+
+        # Validation sandbox si des questions subsistent dans le fichier
+        remaining_ids = re.findall(r"\\begin\{question(?:mult)?\}\{([^}]+)\}", new_content)
+        if remaining_ids:
+            is_valid, err_msg = validate_questions_sandbox(base_dir, new_content, theme_name)
+            if not is_valid:
+                # Rollback
+                shutil.copy2(bak_path, tex_filepath)
+                return False, f"La suppression compromettait la syntaxe LaTeX du fichier restant :\n{err_msg}"
+
+        # Succès : suppression de la sauvegarde .bak
+        if os.path.exists(bak_path):
+            try:
+                os.remove(bak_path)
+            except OSError:
+                pass
+
+        return True, None
+
+    except Exception as e:
+        if os.path.exists(bak_path):
+            shutil.copy2(bak_path, tex_filepath)
+        return False, str(e)
+
+
+def set_question_qcm_only(base_dir, tex_filepath, theme_name, target_qid, qcm_only=True):
+    """
+    Ajoute ou retire le marqueur '% qcm-only' d'une question dans un fichier .tex,
+    avec sauvegarde .bak et validation sandbox pdflatex.
+    Retourne (True, None) ou (False, message_erreur).
+    """
+    if not os.path.exists(tex_filepath):
+        return False, f"Fichier introuvable : {tex_filepath}"
+
+    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+        original_content = f.read()
+
+    q_pat = re.compile(
+        rf"(\\begin\{{question(?:mult)?\}}\{{{re.escape(target_qid)}\}})([\s\S]*?)(\\end\{{question(?:mult)?\}})"
+    )
+    m = q_pat.search(original_content)
+    if not m:
+        return False, f"Question '{target_qid}' introuvable dans {tex_filepath}."
+
+    header, body, footer = m.group(1), m.group(2), m.group(3)
+    if qcm_only:
+        if re.search(r"%\s*(?:qcm-only|format:qcm-only)\b", body, re.IGNORECASE):
+            return True, None
+        if body.startswith("\n"):
+            new_body = "\n    % qcm-only" + body
+        else:
+            new_body = "\n    % qcm-only\n" + body
+    else:
+        new_body = re.sub(r"\n?[ \t]*%\s*(?:qcm-only|format:qcm-only)\b[^\n]*", "", body, flags=re.IGNORECASE)
+
+    new_content = original_content[:m.start()] + header + new_body + footer + original_content[m.end():]
+    if new_content == original_content:
+        return True, None
+
+    bak_path = tex_filepath + ".bak"
+    shutil.copy2(tex_filepath, bak_path)
+    try:
+        with open(tex_filepath, "w", encoding="utf-8") as f:
+            f.write(new_content)
+
+        is_valid, err_msg = validate_questions_sandbox(base_dir, new_content, theme_name)
+        if not is_valid:
+            shutil.copy2(bak_path, tex_filepath)
+            return False, f"Erreur LaTeX détectée après modification :\n{err_msg}"
+
+        if os.path.exists(bak_path):
+            try:
+                os.remove(bak_path)
+            except OSError:
+                pass
+        return True, None
+    except Exception as e:
+        if os.path.exists(bak_path):
+            shutil.copy2(bak_path, tex_filepath)
+        return False, str(e)
+
+
+def find_question_tex_file(base_dir, target_qid):
+    """Recherche le fichier .tex de la banque contenant target_qid. Retourne (filepath, theme_name) ou (None, None)."""
+    q_root = os.fspath(questions_dir(base_dir))
+    if not os.path.isdir(q_root) or not target_qid:
+        return None, None
+    needle = f"{{{target_qid}}}"
+    q_pat = re.compile(rf"\\begin\{{question(?:mult)?\}}\{{{re.escape(target_qid)}\}}")
+    for root, _dirs, files in os.walk(q_root):
+        for fn in files:
+            if not fn.endswith(".tex"):
+                continue
+            fpath = os.path.join(root, fn)
+            try:
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    txt = f.read()
+                if needle in txt and q_pat.search(txt):
+                    return fpath, os.path.splitext(fn)[0]
+            except OSError:
+                continue
+    return None, None
+
+
+def _replace_first_correct_answer_in_body(body, new_answer_latex):
+    """Remplace le contenu de la première \\reponsecourte{...} ou \\correctchoice{...}/\\bonne{...} dans body."""
+    from core.latex_engine import extract_balanced_block
+
+    m_short = re.search(r"\\reponsecourte(?:\s*\[[^\]]*\])?", body)
+    if m_short:
+        inner, end_pos = extract_balanced_block(body, m_short.end())
+        if inner is not None:
+            brace_start = body.find("{", m_short.end())
+            return body[:brace_start] + "{" + new_answer_latex + "}" + body[end_pos:], True
+
+    m_corr = re.search(r"\\(?:correctchoice|bonne)\b", body)
+    if m_corr:
+        inner, end_pos = extract_balanced_block(body, m_corr.end())
+        if inner is not None:
+            brace_start = body.find("{", m_corr.end())
+            return body[:brace_start] + "{" + new_answer_latex + "}" + body[end_pos:], True
+
+    return body, False
+
+
+def update_question_correct_answer(base_dir, tex_filepath, theme_name, target_qid, new_answer_latex, validate_sandbox=True):
+    """
+    Met à jour de manière transactionnelle la bonne réponse d'une question dans un fichier .tex
+    (sauvegarde .bak + validation sandbox pdflatex si validate_sandbox=True).
+    Retourne (True, None) ou (False, message_erreur).
+    """
+    if not os.path.exists(tex_filepath):
+        return False, f"Fichier introuvable : {tex_filepath}"
+    new_ans = (new_answer_latex or "").strip()
+    if not new_ans:
+        return False, "La nouvelle réponse ne peut pas être vide."
+
+    with open(tex_filepath, "r", encoding="utf-8", errors="ignore") as f:
+        original_content = f.read()
+
+    q_pat = re.compile(
+        rf"(\\begin\{{question(?:mult)?\}}\{{{re.escape(target_qid)}\}})([\s\S]*?)(\\end\{{question(?:mult)?\}})"
+    )
+    m = q_pat.search(original_content)
+    if not m:
+        return False, f"Question '{target_qid}' introuvable dans {tex_filepath}."
+
+    header, body, footer = m.group(1), m.group(2), m.group(3)
+    new_body, replaced = _replace_first_correct_answer_in_body(body, new_ans)
+    if not replaced:
+        return False, f"Aucune balise \\correctchoice / \\bonne / \\reponsecourte trouvée dans '{target_qid}'."
+
+    new_content = original_content[:m.start()] + header + new_body + footer + original_content[m.end():]
+    if new_content == original_content:
+        return True, None
+
+    bak_path = tex_filepath + ".bak"
+    shutil.copy2(tex_filepath, bak_path)
+    try:
+        with open(tex_filepath, "w", encoding="utf-8") as f:
+            f.write(new_content)
+
+        if validate_sandbox:
+            is_valid, err_msg = validate_questions_sandbox(base_dir, new_content, theme_name)
+            if not is_valid:
+                shutil.copy2(bak_path, tex_filepath)
+                return False, f"Erreur LaTeX détectée après modification :\n{err_msg}"
+
+        if os.path.exists(bak_path):
+            try:
+                os.remove(bak_path)
+            except OSError:
+                pass
+        return True, None
+    except Exception as e:
+        if os.path.exists(bak_path):
+            shutil.copy2(bak_path, tex_filepath)
+        return False, str(e)

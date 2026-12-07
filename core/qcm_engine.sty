@@ -1,0 +1,554 @@
+% SPDX-License-Identifier: LPPL-1.3c
+% qcm_engine.sty — moteur LaTeX autonome de QCM Studio
+% Copyright (C) 2026 Anthony Datil et contributeurs
+%
+% This work may be distributed and/or modified under the conditions of the
+% LaTeX Project Public License, either version 1.3c of this license or (at
+% your option) any later version. The latest version of this license is in
+%   https://www.latex-project.org/lppl.txt
+% This work has the LPPL maintenance status `maintained'.
+% The Current Maintainer of this work is Anthony Datil.
+%
+% Écrit indépendamment (espace de noms interne « qcm@ », zref/eso-pic/TikZ/qrcode).
+% Il reprend seulement les NOMS de l'interface publique d'Auto Multiple Choice
+% (\element, \insertgroup, question, choices, \correctchoice…) afin que les banques
+% de questions existantes restent lisibles ; il ne contient aucun code issu de
+% automultiplechoice.sty (GPL-2.0-or-later). Voir NOTICE.md, § « Audit ».
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{core/qcm_engine}[2026/10/31 QCM Engine Autonome - Compatible AMC]
+
+\RequirePackage{eso-pic}
+\RequirePackage{tikz}
+\RequirePackage{qrcode}
+\RequirePackage[user,savepos,abspage]{zref}
+\RequirePackage{etoolbox}
+\RequirePackage{pgffor}
+\RequirePackage{pgfmath}
+
+% --- PARAMÈTRES GLOBAUX ---
+\def\qcm@examid{EXAM}
+\def\qcm@copyid{0}
+\def\qcm@studentid{}
+\def\qcm@studentname{}
+\newif\ifqcm@isprofessorsol
+\qcm@isprofessorsolfalse
+\newif\ifqcm@shortanswermode
+\qcm@shortanswermodefalse
+\newif\ifqcm@afiveformat
+\qcm@afiveformatfalse
+\newif\ifqcm@twoversions
+\qcm@twoversionsfalse
+\newdimen\qcm@shortboxheight
+\setlength{\qcm@shortboxheight}{12mm}
+
+\newcommand{\setExamId}[1]{\def\qcm@examid{#1}}
+\newcommand{\setCopyId}[1]{\def\qcm@copyid{#1}}
+\newcommand{\setStudentId}[1]{\def\qcm@studentid{#1}}
+\newcommand{\setStudentName}[1]{\def\qcm@studentname{#1}}
+\newcommand{\setProfessorSolution}{\qcm@isprofessorsoltrue}
+\newcommand{\setShortAnswerMode}{\qcm@shortanswermodetrue}
+\newcommand{\setAFiveFormat}{\qcm@afiveformattrue\setlength{\qcm@shortboxheight}{10mm}}
+\newcommand{\setTwoVersionsMode}{\qcm@twoversionstrue}
+\newcommand{\setShortBoxHeight}[1]{\setlength{\qcm@shortboxheight}{#1}}
+\newcommand{\ifQCMIsAFive}[2]{\ifqcm@afiveformat #1\else #2\fi}
+\newcommand{\ifQCMIsSolution}[2]{\ifqcm@isprofessorsol #1\else #2\fi}
+
+% Fichier d'export des positions de cases
+\newwrite\qcm@layoutfile
+\newif\ifqcm@fileopen
+\qcm@fileopenfalse
+
+\newcommand{\openLayoutFile}[1]{%
+  \immediate\openout\qcm@layoutfile=#1%
+  \immediate\write\qcm@layoutfile{copy;page;qid;rid;is_multi;correct;x_sp;y_sp}%
+  \qcm@fileopentrue
+}
+
+\newcommand{\closeLayoutFile}{%
+  \ifqcm@fileopen
+    \immediate\closeout\qcm@layoutfile
+    \qcm@fileopenfalse
+  \fi
+}
+
+% --- 4 MIRES DE CALAGE (12mm/3mm en A4 ; 9mm/2.5mm en A5) ---
+\AddToShipoutPictureBG{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \ifqcm@afiveformat
+      \fill[black] ([shift={(9mm,-9mm)}]current page.north west) circle (2.5mm);
+      \fill[black] ([shift={(-9mm,-9mm)}]current page.north east) circle (2.5mm);
+      \fill[black] ([shift={(9mm,9mm)}]current page.south west) circle (2.5mm);
+      \fill[black] ([shift={(-9mm,9mm)}]current page.south east) circle (2.5mm);
+    \else
+      \fill[black] ([shift={(12mm,-12mm)}]current page.north west) circle (3mm);
+      \fill[black] ([shift={(-12mm,-12mm)}]current page.north east) circle (3mm);
+      \fill[black] ([shift={(12mm,12mm)}]current page.south west) circle (3mm);
+      \fill[black] ([shift={(-12mm,12mm)}]current page.south east) circle (3mm);
+    \fi
+  \end{tikzpicture}%
+}
+
+% --- QR-CODE D'EN-TÊTE AUTOMATIQUE SUR CHAQUE PAGE (C3) ---
+% Positionné en haut à droite (tolérance d'impression A4 / A5)
+\AddToShipoutPictureFG{%
+  \ifnum\qcm@copyid>0\relax
+    \begin{tikzpicture}[remember picture, overlay]
+      \ifqcm@isprofessorsol
+        \ifqcm@afiveformat
+          \node[anchor=north, font=\bfseries\normalsize, text=red!80!black] at ([shift={(0,-5mm)}]current page.north) {%
+            \ifqcm@twoversions
+              \ifodd\qcm@copyid [CORRIGÉ PROFESSEUR -- SUJET A]\else [CORRIGÉ PROFESSEUR -- SUJET B]\fi
+            \else
+              [CORRIGÉ PROFESSEUR -- COPIE TYPE 1]%
+            \fi
+          };
+        \else
+          \node[anchor=north, font=\bfseries\Large, text=red!80!black] at ([shift={(0,-8mm)}]current page.north) {%
+            \ifqcm@twoversions
+              \ifodd\qcm@copyid [CORRIGÉ PROFESSEUR -- SUJET A]\else [CORRIGÉ PROFESSEUR -- SUJET B]\fi
+            \else
+              [CORRIGÉ PROFESSEUR -- COPIE TYPE 1]%
+            \fi
+          };
+        \fi
+      \else
+        \ifqcm@afiveformat
+          \node[anchor=north east, fill=white, inner sep=1.5mm] at ([shift={(-14mm,-5mm)}]current page.north east) {%
+            \qrcode[height=1.45cm,level=Q]{E:\qcm@examid|C:\qcm@copyid|P:\thepage|ID:\qcm@studentid}%
+          };
+          \node[anchor=north east, font=\tiny\sffamily, text=black!70] at ([shift={(-15mm,-22.5mm)}]current page.north east) {%
+            Copie \qcm@copyid\ -- Page \thepage%
+          };
+        \else
+          \node[anchor=north east, fill=white, inner sep=2mm] at ([shift={(-18mm,-6mm)}]current page.north east) {%
+            \qrcode[height=1.8cm,level=Q]{E:\qcm@examid|C:\qcm@copyid|P:\thepage|ID:\qcm@studentid}%
+          };
+          \node[anchor=north east, font=\tiny\sffamily, text=black!70] at ([shift={(-20mm,-28.5mm)}]current page.north east) {%
+            Copie \qcm@copyid\ -- Page \thepage%
+          };
+        \fi
+      \fi
+    \end{tikzpicture}%
+  \fi
+}
+
+% Macro de secours manuelle si nécessaire
+\newcommand{\printQCMHeaderQR}{%
+  \begin{tikzpicture}[baseline=(qr.center)]
+    \node (qr) [fill=white, inner sep=2mm] {%
+      \qrcode[height=1.8cm,level=Q]{E:\qcm@examid|C:\qcm@copyid|P:\thepage|ID:\qcm@studentid}%
+    };
+  \end{tikzpicture}%
+}
+
+% --- GESTION DES GROUPES (COMPATIBILITÉ AMC) ---
+\newcommand{\qcm@global@csletcs}[2]{%
+  \ifcsdef{#2}{%
+    \expandafter\global\expandafter\let\csname#1\expandafter\endcsname\csname#2\endcsname
+  }{%
+    \csgundef{#1}%
+  }%
+}
+
+\newcommand{\element}[2]{%
+  \ifcsdef{qcm@grpcnt@#1}{%
+    \csxdef{qcm@grpcnt@#1}{\the\numexpr\csuse{qcm@grpcnt@#1}+1\relax}%
+  }{%
+    \csxdef{qcm@grpcnt@#1}{1}%
+  }%
+  \csgdef{qcm@grp@#1@\csuse{qcm@grpcnt@#1}}{#2\par}%
+  \csxdef{#1@k}{\csuse{qcm@grpcnt@#1}}%
+  \csxdef{#1 @k}{\csuse{qcm@grpcnt@#1}}%
+}
+
+\newcommand{\cleargroup}[1]{%
+  \begingroup
+  \edef\x{\endgroup
+    \noexpand\csxdef{qcm@grpcnt@#1}{0}%
+    \noexpand\csxdef{#1@k}{0}%
+    \noexpand\csxdef{#1 @k}{0}%
+  }\x
+}
+
+\newcommand{\shufflegroup}[1]{%
+  \begingroup
+  \edef\x{\endgroup
+    \noexpand\qcm@do@shufflegroup{#1}%
+  }\x
+}
+\newcommand{\qcm@do@shufflegroup}[1]{%
+  \ifcsdef{qcm@grpcnt@#1}{%
+    \edef\shifftotal{\csuse{qcm@grpcnt@#1}}%
+    \ifnum\shifftotal>1\relax
+      \count@=\shifftotal
+      \@whilenum\count@>1\do{%
+        \pgfmathrandominteger{\randidx}{1}{\the\count@}%
+        \qcm@global@csletcs{qcm@tmp@swap}{qcm@grp@#1@\the\count@}%
+        \qcm@global@csletcs{qcm@grp@#1@\the\count@}{qcm@grp@#1@\randidx}%
+        \qcm@global@csletcs{qcm@grp@#1@\randidx}{qcm@tmp@swap}%
+        \advance\count@ by -1
+      }%
+    \fi
+  }{}%
+}
+
+\newcommand{\copygroup}[3][]{%
+  \begingroup
+  \edef\x{\endgroup
+    \noexpand\qcm@do@copygroup{#1}{#2}{#3}%
+  }\x
+}
+\newcommand{\qcm@do@copygroup}[3]{% #1=count, #2=from, #3=to
+  \ifcsdef{qcm@grpcnt@#2}{%
+    \edef\qcm@totalfrom{\csuse{qcm@grpcnt@#2}}%
+    \ifstrempty{#1}{%
+      \edef\qcm@limit{\qcm@totalfrom}%
+    }{%
+      \ifnum#1<\qcm@totalfrom\relax
+        \edef\qcm@limit{#1}%
+      \else
+        \edef\qcm@limit{\qcm@totalfrom}%
+      \fi
+    }%
+    \count@=0
+    \@whilenum\count@<\qcm@limit\do{%
+      \advance\count@ by 1
+      \ifcsdef{qcm@grpcnt@#3}{%
+        \csxdef{qcm@grpcnt@#3}{\the\numexpr\csuse{qcm@grpcnt@#3}+1\relax}%
+      }{%
+        \csxdef{qcm@grpcnt@#3}{1}%
+      }%
+      \qcm@global@csletcs{qcm@grp@#3@\csuse{qcm@grpcnt@#3}}{qcm@grp@#2@\the\count@}%
+    }%
+    \ifcsdef{qcm@grpcnt@#3}{%
+      \csxdef{#3@k}{\csuse{qcm@grpcnt@#3}}%
+      \csxdef{#3 @k}{\csuse{qcm@grpcnt@#3}}%
+    }{}%
+  }{}%
+}
+
+\newcommand{\insertgroup}[2][]{%
+  \begingroup
+  \edef\x{\endgroup
+    \noexpand\qcm@do@insertgroup{#1}{#2}%
+  }\x
+}
+\newcommand{\qcm@do@insertgroup}[2]{% #1=count, #2=group
+  \ifcsdef{qcm@grpcnt@#2}{%
+    \edef\qcm@totalgrp{\csuse{qcm@grpcnt@#2}}%
+    \ifstrempty{#1}{%
+      \edef\qcm@limit{\qcm@totalgrp}%
+    }{%
+      \ifnum#1<\qcm@totalgrp\relax
+        \edef\qcm@limit{#1}%
+      \else
+        \edef\qcm@limit{\qcm@totalgrp}%
+      \fi
+    }%
+    \count@=0
+    \@whilenum\count@<\qcm@limit\do{%
+      \advance\count@ by 1
+      \csuse{qcm@grp@#2@\the\count@}%
+    }%
+  }{%
+    \ifcsdef{qcm@grp@#2}{\csuse{qcm@grp@#2}}{}%
+  }%
+}
+
+% --- GESTION DES QUESTIONS (INSÉCABLES DANS LES COLONNES) ---
+\newcounter{qcm@qcounter}
+\newcounter{qcm@rcounter}
+\def\qcm@currentqid{}
+\def\qcm@ismulti{0}
+
+\newenvironment{question}[1]{%
+  \stepcounter{qcm@qcounter}%
+  \def\qcm@currentqid{#1}%
+  \def\qcm@ismulti{0}%
+  \setcounter{qcm@rcounter}{0}%
+  \par\vspace{\ifqcm@afiveformat 0.35ex\else 1.2ex\fi}\noindent\begin{minipage}{\linewidth}%
+  \ifqcm@afiveformat\small\fi%
+  \textbf{Q\theqcm@qcounter.~}%
+}{%
+  \end{minipage}\par\vspace{\ifqcm@afiveformat 0.25ex\else 0.8ex\fi}%
+}
+
+\newenvironment{questionmult}[1]{%
+  \stepcounter{qcm@qcounter}%
+  \def\qcm@currentqid{#1}%
+  \def\qcm@ismulti{1}%
+  \setcounter{qcm@rcounter}{0}%
+  \par\vspace{\ifqcm@afiveformat 0.35ex\else 1.2ex\fi}\noindent\begin{minipage}{\linewidth}%
+  \ifqcm@afiveformat\small\fi%
+  \ifqcm@shortanswermode
+    \textbf{Q\theqcm@qcounter.~}%
+  \else
+    \textbf{Q\theqcm@qcounter. $\clubsuit$~}%
+  \fi
+}{%
+  \end{minipage}\par\vspace{\ifqcm@afiveformat 0.25ex\else 0.8ex\fi}%
+}
+
+% --- MÉLANGE ET GESTION DES RÉPONSES (C1) ---
+\newcounter{qcm@choicecnt}
+\newif\ifqcm@shufflechoices
+\newcount\qcm@loopcnt
+\gdef\qcm@correctaccum{}
+
+\newcommand{\qcm@addchoice}[2]{% #1=correct (1 ou 0), #2=text
+  \stepcounter{qcm@choicecnt}%
+  \expandafter\gdef\csname qcm@choice@correct@\the\value{qcm@choicecnt}\endcsname{#1}%
+  \expandafter\gdef\csname qcm@choice@text@\the\value{qcm@choicecnt}\endcsname{#2}%
+  \ifnum#1=1\relax
+    \ifdefempty{\qcm@correctaccum}{%
+      \gdef\qcm@correctaccum{#2}%
+    }{%
+      \g@addto@macro\qcm@correctaccum{~;~#2}%
+    }%
+  \fi
+}
+
+\newenvironment{reponses}[1][]{%
+  \setcounter{qcm@choicecnt}{0}%
+  \gdef\qcm@correctaccum{}%
+  \ifstrequal{#1}{o}{\qcm@shufflechoicesfalse}{\qcm@shufflechoicestrue}%
+  \def\bonne##1{\qcm@addchoice{1}{##1}}%
+  \def\mauvaise##1{\qcm@addchoice{0}{##1}}%
+  \def\correctchoice##1{\qcm@addchoice{1}{##1}}%
+  \def\wrongchoice##1{\qcm@addchoice{0}{##1}}%
+}{%
+  \ifqcm@shortanswermode
+    \qcm@renderShortBox[\qcm@shortboxheight]{\qcm@correctaccum}%
+  \else
+    \ifnum\value{qcm@choicecnt}>0\relax
+      % Initialiser indices 1..N
+      \qcm@loopcnt=0
+      \@whilenum\qcm@loopcnt<\value{qcm@choicecnt}\do{%
+        \advance\qcm@loopcnt by 1
+        \expandafter\xdef\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname{\the\qcm@loopcnt}%
+      }%
+      % Mélanger par Fisher-Yates sauf si option [o]
+      \ifqcm@shufflechoices
+        \ifnum\value{qcm@choicecnt}>1\relax
+          \qcm@loopcnt=\value{qcm@choicecnt}
+          \@whilenum\qcm@loopcnt>1\do{%
+            \pgfmathrandominteger{\randidx}{1}{\the\qcm@loopcnt}%
+            \edef\curridx{\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname}%
+            \edef\swapidx{\csname qcm@choice@idx@\randidx\endcsname}%
+            \expandafter\xdef\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname{\swapidx}%
+            \expandafter\xdef\csname qcm@choice@idx@\randidx\endcsname{\curridx}%
+            \advance\qcm@loopcnt by -1
+          }%
+        \fi
+      \fi
+      % Affichage de la liste de réponses calibrée
+      \begin{list}{}{%
+        \setlength{\leftmargin}{6.5mm}%
+        \setlength{\labelwidth}{4mm}%
+        \setlength{\labelsep}{2.5mm}%
+        \setlength{\itemsep}{0.8ex}%
+        \setlength{\parsep}{0pt}%
+        \setlength{\topsep}{0.5ex}%
+      }%
+      \qcm@loopcnt=0
+      \@whilenum\qcm@loopcnt<\value{qcm@choicecnt}\do{%
+        \advance\qcm@loopcnt by 1
+        \edef\actualchoice{\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname}%
+        \item[\qcm@makebox{\csname qcm@choice@correct@\actualchoice\endcsname}] %
+          \csname qcm@choice@text@\actualchoice\endcsname
+      }%
+      \end{list}%
+    \fi
+  \fi
+}
+
+\newenvironment{choices}[1][]{%
+  \begin{reponses}[#1]%
+}{%
+  \end{reponses}%
+}
+
+\newenvironment{reponseshoriz}[1][]{%
+  \setcounter{qcm@choicecnt}{0}%
+  \gdef\qcm@correctaccum{}%
+  \ifstrequal{#1}{o}{\qcm@shufflechoicesfalse}{\qcm@shufflechoicestrue}%
+  \def\bonne##1{\qcm@addchoice{1}{##1}}%
+  \def\mauvaise##1{\qcm@addchoice{0}{##1}}%
+  \def\correctchoice##1{\qcm@addchoice{1}{##1}}%
+  \def\wrongchoice##1{\qcm@addchoice{0}{##1}}%
+}{%
+  \ifqcm@shortanswermode
+    \qcm@renderShortBox[\qcm@shortboxheight]{\qcm@correctaccum}%
+  \else
+    \ifnum\value{qcm@choicecnt}>0\relax
+      \qcm@loopcnt=0
+      \@whilenum\qcm@loopcnt<\value{qcm@choicecnt}\do{%
+        \advance\qcm@loopcnt by 1
+        \expandafter\xdef\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname{\the\qcm@loopcnt}%
+      }%
+      \ifqcm@shufflechoices
+        \ifnum\value{qcm@choicecnt}>1\relax
+          \qcm@loopcnt=\value{qcm@choicecnt}
+          \@whilenum\qcm@loopcnt>1\do{%
+            \pgfmathrandominteger{\randidx}{1}{\the\qcm@loopcnt}%
+            \edef\curridx{\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname}%
+            \edef\swapidx{\csname qcm@choice@idx@\randidx\endcsname}%
+            \expandafter\xdef\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname{\swapidx}%
+            \expandafter\xdef\csname qcm@choice@idx@\randidx\endcsname{\curridx}%
+            \advance\qcm@loopcnt by -1
+          }%
+        \fi
+      \fi
+      \par\vspace{0.5ex}\noindent
+      \qcm@loopcnt=0
+      \@whilenum\qcm@loopcnt<\value{qcm@choicecnt}\do{%
+        \advance\qcm@loopcnt by 1
+        \edef\actualchoice{\csname qcm@choice@idx@\the\qcm@loopcnt\endcsname}%
+        \qcm@makebox{\csname qcm@choice@correct@\actualchoice\endcsname}\;%
+        \csname qcm@choice@text@\actualchoice\endcsname\quad\hspace{1.5em}%
+      }%
+      \par\vspace{1ex}%
+    \fi
+  \fi
+}
+
+\newenvironment{choiceshoriz}[1][]{%
+  \begin{reponseshoriz}[#1]%
+}{%
+  \end{reponseshoriz}%
+}
+
+% Case à cocher carrée de 4mm x 4mm avec zsavepos
+% Centrée précisément sur l'axe optique du texte (baseline=1.25mm)
+% Page extraite avec zref pour garantir la cohérence en multicolonnes (R5)
+\newcommand{\qcm@makebox}[1]{% correct = 0 ou 1
+  \stepcounter{qcm@rcounter}%
+  \edef\qcm@poslabel{box-\qcm@copyid-\qcm@currentqid-\theqcm@rcounter}%
+  \expandafter\zsavepos\expandafter{\qcm@poslabel}%
+  \expandafter\zref@labelbyprops\expandafter{\qcm@poslabel-p}{abspage}%
+  \ifqcm@fileopen
+    \edef\qcm@writeline{%
+      \qcm@copyid;%
+      \zref@extractdefault{\qcm@poslabel-p}{abspage}{\thepage};%
+      \qcm@currentqid;\theqcm@rcounter;\qcm@ismulti;#1;%
+      \noexpand\number\expandafter\zposx\expandafter{\qcm@poslabel};%
+      \noexpand\number\expandafter\zposy\expandafter{\qcm@poslabel}%
+    }%
+    \immediate\write\qcm@layoutfile{\qcm@writeline}%
+  \fi
+  \ifqcm@isprofessorsol
+    \ifnum#1=1\relax
+      \tikz[baseline=1.25mm]{\filldraw[fill=green!30, draw=black, line width=0.8pt] (0,0) rectangle (4mm,4mm); \draw[line width=1.1pt, color=green!50!black] (0.8mm,2.1mm) -- (1.8mm,0.9mm) -- (3.2mm,3.1mm);}%
+    \else
+      \tikz[baseline=1.25mm]\draw[line width=0.8pt] (0,0) rectangle (4mm,4mm);%
+    \fi
+  \else
+    \tikz[baseline=1.25mm]\draw[line width=0.8pt] (0,0) rectangle (4mm,4mm);%
+  \fi
+}
+
+% Commandes unitaires si utilisées hors environnement choices (fallback)
+\newcommand{\bonne}[1]{\item[\qcm@makebox{1}] #1}
+\newcommand{\mauvaise}[1]{\item[\qcm@makebox{0}] #1}
+\newcommand{\correctchoice}[1]{\item[\qcm@makebox{1}] #1}
+\newcommand{\wrongchoice}[1]{\item[\qcm@makebox{0}] #1}
+
+% Enregistrement des bornes de la zone de nom manuscrit (NAMEFIELD)
+\newcommand{\qcm@recordmarker}[2]{% #1=qid, #2=rid
+  \edef\qcm@poslabel{mark-\qcm@copyid-#1-#2}%
+  \expandafter\zsavepos\expandafter{\qcm@poslabel}%
+  \expandafter\zref@labelbyprops\expandafter{\qcm@poslabel-p}{abspage}%
+  \ifqcm@fileopen
+    \edef\qcm@writeline{%
+      \qcm@copyid;%
+      \zref@extractdefault{\qcm@poslabel-p}{abspage}{\thepage};%
+      #1;#2;0;0;%
+      \noexpand\number\expandafter\zposx\expandafter{\qcm@poslabel};%
+      \noexpand\number\expandafter\zposy\expandafter{\qcm@poslabel}%
+    }%
+    \immediate\write\qcm@layoutfile{\qcm@writeline}%
+  \fi
+}
+\newcommand{\qcmRecordNameStart}{\qcm@recordmarker{NAMEFIELD}{0}}
+\newcommand{\qcmRecordNameEnd}{\qcm@recordmarker{NAMEFIELD}{1}}
+
+% --- RÉPONSES COURTES (CADRES CALIBRÉS + BORNES SHORTANS) ---
+\newdimen\qcm@boxwidth
+\newdimen\qcm@boxhalfh
+\newdimen\qcm@boxtextw
+
+\newcommand{\qcm@recordshortmarker}[2]{% #1=qid, #2=rid (0=BL, 1=TR)
+  \edef\qcm@poslabel{short-\qcm@copyid-#1-#2}%
+  \expandafter\zsavepos\expandafter{\qcm@poslabel}%
+  \expandafter\zref@labelbyprops\expandafter{\qcm@poslabel-p}{abspage}%
+  \ifqcm@fileopen
+    \edef\qcm@writeline{%
+      \qcm@copyid;%
+      \zref@extractdefault{\qcm@poslabel-p}{abspage}{\thepage};%
+      #1;#2;2;1;%
+      \noexpand\number\expandafter\zposx\expandafter{\qcm@poslabel};%
+      \noexpand\number\expandafter\zposy\expandafter{\qcm@poslabel}%
+    }%
+    \immediate\write\qcm@layoutfile{\qcm@writeline}%
+  \fi
+}
+
+\newcommand{\qcm@renderShortBox}[2][\qcm@shortboxheight]{% #1=height, #2=expected_answer
+  \par\vspace{\ifqcm@afiveformat 0.35ex\else 0.6ex\fi}\noindent
+  \ifqcm@afiveformat
+    \qcm@boxwidth=\dimexpr0.62\linewidth\relax
+  \else
+    \qcm@boxwidth=\dimexpr0.75\linewidth\relax
+  \fi
+  \qcm@boxhalfh=\dimexpr#1/2\relax
+  \qcm@boxtextw=\dimexpr\qcm@boxwidth-4mm\relax
+  \hbox{%
+    \raisebox{\dimexpr#1/2-0.5ex\relax}{\scriptsize\sffamily\color{black!85} Réponse :~}%
+    \qcm@recordshortmarker{\qcm@currentqid}{0}%
+    \ifqcm@isprofessorsol
+      \begin{tikzpicture}[baseline=0pt]
+        \filldraw[fill=green!8, draw=green!60!black, line width=0.9pt] (0,0) rectangle (\qcm@boxwidth, #1);
+        \node[anchor=west, inner sep=1.5mm, text width=\qcm@boxtextw, font=\ifqcm@afiveformat\small\fi\bfseries, text=green!45!black] at (0, \qcm@boxhalfh) {#2};
+      \end{tikzpicture}%
+    \else
+      \begin{tikzpicture}[baseline=0pt]
+        \draw[color=black, line width=1.1pt] (0,0) rectangle (\qcm@boxwidth, #1);
+      \end{tikzpicture}%
+    \fi
+    \raisebox{#1}{\qcm@recordshortmarker{\qcm@currentqid}{1}}%
+  }%
+  \par\vspace{\ifqcm@afiveformat 0.25ex\else 0.5ex\fi}%
+}
+
+\providecommand{\reponsecourte}[2][\qcm@shortboxheight]{}
+\renewcommand{\reponsecourte}[2][\qcm@shortboxheight]{\qcm@renderShortBox[#1]{#2}}
+
+\providecommand{\qcmoucourt}[2]{#1}
+\renewcommand{\qcmoucourt}[2]{\ifqcm@shortanswermode #2\else #1\fi}
+
+% --- MACROS COMPATIBILITÉ AMC SUPPLÉMENTAIRES ---
+\providecommand{\AMCassociation}[1]{\def\qcm@studentid{#1}}
+\providecommand{\AMCcode}[2]{}
+\providecommand{\namefield}[1]{#1}
+\providecommand{\AMCtext}[2]{}
+\providecommand{\baremeDefautM}[1]{}
+\providecommand{\baremeDefautS}[1]{}
+\providecommand{\setupAMCShared}{}
+\providecommand{\onecopy}[2]{%
+  \setcounter{qcm@qcounter}{0}%
+  #2%
+  \newpage
+}
+
+\newcounter{qcm@copycount}
+\setcounter{qcm@copycount}{0}
+
+\newdimen\AMCinterIquest
+\newdimen\AMCinterBrep
+\newdimen\AMCinterIrep
+
+\AtEndDocument{%
+  \closeLayoutFile
+}
+
+\endinput

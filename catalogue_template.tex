@@ -1,0 +1,30 @@
+\documentclass[a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{a4paper, hmargin=1.5cm, vmargin=2cm}
+
+\usepackage[box,completemulti,nowatermark]{automultiplechoice}
+
+% Importation du préambule partagé
+\input{src/preamble.tex}
+\setupAMCShared
+
+% Importation des questions (géré par le script)
+\IfFileExists{questions_imports.tex}{\input{questions_imports.tex}}{}
+
+\begin{document}
+
+
+\begin{center}
+    \huge Catalogue des Questions \\
+    \large \textit{Aperçu visuel de la banque de questions}
+\end{center}
+
+\vspace{2ex}
+
+% Les insertions sont gérées dynamiquement par le script python dans catalogue_insertions.tex
+\IfFileExists{catalogue_insertions.tex}{\input{catalogue_insertions.tex}}{}
+
+\end{document}

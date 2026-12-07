@@ -1,0 +1,74 @@
+% --- PRÉAMBULE AMC-QCM PARTAGÉ ---
+% Centralise les paquets et commandes pour garantir la cohérence entre 
+% les sujets d'examen et les catalogues.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{pgffor}
+\usepackage{listings}
+\usepackage[cmyk]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc, shapes, arrows, positioning, arrows.meta}
+\usepackage{tkz-tab}
+\usepackage{setspace}
+\usepackage{xstring}
+\usepackage{multicol}
+\usepackage{etoolbox}
+\usepackage{csvsimple}
+
+% --- ALIAS ET COMMANDES MATHS ---
+\newcommand{\V}{\overrightarrow}
+\renewcommand{\vec}{\overrightarrow}
+\newcommand{\Coor}[2]{\begin{pmatrix} #1\\#2 \end{pmatrix}}
+
+% --- ENSEMBLES DE NOMBRES ---
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\D}{\mathbb{D}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+
+% --- CONFIGURATION DES BLOCS DE CODE (SNT / NSI) ---
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{green!60!black},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!5}
+}
+
+% Macro pour l'inclusion de snippets de code
+% Chemin par défaut : 2nde/snt. Pour un autre niveau, redéfinir en tête du fichier .tex :
+%   \renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
+\providecommand{\snippetpath}{src/questions/2nde/snt/snippets}
+\newcommand{\codeSNT}[1]{\lstinputlisting{\snippetpath/#1.py}}
+
+% --- TRADUCTION ET RÉGLAGES AMC ---
+\newcommand{\setupAMCShared}{
+    \AMCtext{none}{Aucune de ces réponses n'est correcte.}
+    \AMCtext{multi}{\textit{Plusieurs réponses sont possibles.}}
+    \baremeDefautM{mz=1}
+}
+
+% Note: \setupAMCShared doit être appelé APRÈS \usepackage{automultiplechoice}
+
+% Repli pour l'aperçu de questions natives à réponse courte (hors qcm_engine.sty)
+\providecommand{\reponsecourte}[2][15mm]{%
+  \par\vspace{0.6ex}\noindent
+  {\footnotesize\sffamily\color{black!65} Réponse attendue : }%
+  \fcolorbox{green!60!black}{green!8}{\strut\hspace{2mm}{\color{green!45!black}\bfseries #2}\hspace{2mm}}%
+  \par\vspace{0.5ex}%
+}
+
+% Texte adaptatif : #1 en mode QCM, #2 en mode Réponse courte
+\providecommand{\qcmoucourt}[2]{#1}
+

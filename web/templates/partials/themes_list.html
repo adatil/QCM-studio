@@ -1,0 +1,17 @@
+{% for t in themes %}
+<label class="theme-item">
+  <input type="radio" name="theme" value="{{ t.id }}"
+         hx-get="/api/conception/questions" hx-include="#bank-form" hx-target="#questions-list" hx-trigger="change">
+  <span class="theme-item__name">{{ t.name }}</span>
+  <input type="checkbox" class="theme-item__draw" value="{{ t.id }}"
+         title="Inclure « {{ t.name }} » dans le tirage au sort" aria-label="Inclure {{ t.name }} dans le tirage au sort">
+  <span class="badge num" title="{{ t.question_count }} question(s)">{{ t.question_count }}</span>
+</label>
+{% else %}
+<p class="empty-state">Aucun thème pour cette matière.</p>
+{% endfor %}
+{% if reset_questions %}
+<div id="questions-list" class="question-list" aria-live="polite" hx-swap-oob="true">
+  <p class="empty-state">Choisissez un thème pour afficher ses questions.</p>
+</div>
+{% endif %}

@@ -1,0 +1,36 @@
+{
+  "_comment": "Copier ce fichier en ~/.config/qcm-studio/config.json (ou <dépôt>/config.json en mode historique ; non versionné) et adapter. Toutes les clés sont facultatives ; les variables d'environnement (AMC_*, OLLAMA_HOST, ALBERT_BASE_URL) ont priorité. Dossiers, intégrations et apparence se règlent aussi dans Paramètres (/parametres). Les clés d'API ne vont JAMAIS dans ce fichier : enregistrez-les dans Paramètres > Moteur IA (trousseau système, sinon secrets.env en 0600). Voir core/config.py.",
+  "paths": {
+    "courses_dir": "",
+    "official_bo_pdf": "",
+    "claude_cli": "",
+    "agy_cli": "",
+    "logs_dir": "logs"
+  },
+  "ai": {
+    "agy_vision_model": "gemini-3.8-flash-high",
+    "agy_generation_model": "claude-sonnet-5-5-medium",
+    "agy_models": {
+      "gemini_flash": "gemini-3.8-flash-high",
+      "gemini_carbon": "gemini-4-carbon-medium",
+      "claude_sonnet": "claude-sonnet-5-5-medium",
+      "claude_opus": "claude-opus-5-5-medium"
+    },
+    "ollama_host": "http://localhost:11434",
+    "ollama_ocr_model": "glm-ocr",
+    "ollama_vision_model": "qwen2.5vl:3b",
+    "albert_base_url": "https://albert.api.etalab.gouv.fr/v1",
+    "albert_generation_model": "openweight-large",
+    "albert_code_model": "openweight-code",
+    "albert_vision_model": "openweight-medium",
+    "albert_ocr_model": "openweight-ocr"
+  },
+  "integrations": {
+    "elea_url": ""
+  },
+  "ui": {
+    "theme": "light",
+    "density": "comfortable",
+    "first_run_done": false
+  }
+}

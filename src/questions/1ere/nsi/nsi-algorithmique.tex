@@ -1,0 +1,116 @@
+% Banque de questions — 1ère NSI — Algorithmique
+\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-01}
+    Quelle condition préalable est absolument nécessaire pour pouvoir appliquer l'algorithme de recherche dichotomique sur une liste ?
+    \begin{choices}
+      \correctchoice{La liste doit être triée.}
+      \wrongchoice{La liste doit contenir uniquement des nombres entiers positifs.}
+      \wrongchoice{La liste ne doit pas contenir de valeurs doublons.}
+      \wrongchoice{La liste doit être de longueur impaire.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-02}
+    Quelle est la complexité temporelle dans le pire des cas de l'algorithme de recherche dichotomique pour une liste de taille $n$ ?
+    \begin{choices}
+      \correctchoice{Logarithmique : $O(\log n)$}
+      \wrongchoice{Linéaire : $O(n)$}
+      \wrongchoice{Quadratique : $O(n^2)$}
+      \wrongchoice{Constante : $O(1)$}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-03}
+    Quel est le principe de l'algorithme du tri par sélection ?
+    \begin{choices}
+      \correctchoice{Rechercher le plus petit élément de la partie non triée et l'échanger avec le premier élément de cette partie.}
+      \wrongchoice{Insérer successivement chaque élément à sa place correcte parmi les éléments déjà triés.}
+      \wrongchoice{Diviser récursivement la liste en deux parties égales, les trier séparément et les fusionner.}
+      \wrongchoice{Comparer chaque élément avec son voisin direct et les échanger s'ils sont dans le mauvais ordre.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-04}
+    Quelle est la complexité temporelle dans le pire des cas des algorithmes classiques de tri par sélection et de tri par insertion ?
+    \begin{choices}
+      \correctchoice{Quadratique : $O(n^2)$}
+      \wrongchoice{Linéaire : $O(n)$}
+      \wrongchoice{Logarithmique : $O(\log n)$}
+      \wrongchoice{Constante : $O(1)$}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-05}
+    Quelle est la caractéristique principale d'un algorithme glouton (greedy algorithm) ?
+    \begin{choices}
+      \correctchoice{Il effectue à chaque étape le choix qui semble localement optimal, sans revenir en arrière, pour essayer de trouver un optimum global.}
+      \wrongchoice{Il explore l'ensemble de toutes les solutions possibles pour garantir de trouver la meilleure solution absolue.}
+      \wrongchoice{Il effectue des choix aléatoires à chaque itération pour accélérer l'exécution.}
+      \wrongchoice{Il fonctionne uniquement sur les chaînes de caractères et les dictionnaires.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-06}
+    On exécute la fonction de rendu de monnaie gloutonne suivante :
+    \codeSNT{nsi-algo-glouton}
+    Si on appelle \texttt{rendu\_glouton(8, [5, 2, 1])}, quelle liste est retournée ?
+    \begin{choices}
+      \correctchoice{\texttt{[5, 2, 1]}}
+      \wrongchoice{\texttt{[2, 2, 2, 2]}}
+      \wrongchoice{\texttt{[5, 1, 1, 1]}}
+      \wrongchoice{\texttt{[2, 2, 2, 1, 1]}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-07}
+    Dans le problème du rendu de monnaie, l'algorithme glouton donne-t-il toujours la solution optimale (le nombre minimal de pièces) ?
+    \begin{choices}
+      \correctchoice{Non, l'optimalité dépend du système de pièces (certains systèmes dits non canoniques donnent des solutions sous-optimales).}
+      \wrongchoice{Oui, il donne toujours le nombre minimal de pièces, quel que soit le système utilisé.}
+      \wrongchoice{Oui, mais uniquement si la somme à rendre est un nombre premier.}
+      \wrongchoice{Non, car il arrive parfois qu'il ne trouve aucune solution alors qu'il en existe une.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-08}
+    On considère la fonction suivante :
+    \codeSNT{nsi-algo-dichoto}
+    On l'appelle avec la liste triée \texttt{tab = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]} et \texttt{x = 23}. Combien d'itérations de la boucle \texttt{while} (calculs de l'indice médian \texttt{m}) sont effectuées avant de trouver l'élément ?
+    \begin{choices}
+      \correctchoice{3}
+      \wrongchoice{1}
+      \wrongchoice{5}
+      \wrongchoice{10}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-09}
+    Quel est l'objectif principal de l'algorithme des k plus proches voisins (kNN) ?
+    \begin{choices}
+      \correctchoice{Classer un nouvel élément inconnu en lui attribuant la classe majoritaire parmi ses $k$ voisins les plus proches.}
+      \wrongchoice{Trier une liste de points géographiques par ordre de distance croissante.}
+      \wrongchoice{Détecter la présence d'une boucle infinie dans un code Python.}
+      \wrongchoice{Trouver le chemin le plus rapide reliant $k$ ordinateurs dans un réseau local.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-algorithmique}{
+  \begin{question}{nsi-algo-10}
+    Dans l'algorithme kNN appliqué à une classification binaire (deux classes possibles), quel problème peut survenir si le paramètre $k$ choisi est un nombre pair ?
+    \begin{choices}
+      \correctchoice{Il peut y avoir une égalité parfaite de votes, empêchant d'attribuer une classe majoritaire claire.}
+      \wrongchoice{L'algorithme s'arrête immédiatement et provoque une erreur.}
+      \wrongchoice{La distance entre les points devient impossible à calculer.}
+      \wrongchoice{Le nombre de calculs à effectuer est doublé.}
+    \end{choices}
+  \end{question}}

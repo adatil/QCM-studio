@@ -1,0 +1,130 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+% © 2026 Anthony Datil et contributeurs — CC-BY-SA-4.0
+% Banque de démonstration QCM Studio — 1ère NSI — Les listes (contenu 100 % original)
+% Chemin des extraits de code, relatif à la racine de la banque (réécrit par QCM Studio à la génération).
+\renewcommand{\snippetpath}{1ere/nsi/snippets}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-01}
+    On définit \texttt{L = [4, 8, 15, 16]}.
+    \qcmoucourt{Que vaut l'expression \texttt{L[2]} ?}{Donner la valeur de l'expression \texttt{L[2]} :}
+    \begin{choices}
+      \correctchoice{\texttt{15}}
+      \wrongchoice{\texttt{8}}
+      \wrongchoice{\texttt{16}}
+      \wrongchoice{Une erreur \texttt{IndexError}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-02}
+    \qcmoucourt{Que renvoie l'appel \texttt{len([3, 1, 4, 1, 5])} ?}{Donner la valeur renvoyée par l'appel \texttt{len([3, 1, 4, 1, 5])} :}
+    \begin{choices}
+      \correctchoice{\texttt{5}}
+      \wrongchoice{\texttt{4}}
+      \wrongchoice{\texttt{14}}
+      \wrongchoice{\texttt{6}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-03}
+    % qcm-only
+    Quelle instruction ajoute la valeur \texttt{7} à la fin d'une liste \texttt{L} déjà définie ?
+    \begin{choices}
+      \correctchoice{\texttt{L.append(7)}}
+      \wrongchoice{\texttt{L.add(7)}}
+      \wrongchoice{\texttt{L[len(L)] = 7}}
+      \wrongchoice{\texttt{append(L, 7)}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-04}
+    On exécute le programme suivant :
+    \codeSNT{demo-nsi-somme}
+    \qcmoucourt{Qu'affiche ce programme ?}{Quel nombre ce programme affiche-t-il ?}
+    \begin{choices}
+      \correctchoice{\texttt{50}}
+      \wrongchoice{\texttt{14}}
+      \wrongchoice{\texttt{4}}
+      \wrongchoice{\texttt{0}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-05}
+    On exécute le programme suivant :
+    \codeSNT{demo-nsi-maximum}
+    \qcmoucourt{Qu'affiche ce programme ?}{Quel nombre ce programme affiche-t-il ?}
+    \begin{choices}
+      \correctchoice{\texttt{8}}
+      \wrongchoice{\texttt{5}}
+      \wrongchoice{\texttt{1}}
+      \wrongchoice{\texttt{2}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{questionmult}{demo-nsi-list-06}
+    Parmi les expressions suivantes, lesquelles construisent une liste Python égale à \texttt{[0, 1, 2]} ?
+    \begin{choices}
+      \correctchoice{\texttt{[0, 1, 2]}}
+      \correctchoice{\texttt{[i for i in range(3)]}}
+      \wrongchoice{\texttt{range(3)}}
+      \wrongchoice{\texttt{[3]}}
+    \end{choices}
+  \end{questionmult}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-07}
+    On exécute \texttt{L = [1, 2, 3]} puis \texttt{L[0] = 10}.
+    \qcmoucourt{Que contient alors la liste \texttt{L} ?}{Écrire le contenu de la liste \texttt{L} :}
+    \begin{choices}
+      \correctchoice{\texttt{[10, 2, 3]}}
+      \wrongchoice{\texttt{[1, 10, 3]}}
+      \wrongchoice{\texttt{[10, 1, 2, 3]}}
+      \wrongchoice{\texttt{[1, 2, 3]}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-08}
+    % qcm-only
+    Le schéma ci-dessous représente une liste \texttt{T} et les indices de ses cases.
+    \begin{center}
+    \begin{tikzpicture}[font=\small]
+      \foreach \val [count=\idx from 0] in {7, 3, 42, 9, 1} {
+        \draw (0.9*\idx, 0) rectangle ++(0.9, 0.7);
+        \node at (0.9*\idx + 0.45, 0.35) {\texttt{\val}};
+        \node[gray] at (0.9*\idx + 0.45, -0.3) {\scriptsize\idx};
+      }
+    \end{tikzpicture}
+    \end{center}
+    Quelle expression vaut \texttt{42} ?
+    \begin{choices}
+      \correctchoice{\texttt{T[2]}}
+      \wrongchoice{\texttt{T[3]}}
+      \wrongchoice{\texttt{T[42]}}
+      \wrongchoice{\texttt{T(2)}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-09}
+    On définit le tableau à deux dimensions \texttt{M = [[1, 2], [3, 4]]}.
+    \qcmoucourt{Que vaut l'expression \texttt{M[1][0]} ?}{Donner la valeur de l'expression \texttt{M[1][0]} :}
+    \begin{choices}
+      \correctchoice{\texttt{3}}
+      \wrongchoice{\texttt{2}}
+      \wrongchoice{\texttt{1}}
+      \wrongchoice{\texttt{4}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-10}
+    % format:short-only
+    On exécute \texttt{L = [6, 7]} puis \texttt{L.append(8)}. Que vaut alors \texttt{len(L)} ?
+    \reponsecourte{3}
+  \end{question}}

@@ -1,0 +1,58 @@
+# --- Données utilisateur / personnelles (jamais versionnées) ---
+data/
+evaluations/
+scans/
+.env
+*.pkl
+# Exception : classe de démonstration 100 % fictive (versionnée, CC-BY-SA-4.0)
+!/demo/data/
+# Configuration locale (chemins personnels) ; le modèle versionné est config.example.json
+/config.json
+# Journaux de l'application
+logs/
+
+# Fichiers de travail générés à la racine (contiennent des noms d'élèves)
+/students*.csv
+/src/current_students.csv
+/current_students.csv
+/layout.csv
+/questions_imports.tex
+/catalogue_insertions.tex
+/manual_questions_filter.tex
+# Sorties de compilation racine (main.tex, main.pdf, catalogue.*…) — les gabarits restent versionnés
+/main.*
+!/main.template.tex
+/catalogue.*
+!/catalogue_template.tex
+/*.pdf
+
+# --- Dossiers de travail / archives ---
+scratch/
+projets/
+
+# --- Environnement Python ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- Artefacts LaTeX / AMC ---
+*.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.amc
+*.nav
+*.snm
+*.fls
+*.fdb_latexmk
+
+# --- Divers ---
+wget-log*
+.claude/settings.local.json
+*.swp
+*.bak
+*~
+.DS_Store

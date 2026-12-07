@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+{% set ui = ui_prefs() if ui_prefs is defined else {"theme": "light", "density_attr": "confort", "first_run_done": true} %}
+<html lang="fr" data-theme="{{ ui.theme }}" data-density="{{ ui.density_attr }}" data-ui-server="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>
+  <title>{% block title %}{{ page_title | default("AMC Studio") }} · AMC Studio{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  {% block extra_styles %}{% endblock %}
+  <script src="/static/js/app.js"></script>
+  {# Scripts propres à une page : chargés avant Alpine (defer) pour enregistrer leurs composants. #}
+  {% block extra_scripts %}{% endblock %}
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/vendor/htmx-sse.js" defer></script>
+  <script src="/static/vendor/alpine-csp.min.js" defer></script>
+</head>
+<body x-data="amcApp" hx-ext="sse">
+  <div class="app-shell">
+    <nav class="rail" aria-label="Navigation principale">
+      <a class="rail__brand" href="/conception" title="AMC Studio">AMC</a>
+      {% for slug, label, icon, _desc in nav_items | default([]) %}
+      <a class="rail__link" href="/{{ slug }}" title="{{ label }}" aria-label="{{ label }}"
+         {% if active == slug %}aria-current="page"{% endif %}>
+        {% if slug == "conception" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        {% elif slug == "correction" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>
+        {% elif slug == "suivi" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        {% elif slug == "classes" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        {% elif slug == "parametres" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        {% else %}
+        {{ icon }}
+        {% endif %}
+      </a>
+      {% endfor %}
+      <div class="rail__spacer"></div>
+      <button type="button" class="icon-btn" title="Palette de commandes (Ctrl+K)" aria-label="Palette de commandes"
+              @click="openPalette">
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+    </nav>
+
+    <header class="topbar">
+      <h1 class="topbar__title">{{ page_title | default("AMC Studio") }}</h1>
+      <div class="topbar__spacer"></div>
+      <span class="topbar__hint muted"><kbd>Ctrl</kbd> + <kbd>K</kbd></span>
+      <div class="topbar__actions">
+        <button type="button" class="rgpd-badge" :class="privacyBadgeClass" @click="togglePrivacy"
+                aria-haspopup="dialog" title="Confidentialité des données (RGPD)">
+          <span x-text="privacyLabel">100 % local</span>
+        </button>
+        <button type="button" class="icon-btn" @click="toggleDensity" :title="densityLabel" :aria-label="densityLabel"
+                x-text="densityIcon">≡</button>
+        <button type="button" class="icon-btn" @click="toggleTheme" :title="themeLabel" :aria-label="themeLabel"
+                x-text="themeIcon">☾</button>
+      </div>
+    </header>
+
+    <main class="content{% block content_class %}{% endblock %}" id="content">
+      {% if not ui.first_run_done %}
+      <div class="first-run-banner" role="status" x-data="firstRunBanner" x-show="visible">
+        <p class="first-run-banner__text">
+          Bienvenue dans QCM Studio : vous pouvez utiliser l'application immédiatement, ou ajuster vos
+          dossiers et intégrations dans <a href="/parametres#config-title">Paramètres</a>.
+        </p>
+        <button type="button" class="btn btn--sm btn--ghost" @click="dismiss" :disabled="busy">Masquer</button>
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+      <footer class="app-footer">
+        <a href="/licence" title="Logiciel libre : licence et accès au code source (AGPL-3.0-or-later, article 13)">QCM Studio · AGPL-3.0-or-later</a>
+        — logiciel libre, code source disponible ; vos sujets et corrigés vous appartiennent.
+      </footer>
+    </main>
+  </div>
+
+  <!-- Fond commun aux panneaux superposés -->
+  <div class="backdrop" x-show="overlayOpen" x-cloak @click="closeOverlays"></div>
+
+  <!-- Tiroir RGPD -->
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="rgpd-title" x-show="privacyOpen" x-cloak>
+    <div class="drawer__header">
+      <h2 id="rgpd-title">Confidentialité</h2>
+      <button type="button" class="icon-btn" aria-label="Fermer" @click="closePrivacy">✕</button>
+    </div>
+    <div class="drawer__body">
+      <p>
+        État actuel :
+        <span class="rgpd-badge" :class="privacyBadgeClass"><span x-text="privacyLabel">100 % local</span></span>
+      </p>
+      <p class="muted" x-show="privacyError" x-text="privacyError"></p>
+
+      <h3>Moteurs d'IA détectés</h3>
+      <ul class="provider-list">
+        <template x-for="provider in providers" :key="provider.key">
+          <li>
+            <span x-text="provider.name"></span>
+            <span :class="provider.cls" x-text="provider.statusLabel"></span>
+          </li>
+        </template>
+      </ul>
+
+      <h3>Journal des appels sortants</h3>
+      <p class="muted" x-show="journalEmpty">Aucun appel distant pendant cette session.</p>
+      <ul class="journal">
+        <template x-for="entry in journal" :key="entry.key">
+          <li x-text="entry.text"></li>
+        </template>
+      </ul>
+    </div>
+    <div class="drawer__footer">
+      <button type="button" class="btn btn--danger" @click="cutRemote" x-show="remoteAllowed">
+        Couper tous les appels distants
+      </button>
+      <p class="muted" x-show="remoteLocked">Verrou local actif : aucun appel distant jusqu'au redémarrage.</p>
+    </div>
+  </aside>
+
+  <!-- Palette de commandes Ctrl+K -->
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Palette de commandes" x-show="paletteOpen" x-cloak>
+    <input type="text" class="palette__input" placeholder="Rechercher une commande…" autocomplete="off"
+           aria-label="Rechercher une commande" x-ref="paletteInput" x-model="query"
+           @input="onQueryInput" @keydown="onPaletteKey">
+    <ul class="palette__list" role="listbox">
+      <template x-for="cmd in filteredCommands" :key="cmd.id">
+        <li>
+          <button type="button" :class="cmd.cls" :data-index="cmd.index" @click="runFromEvent">
+            <span class="palette__icon" x-text="cmd.icon"></span>
+            <span x-text="cmd.label"></span>
+            <span class="palette__hint" x-text="cmd.hint"></span>
+          </button>
+        </li>
+      </template>
+    </ul>
+    <p class="palette__empty" x-show="paletteEmpty">Aucune commande ne correspond.</p>
+  </div>
+
+  <!-- Toasts de suivi des tâches -->
+  <div class="toast-stack" aria-live="polite" x-show="hasJobs" x-cloak>
+    <template x-for="job in jobList" :key="job.id">
+      <div :class="job.cls">
+        <div class="toast__head">
+          <span x-text="job.label"></span>
+          <span class="muted num" x-text="job.statusLabel"></span>
+        </div>
+        <p class="toast__message" x-text="job.message"></p>
+        <progress max="100" :value="job.pct"></progress>
+        <div class="cluster">
+          <button type="button" class="btn btn--sm btn--ghost" :data-id="job.id" @click="cancelJob"
+                  x-show="job.running">Annuler</button>
+          <button type="button" class="btn btn--sm btn--ghost" :data-id="job.id" @click="dismissJob">Masquer</button>
+        </div>
+      </div>
+    </template>
+  </div>
+</body>
+</html>

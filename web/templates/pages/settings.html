@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block extra_scripts %}
+  <script src="/static/js/settings.js?v=4"></script>
+{% endblock %}
+
+{% block content %}
+<div class="settings" x-data="settings">
+  <header class="page-header">
+    <h1>Paramètres &amp; Diagnostic</h1>
+    <p>Préférences d'affichage, connexions IA classées par niveau RGPD et état de l'environnement local.</p>
+  </header>
+
+  <div class="settings__grid">
+    <!-- Préférences d'affichage -->
+    <section class="card" aria-labelledby="pref-title">
+      <h2 id="pref-title" class="card__title">Apparence &amp; Densité</h2>
+      <div class="settings__row">
+        <div>
+          <strong>Thème</strong>
+          <p class="muted settings__hint">Basculer entre papier clair et mode sombre.</p>
+        </div>
+        <div class="seg" role="group" aria-label="Thème">
+          <button type="button" class="seg__btn" :class="lightClass" @click="setLight">Clair</button>
+          <button type="button" class="seg__btn" :class="darkClass" @click="setDark">Sombre</button>
+        </div>
+      </div>
+
+      <div class="settings__row">
+        <div>
+          <strong>Densité</strong>
+          <p class="muted settings__hint">Compact pour afficher plus de lignes, Confort sur portable.</p>
+        </div>
+        <div class="seg" role="group" aria-label="Densité">
+          <button type="button" class="seg__btn" :class="compactClass" @click="setCompact">Compact</button>
+          <button type="button" class="seg__btn" :class="confortClass" @click="setConfort">Confort</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Confidentialité & RGPD -->
+    <section class="card" aria-labelledby="rgpd-title">
+      <div class="conception__bar">
+        <h2 id="rgpd-title" class="card__title">Confidentialité &amp; RGPD</h2>
+        <span class="badge" :class="privacyBadgeClass" x-text="privacyLabel">100 % local</span>
+      </div>
+      <p class="muted settings__hint">
+        Par défaut, aucune donnée élève ne quitte votre machine. Les clés secrètes (trousseau système, <code>secrets.env</code> ou <code>.env</code> historique) ne sont jamais exposées dans l'interface Web.
+      </p>
+      <div class="cluster">
+        <button type="button" class="btn btn--sm btn--danger" @click="lockLocal" :disabled="isLocked">
+          Couper toute IA distante
+        </button>
+        <span class="muted settings__hint" x-show="isLocked" x-cloak>
+          Verrou local actif pour toute la session serveur.
+        </span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Dossiers & intégrations (config.json utilisateur, liste blanche) -->
+  <section class="card" aria-labelledby="config-title" x-data="userConfig"
+           data-courses-dir="{{ user_cfg.courses_dir }}"
+           data-courses-suggestion="{{ user_cfg.courses_dir_suggestion }}"
+           data-bo-pdf="{{ user_cfg.official_bo_pdf }}"
+           data-elea-url="{{ user_cfg.elea_url }}">
+    <h2 id="config-title" class="card__title">Dossiers &amp; intégrations</h2>
+    <p class="muted settings__hint">
+      Réglages personnels enregistrés dans <code>{{ user_cfg.config_file }}</code> (permissions 0600).
+      Tous les champs sont facultatifs : QCM Studio fonctionne sans eux.
+    </p>
+
+    <div class="config-form">
+      <div class="config-form__field">
+        <span>Espace de travail <span class="badge badge--empty">lecture seule</span></span>
+        <code class="config-form__readonly">{{ user_cfg.workspace }}</code>
+        <span class="muted settings__hint">
+          {% if user_cfg.legacy %}Mode historique : l'espace de travail est le dépôt.{% else %}Données, évaluations, scans et banque de questions.{% endif %}
+          Pour en changer : variable <code>QCM_STUDIO_HOME</code> ou <code>qcm-studio --import</code>.
+        </span>
+      </div>
+
+      <label class="config-form__field">
+        <span>Dossier de cours (génération IA)
+          {% if user_cfg.locked.courses_dir %}<span class="badge badge--partial">imposé par AMC_COURSES_DIR</span>{% endif %}
+        </span>
+        <span class="cluster">
+          <input type="text" class="input input--sm config-form__input" maxlength="1024" autocomplete="off"
+                 spellcheck="false" placeholder="{{ user_cfg.courses_dir_suggestion }}" x-model="coursesDir">
+          <button type="button" class="btn btn--sm btn--ghost" @click="useSuggestion">Utiliser la suggestion</button>
+        </span>
+        <span class="muted settings__hint">Vide = <code>{{ user_cfg.courses_dir_effective }}</code>.</span>
+      </label>
+
+      <label class="config-form__field">
+        <span>PDF officiel des automatismes (BO)
+          {% if user_cfg.locked.official_bo_pdf %}<span class="badge badge--partial">imposé par AMC_BO_PDF</span>{% endif %}
+        </span>
+        <input type="text" class="input input--sm config-form__input" maxlength="1024" autocomplete="off"
+               spellcheck="false" placeholder="~/Documents/BO/automatismes.pdf" x-model="boPdf">
+      </label>
+
+      <label class="config-form__field">
+        <span>URL Éléa / Moodle par défaut</span>
+        <input type="url" class="input input--sm config-form__input" maxlength="2000" autocomplete="off"
+               spellcheck="false" placeholder="https://…/course/view.php?id=…" x-model="eleaUrl">
+        <span class="muted settings__hint">Proposée lors de la synchronisation des notes (vérifiée avant enregistrement).</span>
+      </label>
+    </div>
+
+    <div class="cluster">
+      <button type="button" class="btn btn--sm" @click="saveConfig" :disabled="saving">Enregistrer</button>
+      <span class="badge" :class="messageClass" x-show="hasMessage" x-text="message" x-cloak></span>
+    </div>
+    <ul class="config-form__warnings muted settings__hint" x-show="hasWarnings" x-cloak>
+      <template x-for="w in warningItems" :key="w.key">
+        <li x-text="w.text"></li>
+      </template>
+    </ul>
+  </section>
+
+  <!-- Moteur IA OpenAI-compatible -->
+  <section class="card" aria-labelledby="llm-title">
+    <div class="conception__bar">
+      <h2 id="llm-title" class="card__title">Moteur IA (OpenAI-compatible)</h2>
+      {% if llm.ai_available %}
+      <span class="badge badge--ok">IA active : {{ llm.active.provider }}</span>
+      {% else %}
+      <span class="badge badge--empty">IA désactivée</span>
+      {% endif %}
+    </div>
+    <p class="muted settings__hint">
+      Un seul connecteur pour les serveurs compatibles <code>/chat/completions</code>. Les clés sont rangées
+      {% if llm.secrets_backend == "keyring" %}dans le trousseau système{% else %}dans <code>secrets.env</code> (permissions 0600, trousseau système indisponible){% endif %}
+      et ne sont jamais réaffichées en clair. Sans moteur configuré, QCM Studio fonctionne normalement sans IA.
+    </p>
+    <div class="cluster">
+      <button type="button" class="btn btn--sm btn--ghost" @click="disableAi" :disabled="disablingAi">
+        Désactiver l'IA
+      </button>
+      <span class="muted settings__hint">Claude Code et agy restent disponibles en options avancées (ci-dessous).</span>
+    </div>
+
+    <div class="settings__profiles">
+      {% for p in llm.profiles %}
+      <article class="profile-card{% if p.active %} profile-card--active{% endif %}" x-data="llmProfile"
+               data-provider="{{ p.id }}"
+               data-blocking="{{ 'true' if p.blocking else 'false' }}"
+               data-editable="{{ 'true' if p.editable_url else 'false' }}"
+               data-base-url="{{ p.base_url }}"
+               data-model="{{ p.model }}"
+               data-vision-model="{{ p.vision_model }}"
+               data-masked="{{ p.key_masked }}"
+               data-acknowledged="{{ 'true' if p.acknowledged else 'false' }}">
+        <div class="profile-card__head">
+          <strong>{{ p.name }}</strong>
+          <span class="tier-pill tier-pill--{{ p.tier }}">{{ p.badge }} {{ p.tier_label }}</span>
+        </div>
+        <p class="rgpd-warning rgpd-warning--{{ p.tier }}">
+          {% if p.blocking %}<strong>Avertissement bloquant :</strong> {% endif %}{{ p.warning }}
+        </p>
+
+        <div class="llm-form">
+          {% if p.editable_url %}
+          <label class="llm-form__field">
+            <span>URL de base</span>
+            <input type="url" class="input input--sm" maxlength="500" autocomplete="off" spellcheck="false"
+                   placeholder="https://serveur.exemple/v1" x-model="baseUrl">
+          </label>
+          {% else %}
+          <span class="profile-card__meta">Point d'accès : <code>{{ p.base_url }}</code></span>
+          {% endif %}
+          <label class="llm-form__field">
+            <span>Modèle Conception / Texte</span>
+            <input type="text" class="input input--sm" maxlength="200" autocomplete="off" spellcheck="false"
+                   placeholder="ex. mistral-small-latest" x-model="model">
+            <select class="select select--sm" aria-label="Modèles détectés par l'API (texte)"
+                    x-show="hasAvailableModels" x-cloak x-model="model">
+              <option value="">— Choisir parmi les modèles détectés —</option>
+              <template x-for="m in availableModels" :key="m">
+                <option :value="m" x-text="m"></option>
+              </template>
+            </select>
+          </label>
+          <label class="llm-form__field">
+            <span>Modèle Vision (copies &amp; noms, optionnel)</span>
+            <input type="text" class="input input--sm" maxlength="200" autocomplete="off" spellcheck="false"
+                   placeholder="Repli sur le modèle texte si vide" x-model="visionModel">
+            <select class="select select--sm" aria-label="Modèles détectés par l'API (vision)"
+                    x-show="hasAvailableModels" x-cloak x-model="visionModel">
+              <option value="">— Repli sur le modèle texte —</option>
+              <template x-for="m in availableModels" :key="m">
+                <option :value="m" x-text="m"></option>
+              </template>
+            </select>
+          </label>
+
+          {% if p.requires_key or p.editable_url %}
+          <div class="llm-form__field">
+            <span>Clé d'API
+              {% if p.key_error %}
+              <span class="badge badge--ko">{{ p.key_error }}</span>
+              {% else %}
+              <span class="badge" :class="keyBadgeClass" x-text="keyLabel">{{ p.key_masked or "Aucune clé" }}</span>
+              {% endif %}
+            </span>
+            <div class="cluster">
+              <input type="password" class="input input--sm llm-form__key" maxlength="4096"
+                     autocomplete="new-password" spellcheck="false" placeholder="Coller la clé"
+                     aria-label="Clé d'API {{ p.name }}" x-ref="keyField" x-model="keyInput">
+              <button type="button" class="btn btn--sm" @click="saveKey" :disabled="busy">Enregistrer</button>
+              <button type="button" class="btn btn--sm btn--ghost" @click="deleteKey" :disabled="cannotDeleteKey">Supprimer</button>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if p.blocking %}
+          <label class="llm-form__ack">
+            <input type="checkbox" x-model="ackOffshore">
+            <span>J'ai compris : aucune donnée d'élève ne sera envoyée à ce service hors UE.</span>
+          </label>
+          {% endif %}
+        </div>
+
+        <div class="profile-card__foot">
+          {% if p.active %}
+          <span class="badge badge--ok">Profil actif</span>
+          {% elif p.blocked %}
+          <span class="badge badge--ko">Bloqué (local verrouillé)</span>
+          {% else %}
+          <span class="badge badge--empty">Inactif</span>
+          {% endif %}
+          <div class="cluster">
+            <button type="button" class="btn btn--sm" @click="activate" :disabled="cannotActivate">
+              {% if p.active %}Mettre à jour{% else %}Activer{% endif %}
+            </button>
+            <button type="button" class="btn btn--sm btn--ghost" @click="test" :disabled="busy">
+              Tester la connexion
+            </button>
+          </div>
+        </div>
+        <div class="test-result" x-show="hasResult" x-cloak>
+          <span class="badge" :class="resultBadgeClass" x-text="resultMessage"></span>
+          <span class="muted num settings__hint" x-text="resultModels"></span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Connexions IA -->
+  <section class="card" aria-labelledby="conn-title">
+    <h2 id="conn-title" class="card__title">Moteurs spécialisés &amp; options avancées</h2>
+    <div class="settings__profiles">
+      {% for p in conns.profiles %}
+      <article class="profile-card">
+        <div class="profile-card__head">
+          <strong>{{ p.name }}</strong>
+          <span class="tier-pill tier-pill--{{ p.tier }}">{{ p.tier_label }}</span>
+        </div>
+        <p class="muted settings__hint">{{ p.note }}</p>
+        <div class="profile-card__meta">
+          <span>Point d'accès : <code>{{ p.endpoint }}</code></span>
+          {% if p.models %}
+          <span>Modèles : <code>{{ p.models | join(", ") }}</code></span>
+          {% endif %}
+        </div>
+        <div class="profile-card__foot">
+          {% if p.configured %}
+          <span class="badge badge--ok">Configuré</span>
+          {% else %}
+          <span class="badge badge--empty">Non configuré</span>
+          {% endif %}
+
+          {% if p.testable %}
+          <button type="button" class="btn btn--sm btn--ghost"
+                  data-provider="{{ p.id }}" @click="testProvider" :disabled="testing">
+            Tester la connexion
+          </button>
+          {% endif %}
+        </div>
+
+        {% if p.id == "ollama" %}
+        <div class="test-result" x-show="hasOllamaResult" x-cloak>
+          <span class="badge" :class="ollamaBadgeClass" x-text="ollamaMessage"></span>
+          <span class="muted num settings__hint" x-text="ollamaModels"></span>
+        </div>
+        {% elif p.id == "albert" %}
+        <div class="test-result" x-show="hasAlbertResult" x-cloak>
+          <span class="badge" :class="albertBadgeClass" x-text="albertMessage"></span>
+          <span class="muted num settings__hint" x-text="albertModels"></span>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Diagnostic environnement -->
+  <section class="card" aria-labelledby="diag-title">
+    <div class="conception__bar">
+      <h2 id="diag-title" class="card__title">Diagnostic de l'environnement</h2>
+      <span class="badge num">Python {{ diag.python_version }}</span>
+    </div>
+
+    <div class="settings__diag-grid">
+      <div>
+        <h3 class="conception__subheading">Outils système</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Outil</th>
+              <th>Rôle</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in diag.system_tools %}
+            <tr>
+              <td><strong>{{ t.name }}</strong></td>
+              <td class="muted">{{ t.role }}</td>
+              <td>
+                {% if t.available %}
+                <span class="badge badge--ok">Prêt</span>
+                {% elif t.required %}
+                <span class="badge badge--ko">Manquant</span>
+                {% else %}
+                <span class="badge badge--empty">Optionnel</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3 class="conception__subheading">Bibliothèques Python</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Module</th>
+              <th>Rôle</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lib in diag.python_libs %}
+            <tr>
+              <td><strong>{{ lib.name }}</strong></td>
+              <td class="muted">{{ lib.role }}</td>
+              <td>
+                {% if lib.available %}
+                <span class="badge badge--ok">Prêt</span>
+                {% elif lib.required %}
+                <span class="badge badge--ko">Manquant</span>
+                {% else %}
+                <span class="badge badge--empty">Optionnel</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

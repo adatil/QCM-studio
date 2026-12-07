@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block content_class %} content--fluid{% endblock %}
+
+{% block extra_scripts %}
+  <script src="/static/js/classes.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="classes-page" x-data="classesManager">
+  <!-- Colonne gauche : liste des classes + création / import CSV -->
+  <aside class="classes-page__sidebar card" aria-label="Liste des classes">
+    <div class="conception__bar">
+      <h2 class="conception__heading">Classes <span class="badge num" x-text="classCount">0</span></h2>
+    </div>
+
+    <p class="empty-state" x-show="noClasses" x-cloak>Aucune classe dans <code>data/</code>. Importez un CSV Pronote ci-dessous.</p>
+
+    <ul class="classes-list">
+      <template x-for="cl in classes" :key="cl.name">
+        <li>
+          <button type="button" :class="cl.cls" :data-name="cl.name" @click="selectClass">
+            <span class="classes-list__name" x-text="cl.name"></span>
+            <span class="classes-list__meta muted num" x-text="cl.metaLabel"></span>
+          </button>
+        </li>
+      </template>
+    </ul>
+
+    <form class="classes-create" @submit.prevent="createOrImport">
+      <h3 class="conception__subheading">Nouvelle classe / Import CSV</h3>
+      <label class="field">
+        <span class="field__label">Nom de la classe</span>
+        <input type="text" class="input input--sm" placeholder="ex. 2nde7" maxlength="80" x-ref="newName" required>
+      </label>
+      <label class="field">
+        <span class="field__label">Niveau</span>
+        <select class="input input--sm" x-ref="newLevel">
+          <option value="">—</option>
+          {% for lvl in levels %}
+          <option value="{{ lvl }}">{{ lvl }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Matière</span>
+        <input type="text" class="input input--sm" placeholder="ex. automatismes, maths, snt" maxlength="80" x-ref="newSubject">
+      </label>
+      <label class="field">
+        <span class="field__label">Fichier CSV Pronote (optionnel)</span>
+        <input type="file" accept=".csv,text/csv" class="input input--sm" x-ref="newFile">
+      </label>
+      <button type="submit" class="btn btn--primary btn--sm" :disabled="busy">Créer / Importer</button>
+    </form>
+  </aside>
+
+  <!-- Colonne droite : détail & effectif de la classe -->
+  <section class="classes-page__main card" aria-label="Détail de la classe">
+    <p class="empty-state" x-show="noSelection">Sélectionnez une classe à gauche pour consulter ou modifier son effectif.</p>
+
+    <div class="stack" x-show="hasSelection" x-cloak>
+      <div class="conception__bar">
+        <h2 class="conception__heading">
+          <span x-text="activeName"></span>
+          <span class="badge num" x-text="studentCountLabel"></span>
+        </h2>
+        <div class="cluster">
+          <button type="button" class="btn btn--primary btn--sm" @click="saveActive" :disabled="busy">Enregistrer</button>
+          <button type="button" class="btn btn--danger btn--sm" @click="deleteActive" :disabled="busy">Supprimer</button>
+        </div>
+      </div>
+
+      <p class="muted" x-show="statusMessage" x-text="statusMessage" role="status"></p>
+      <p class="code-block code-block--error" x-show="errorMessage" x-text="errorMessage" role="alert"></p>
+
+      <div class="classes-meta-row">
+        <label class="field">
+          <span class="field__label">Niveau associé</span>
+          <select class="input input--sm" x-model="activeLevel">
+            <option value="">—</option>
+            {% for lvl in levels %}
+            <option value="{{ lvl }}">{{ lvl }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Matière associée</span>
+          <input type="text" class="input input--sm" maxlength="80" x-model="activeSubject" placeholder="ex. maths, snt, automatismes">
+        </label>
+      </div>
+
+      <!-- Ajout rapide d'un élève -->
+      <form class="cluster" @submit.prevent="addStudent">
+        <input type="text" class="input input--sm" placeholder="NOM" maxlength="100" x-ref="addNom">
+        <input type="text" class="input input--sm" placeholder="Prénom" maxlength="100" x-ref="addPrenom">
+        <button type="submit" class="btn btn--sm btn--ghost">+ Ajouter un élève</button>
+      </form>
+
+      <div class="classes-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="num">ID</th>
+              <th>Nom</th>
+              <th>Prénom</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="st in studentRows" :key="st.key">
+              <tr>
+                <td class="num muted" x-text="st.id"></td>
+                <td x-text="st.nom"></td>
+                <td x-text="st.prenom"></td>
+                <td>
+                  <button type="button" class="btn btn--sm btn--ghost" :data-index="st.index" @click="removeStudent">
+                    Retirer
+                  </button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

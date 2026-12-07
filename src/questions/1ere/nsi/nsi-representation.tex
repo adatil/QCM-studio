@@ -1,0 +1,112 @@
+% Banque de questions — 1ère NSI — Représentation des données
+\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-01}
+    Quelle est la représentation binaire (sur 8 bits) du nombre décimal 45 ?
+    \begin{choices}
+      \correctchoice{\texttt{00101101}}
+      \wrongchoice{\texttt{00110101}}
+      \wrongchoice{\texttt{00101110}}
+      \wrongchoice{\texttt{00100101}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-02}
+    Quelle est la valeur en base 10 du nombre binaire non signé \texttt{11010110} ?
+    \begin{choices}
+      \correctchoice{214}
+      \wrongchoice{180}
+      \wrongchoice{230}
+      \wrongchoice{150}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-03}
+    Convertir l'entier non signé \texttt{11010110} (représenté en binaire) en base 16 (hexadécimal).
+    \begin{choices}
+      \correctchoice{\texttt{D6}}
+      \wrongchoice{\texttt{C6}}
+      \wrongchoice{\texttt{E6}}
+      \wrongchoice{\texttt{D5}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-04}
+    En complément à deux sur 8 bits, quel est l'intervalle des entiers relatifs représentables ?
+    \begin{choices}
+      \correctchoice{De $-128$ à $127$}
+      \wrongchoice{De $-127$ à $127$}
+      \wrongchoice{De $-128$ à $128$}
+      \wrongchoice{De $0$ à $255$}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-05}
+    Comment code-t-on la valeur $-1$ en complément à deux sur 8 bits ?
+    \begin{choices}
+      \correctchoice{\texttt{11111111}}
+      \wrongchoice{\texttt{10000001}}
+      \wrongchoice{\texttt{10000000}}
+      \wrongchoice{\texttt{11111110}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-06}
+    Que vaut le nombre binaire \texttt{10110100} en base 10 s'il est codé en complément à deux sur 8 bits ?
+    \begin{choices}
+      \correctchoice{$-76$}
+      \wrongchoice{$-75$}
+      \wrongchoice{$180$}
+      \wrongchoice{$-180$}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-07}
+    En complément à deux, comment reconnaît-on immédiatement qu'un nombre est négatif ?
+    \begin{choices}
+      \correctchoice{Le bit de poids fort (le plus à gauche) vaut 1}
+      \wrongchoice{Le bit de poids faible (le plus à droite) vaut 1}
+      \wrongchoice{La somme de tous les bits est impaire}
+      \wrongchoice{Il contient une majorité de bits à 0}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-08}
+    Pourquoi l'expression Python \texttt{0.1 + 0.2 == 0.3} s'évalue-t-elle à \texttt{False} ?
+    \begin{choices}
+      \correctchoice{Car certains nombres décimaux n'ont pas de représentation binaire exacte et provoquent des erreurs de précision.}
+      \wrongchoice{Car Python utilise uniquement des entiers pour stocker les décimaux.}
+      \wrongchoice{Car la somme est arrondie à l'entier supérieur le plus proche.}
+      \wrongchoice{Car les opérateurs de comparaison ne fonctionnent pas sur les nombres à virgule.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-09}
+    Selon la norme IEEE-754, quels sont les trois composants qui permettent de représenter un nombre réel ?
+    \begin{choices}
+      \correctchoice{Le signe, l'exposant et la mantisse}
+      \wrongchoice{La base, le décalage et l'arrondi}
+      \wrongchoice{Le numérateur, le dénominateur et la puissance}
+      \wrongchoice{La partie entière, la partie décimale et le signe}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-representation}{
+  \begin{question}{nsi-rep-10}
+    Quelle est la différence principale entre les codages ASCII et UTF-8 ?
+    \begin{choices}
+      \correctchoice{ASCII code sur 7 bits pour 128 caractères, tandis que UTF-8 utilise un nombre variable d'octets compatible avec ASCII pour couvrir tout Unicode.}
+      \wrongchoice{ASCII est réservé aux images et UTF-8 est réservé au texte.}
+      \wrongchoice{UTF-8 code tous les caractères sur exactement 16 bits, alors que ASCII utilise 8 bits.}
+      \wrongchoice{ASCII permet de coder les caractères accentués français, alors que UTF-8 ne le permet pas.}
+    \end{choices}
+  \end{question}}

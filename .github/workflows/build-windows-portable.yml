@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Build Windows Portable ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de version pour le nom des archives (ex. v0.2.0)"
+        required: false
+        default: "dev"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: meta
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $ver = $env:GITHUB_REF_NAME
+          } elseif ("${{ inputs.version }}" -ne "") {
+            $ver = "${{ inputs.version }}"
+          } else {
+            $ver = "dev"
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Version retenue : $ver"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.9.5"
+
+      - name: Install relocatable standalone Python 3.14
+        run: |
+          $stage = Join-Path $PWD "dist\QCM-Studio"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          $pyTmp = Join-Path $PWD "dist\py_install"
+          New-Item -ItemType Directory -Force -Path $pyTmp | Out-Null
+          $env:UV_PYTHON_INSTALL_DIR = $pyTmp
+          uv python install 3.14
+
+          $pyDir = Get-ChildItem -Path $pyTmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName "python.exe") } | Select-Object -First 1
+          if (-not $pyDir) {
+            throw "Python 3.14 standalone introuvable dans $pyTmp"
+          }
+          Move-Item -Path $pyDir.FullName -Destination (Join-Path $stage "python")
+          Remove-Item -Recurse -Force $pyTmp
+
+          $pyExe = Join-Path $stage "python\python.exe"
+          & $pyExe --version
+          Get-ChildItem -Path (Join-Path $stage "python") -Recurse -Filter "EXTERNALLY-MANAGED" -ErrorAction SilentlyContinue | Remove-Item -Force
+          $env:UV_LINK_MODE = "copy"
+          uv pip install --python $pyExe --system --break-system-packages --no-cache -r requirements.txt
+
+          # Alléger python/ : supprimer les suites de tests, caches et données d'exemple
+          $pyRoot = Join-Path $stage "python"
+          foreach ($rel in @("Lib\test", "Lib\idlelib", "Lib\tkinter", "Lib\turtledemo", "Lib\site-packages\matplotlib\mpl-data\sample_data")) {
+            $p = Join-Path $pyRoot $rel
+            if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+          }
+          Get-ChildItem -Path (Join-Path $pyRoot "Lib\site-packages") -Directory -Recurse -Include "tests","test","__pycache__" -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem -Path $pyRoot -File -Recurse -Include "*.pyc","*.pyo" -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+
+      - name: Stage application files (clean export)
+        run: |
+          $stage = Join-Path $PWD "dist\QCM-Studio"
+          $appDir = Join-Path $stage "app"
+          New-Item -ItemType Directory -Force -Path $appDir | Out-Null
+
+          git archive --format=tar HEAD | tar -x -C $appDir
+
+          # Retirer les éléments dev/CI inutiles dans le pack utilisateur
+          foreach ($drop in @(".github", "tests", ".gitattributes", ".gitignore", "Makefile", "packaging\linux")) {
+            $p = Join-Path $appDir $drop
+            if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+          }
+
+          Copy-Item -Path "packaging\windows\QCM-Studio.bat" -Destination (Join-Path $stage "QCM-Studio.bat")
+          Copy-Item -Path "INSTALL_WINDOWS.md" -Destination (Join-Path $stage "LISEZMOI_WINDOWS.md")
+          Set-Content -Path (Join-Path $stage "PORTABLE") -Value "QCM Studio portable mode marker" -Encoding ascii
+
+      - name: Package Windows-leger.zip (sans TinyTeX)
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $outDir = Join-Path $PWD "dist\release"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $zipPath = Join-Path $outDir "QCM-Studio-$ver-Windows-leger.zip"
+          Compress-Archive -Path (Join-Path $PWD "dist\QCM-Studio") -DestinationPath $zipPath -CompressionLevel Optimal
+          Get-Item $zipPath | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,1)}}
+
+      - name: Download TinyTeX-1 and install required LaTeX packages
+        run: |
+          $stage = Join-Path $PWD "dist\QCM-Studio"
+          $tinyArchive = Join-Path $PWD "dist\TinyTeX-1.exe"
+          $tinyExtract = Join-Path $PWD "dist\tinytex_extract"
+
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/rstudio/tinytex-releases/releases/latest" -Headers @{ "User-Agent" = "qcm-studio-ci" }
+          # TinyTeX-1-windows-v*.exe (~70 Mo, auto-extractible 7z) est 3x plus leger que TinyTeX-v*.zip (~235 Mo)
+          $asset = $rel.assets | Where-Object { $_.name -match '^TinyTeX-1-windows-v.*\.exe$' } | Select-Object -First 1
+          if (-not $asset) {
+            $asset = $rel.assets | Where-Object { $_.name -match '^TinyTeX-v.*\.zip$' } | Select-Object -First 1
+          }
+          if (-not $asset) {
+            throw "Aucune archive TinyTeX Windows trouvee dans la release $($rel.tag_name)"
+          }
+          Write-Host "Telechargement de $($asset.name) ($([math]::Round($asset.size/1MB,1)) Mo)..."
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tinyArchive
+
+          New-Item -ItemType Directory -Force -Path $tinyExtract | Out-Null
+          if ($asset.name.EndsWith(".zip")) {
+            Expand-Archive -Path $tinyArchive -DestinationPath $tinyExtract -Force
+          } else {
+            & 7z x $tinyArchive "-o$tinyExtract" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Echec extraction 7z de $($asset.name)" }
+          }
+          Remove-Item -Force $tinyArchive
+
+          $inner = Join-Path $tinyExtract "TinyTeX"
+          if (-not (Test-Path $inner)) {
+            $inner = (Get-ChildItem -Path $tinyExtract -Directory | Select-Object -First 1).FullName
+          }
+          Move-Item -Path $inner -Destination (Join-Path $stage "tinytex")
+          Remove-Item -Recurse -Force $tinyExtract
+
+          $tlmgr = Join-Path $stage "tinytex\bin\windows\tlmgr.bat"
+          if (-not (Test-Path $tlmgr)) {
+            $tlmgr = Join-Path $stage "tinytex\bin\win32\tlmgr.bat"
+          }
+          if (-not (Test-Path $tlmgr)) {
+            throw "tlmgr.bat introuvable dans $stage\tinytex\bin"
+          }
+
+          $pkgs = Get-Content "packaging\windows\tinytex-packages.txt" |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -ne "" -and -not $_.StartsWith("#") }
+
+          Write-Host "Installation des paquets TinyTeX : $($pkgs -join ' ')"
+          & $tlmgr option repository https://mirror.ctan.org/systems/texlive/tlnet
+          & $tlmgr option docfiles 0
+          & $tlmgr option srcfiles 0
+          & $tlmgr install @pkgs
+
+          # Supprimer les documentations TeX eventuelles pour reduire le nombre de fichiers
+          $texDoc = Join-Path $stage "tinytex\texmf-dist\doc"
+          if (Test-Path $texDoc) { Remove-Item -Recurse -Force $texDoc }
+
+      - name: Smoke test portable pack (real PDF generation + web app)
+        run: |
+          $stage = Join-Path $PWD "dist\QCM-Studio"
+          $pyExe = Join-Path $stage "python\python.exe"
+          $appDir = Join-Path $stage "app"
+
+          $env:PYTHONNOUSERSITE = "1"
+          $env:PYTHONUTF8 = "1"
+          $env:PYTHONPATH = $appDir
+
+          & $pyExe (Join-Path $PWD "packaging\windows\smoke_test.py")
+
+          # Nettoyer les dossiers generes par le test fumee avant le zip final
+          foreach ($tmpSub in @("workspace", "config", "cache")) {
+            $p = Join-Path $stage $tmpSub
+            if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+          }
+
+      - name: Package Windows-complet.zip (avec TinyTeX) and SHA256SUMS
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $outDir = Join-Path $PWD "dist\release"
+          $zipPath = Join-Path $outDir "QCM-Studio-$ver-Windows-complet.zip"
+          Compress-Archive -Path (Join-Path $PWD "dist\QCM-Studio") -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $sumsFile = Join-Path $outDir "SHA256SUMS.txt"
+          Get-ChildItem -Path $outDir -Filter "*.zip" | ForEach-Object {
+            $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Path $sumsFile -Encoding ascii
+
+          Get-Content $sumsFile
+          Get-ChildItem -Path $outDir -Filter "*.zip" | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,1)}}
+
+      - name: Upload Windows portable artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: qcm-studio-windows-${{ steps.meta.outputs.version }}
+          path: dist/release/*
+          retention-days: 14
+
+      - name: Publish GitHub Release (on tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/release/*
+          generate_release_notes: true

@@ -1,0 +1,64 @@
+[project]
+name = "qcm-studio"
+version = "0.1.0"
+description = "QCM Studio — Générateur et correcteur optique/IA autonome de QCM et réponses courtes"
+requires-python = ">=3.14"
+readme = "README.md"
+authors = [{ name = "Anthony Datil et contributeurs" }]
+# PEP 639 : expression SPDX du code de l'application ; les autres licences (moteur LaTeX
+# LPPL-1.3c, banque démo CC-BY-SA-4.0, polices OFL-1.1, JS vendorisé 0BSD/MIT) sont
+# détaillées dans NOTICE.md et CREDITS.md.
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSES/*"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 110
+extend-exclude = [
+    ".venv",
+    "scratch",
+    "projets",
+    "evaluations",
+    "exports",
+    "scans",
+    "data",
+    "src",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+]
+ignore = [
+    "E501",  # longueur de ligne gérée progressivement par ruff format
+    "E402",  # sys.path.insert avant imports dans les scripts/tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["B011", "S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.14"
+files = ["core"]
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+check_untyped_defs = false
+disallow_untyped_defs = false
+ignore_missing_imports = true
+exclude = "(^\\.venv/|^scratch/|^projets/|^evaluations/|^exports/|^scans/)"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

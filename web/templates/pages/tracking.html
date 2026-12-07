@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block content_class %} content--fluid{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="/static/css/parity.css">
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="/static/js/tracking.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="tracking" x-data="tracking">
+  <!-- Barre de contexte -->
+  <header class="correction__bar">
+    <label class="field field--inline">
+      <span class="field__label">Classe</span>
+      <select class="input input--sm" x-ref="classSelect" @change="onClassChange" aria-label="Classe">
+        {% for classe in classes %}
+        <option value="{{ classe }}" {% if loop.first %}selected{% endif %}>{{ classe }}</option>
+        {% else %}
+        <option value="">Aucune classe suivie</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field field--inline">
+      <span class="field__label">Matière</span>
+      <select class="input input--sm" x-ref="subjectSelect" @change="onSubjectChange" aria-label="Matière">
+        <template x-for="subj in subjects" :key="subj">
+          <option :value="subj" x-text="subj"></option>
+        </template>
+      </select>
+    </label>
+
+    <div class="seg" role="tablist" aria-label="Vues du suivi">
+      <button type="button" role="tab" class="seg__btn" :class="notesTabClass"
+              :aria-selected="notesTabSelected" @click="showNotes">📈 Notes &amp; Évolution</button>
+      <button type="button" role="tab" class="seg__btn" :class="skillsTabClass"
+              :aria-selected="skillsTabSelected" @click="showSkills">🎯 Compétences</button>
+    </div>
+
+    <label class="check" title="Masque les noms d'élèves et les remarques privées pour le vidéoprojecteur ou le conseil de classe">
+      <input type="checkbox" x-ref="projectionCheck" @change="onProjectionChange"> 📽 Mode projection
+    </label>
+
+    <a class="btn btn--sm btn--ghost" :href="exportUrl" x-show="hasClass" download>⬇ Export CSV</a>
+  </header>
+
+  <div class="tracking__banner" x-show="projection" x-cloak role="status">
+    Mode projection actif — les noms complets et remarques privées sont masqués.
+  </div>
+
+  <p class="muted" x-show="loading" x-cloak>Chargement du suivi…</p>
+  <p class="empty-state" x-show="hasError" x-text="errorMessage" x-cloak role="alert"></p>
+  <p class="empty-state" x-show="noClasses" x-cloak>
+    Aucune classe suivie pour le moment. Corrigez au moins une évaluation pour activer le suivi longitudinal.
+  </p>
+
+  <!-- KPIs -->
+  <section class="kpi-grid" x-show="hasData" x-cloak aria-label="Indicateurs de classe">
+    <div class="kpi-card">
+      <span class="kpi-card__label">Effectif</span>
+      <strong class="kpi-card__value num" x-text="kpiStudents">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-card__label">Moyenne classe (/20)</span>
+      <strong class="kpi-card__value num" x-text="kpiMean">—</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-card__label">Évaluations</span>
+      <strong class="kpi-card__value num" x-text="kpiEvals">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-card__label">Points d'attention</span>
+      <strong class="kpi-card__value num" x-text="kpiAlerts">0</strong>
+    </div>
+  </section>
+
+  <!-- Alertes douces -->
+  <details class="tracking__alerts" x-show="hasAlerts" x-cloak>
+    <summary class="tracking__alerts-summary">
+      Points d'attention (<span class="num" x-text="kpiAlerts">0</span>)
+    </summary>
+    <ul class="tracking__alerts-list">
+      <template x-for="al in alerts" :key="al.key">
+        <li>
+          <strong x-text="al.student_label"></strong>
+          <span class="muted"> — </span>
+          <span x-text="al.message"></span>
+        </li>
+      </template>
+    </ul>
+  </details>
+
+  <!-- Vue 1 : Notes & Évolution -->
+  <div class="tracking__split" x-show="isNotesView" x-cloak>
+    <section class="tracking__table-panel" aria-label="Heatmap élèves par évaluation">
+      <div class="conception__bar">
+        <h2 class="conception__heading">Évolution par élève</h2>
+        <div class="cluster">
+          <button type="button" class="btn btn--sm btn--ghost" @click="sortByName">Nom</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="sortByMean">Moyenne</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="sortByTrend">Évolution</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="sortByAbs">Absences</button>
+        </div>
+      </div>
+
+      <p class="empty-state" x-show="noEvaluations">Aucune évaluation corrigée pour cette sélection.</p>
+
+      <div class="tracking__scroll" x-show="hasEvaluations">
+        <table class="data-table tracking-table">
+          <thead>
+            <tr>
+              <th>Élève</th>
+              <th class="num">Moy. /20</th>
+              <th class="num">Évol.</th>
+              <th class="num">Abs.</th>
+              <template x-for="ev in evaluations" :key="ev.id">
+                <th class="num" :title="ev.tooltip" x-text="ev.short_title"></th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="st in sortedStudents" :key="st.id">
+              <tr :class="st.rowCls" :data-sid="st.id" @click="selectStudent">
+                <td class="tracking-table__name" x-text="st.display_name"></td>
+                <td class="num"><span class="heat-cell" :class="st.mean_heat_class" x-text="st.meanLabel"></span></td>
+                <td class="num" :class="st.trendCls" x-text="st.trendLabel"></td>
+                <td class="num" x-text="st.nb_abs"></td>
+                <template x-for="cell in st.cells" :key="cell.key">
+                  <td class="num">
+                    <span class="heat-cell" :class="cell.heat_class" :title="cell.tooltip" x-text="cell.label"></span>
+                  </td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Fiche élève -->
+    <aside class="tracking__detail" aria-label="Fiche élève">
+      <div class="conception__bar">
+        <h2 class="conception__heading" x-text="detailTitle">Fiche élève</h2>
+      </div>
+      <p class="empty-state" x-show="noSelectedStudent">
+        Cliquez sur une ligne du tableau pour afficher le détail des évaluations de l'élève.
+      </p>
+      <div class="stack" x-show="hasSelectedStudent" x-cloak>
+        <div class="cluster">
+          <span class="badge num" x-text="selectedMeanBadge"></span>
+          <span class="badge num" x-text="selectedTrendBadge"></span>
+          <span class="badge num" x-text="selectedAbsBadge"></span>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Évaluation</th>
+              <th class="num">Note</th>
+              <th class="num">/20</th>
+              <th class="num">Classe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="h in selectedHistory" :key="h.eval_id">
+              <tr>
+                <td>
+                  <div x-text="h.eval_name"></div>
+                  <div class="muted tracking__sub" x-text="h.meta"></div>
+                  <div class="muted tracking__sub" x-show="h.hasRemarque" x-text="h.remarque"></div>
+                </td>
+                <td class="num" x-text="h.gradeLabel"></td>
+                <td class="num"><span class="heat-cell" :class="h.heat_class" x-text="h.note20Label"></span></td>
+                <td class="num muted" x-text="h.classMeanLabel"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Vue 2 : Compétences (Heatmap) -->
+  <section class="tracking__skills" x-show="isSkillsView" x-cloak aria-label="Heatmap des compétences">
+    <div class="tracking__weak" x-show="hasWeakestSkills">
+      <h2 class="conception__subheading">Compétences les plus fragiles</h2>
+      <div class="cluster">
+        <template x-for="sk in weakestSkills" :key="sk.skill_id">
+          <span class="skill-pill" :title="sk.tooltip">
+            <strong x-text="sk.label"></strong>
+            <span class="heat-cell num" :class="sk.heat_class" x-text="sk.rateLabel"></span>
+          </span>
+        </template>
+      </div>
+    </div>
+
+    <div class="card stack" x-show="hasSkills" aria-label="Fiche de remédiation">
+      <h2 class="conception__subheading">🩹 Fiche de remédiation</h2>
+      <p class="muted">
+        Cochez les compétences à retravailler (par défaut : les plus fragiles). La fiche et son corrigé
+        sont générés en PDF à partir de la banque de questions.
+      </p>
+      <div class="cluster" role="group" aria-label="Compétences ciblées">
+        <template x-for="sk in remediationChoices" :key="sk.skill_id">
+          <label class="skill-pill" :title="sk.tooltip">
+            <input type="checkbox" class="skill-pill__check" :data-skill="sk.skill_id" :checked="sk.checked"
+                   @change="toggleRemediationSkill">
+            <strong x-text="sk.label"></strong>
+            <span class="heat-cell num" :class="sk.heat_class" x-text="sk.rateLabel"></span>
+          </label>
+        </template>
+      </div>
+      <div class="remediation-bar">
+        <label class="field field--inline">
+          <span class="field__label">Questions</span>
+          <select class="input input--sm" x-ref="remediationCount" aria-label="Nombre de questions">
+            <option value="4">4</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+          </select>
+        </label>
+        <label class="field field--inline">
+          <span class="field__label">Format</span>
+          <select class="input input--sm" x-ref="remediationFormat" aria-label="Format de réponse">
+            <option value="short" selected>Réponses courtes</option>
+            <option value="qcm">QCM</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn--primary btn--sm" :disabled="remediationBusy" @click="generateRemediation"
+                x-text="remediationBtnLabel">🩹 Générer fiche de remédiation</button>
+        <a class="btn btn--sm btn--ghost" x-show="remediationReady" :href="remediationUrl" target="_blank" rel="noopener">📄 Ouvrir la fiche</a>
+        <a class="btn btn--sm btn--ghost" x-show="remediationReady" :href="remediationCorrigeUrl" target="_blank" rel="noopener">✅ Corrigé</a>
+      </div>
+      <p class="muted" x-show="remediationMessage" x-text="remediationMessage" role="status"></p>
+    </div>
+
+    <p class="empty-state" x-show="noSkills">
+      Aucune donnée de compétence agrégée pour cette classe.
+    </p>
+
+    <div class="tracking__scroll" x-show="hasSkills">
+      <table class="data-table tracking-table">
+        <thead>
+          <tr>
+            <th>Élève</th>
+            <template x-for="sk in skills" :key="sk.skill_id">
+              <th class="num" :title="sk.tooltip" x-text="sk.shortLabel"></th>
+            </template>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in skillRows" :key="row.id">
+            <tr>
+              <td class="tracking-table__name" x-text="row.display_name"></td>
+              <template x-for="cell in row.cells" :key="cell.skill_id">
+                <td class="num">
+                  <span class="heat-cell" :class="cell.heat_class" :title="cell.tooltip" x-text="cell.label"></span>
+                </td>
+              </template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

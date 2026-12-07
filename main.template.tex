@@ -1,0 +1,272 @@
+\documentclass[a4paper]{article}
+\input{src/preamble.tex}
+
+% --- RÉGLAGES SPÉCIFIQUES ---
+\usepackage{core/qcm_engine}
+\openLayoutFile{layout.csv}
+\setupAMCShared
+\geometry{a4paper, hmargin=1.5cm, top=2.5cm, bottom=2cm}
+\usepackage{hyperref}
+
+% --- IMPORTATION AUTOMATIQUE DES QUESTIONS ---
+% Ce placeholder est remplacé dynamiquement par le script Python.
+% NE PAS MODIFIER CETTE LIGNE.
+\IfFileExists{questions_imports.tex}{\input{questions_imports.tex}}{}
+
+% --- RÉGLAGES DE L'EXAMEN ---
+% Ces valeurs sont écrasées par le script Python lors de la génération.
+\providecommand{\targetclasse}{demo\_classe}
+\providecommand{\targetsubject}{maths}
+\providecommand{\targetthemes}{maths/1}
+\providecommand{\globalshuffle}{0}
+\providecommand{\targetcolumns}{1}
+\providecommand{\targetspacing}{4}
+\providecommand{\showthemes}{1}
+\providecommand{\fixedselection}{1}
+\providecommand{\qcmseed}{42}
+\providecommand{\anonymousmode}{0}
+\providecommand{\anonymouscopies}{30}
+\providecommand{\shortanswermode}{0}
+\providecommand{\paperformat}{a4}
+\providecommand{\twoversions}{0}
+
+% Définition dynamique du titre selon la matière
+\newcommand{\titreSujet}{Évaluation}
+\ifdefstring{\targetsubject}{maths}{\renewcommand{\titreSujet}{Évaluation de Mathématiques}}{}
+\ifdefstring{\targetsubject}{automatismes}{\renewcommand{\titreSujet}{Épreuve d'Automatismes}}{}
+\ifdefstring{\targetsubject}{nsi}{\renewcommand{\titreSujet}{Évaluation de NSI}}{}
+\ifdefstring{\targetsubject}{snt}{\renewcommand{\titreSujet}{Évaluation de SNT}}{}
+\ifdefstring{\targetsubject}{histoire}{\renewcommand{\titreSujet}{Évaluation d'Histoire-Géographie}}{}
+
+% --- NETTOYAGE DES NOMS DE THÈMES ---
+\newcommand{\cleanThemeName}[1]{%
+  \StrSubstitute{#1}{MANUAL}{}[\tempTheme]%
+  \StrSubstitute{\tempTheme}{manual-}{}[\tempThemeA]%
+  \StrSubstitute{\tempThemeA}{_}{\_}[\tempThemeB]%
+  \StrSubstitute{\tempThemeB}{nsi-lecture-code}{Lecture de code Python}[\tempThemeLecture]%
+  \StrSubstitute{\tempThemeLecture}{nsi-representation}{Représentation des données}[\tempThemeC]%
+  \StrSubstitute{\tempThemeC}{nsi-architecture}{Architecture matérielle}[\tempThemeD]%
+  \StrSubstitute{\tempThemeD}{nsi-systeme}{Systèmes d'exploitation}[\tempThemeE]%
+  \StrSubstitute{\tempThemeE}{nsi-listes}{Types construits - Listes}[\tempThemeF]%
+  \StrSubstitute{\tempThemeF}{nsi-algorithmique}{Algorithmique}[\tempThemeG]%
+  \StrSubstitute{\tempThemeG}{nsi-web}{IHM \& Web}[\tempThemeH]%
+  \StrSubstitute{\tempThemeH}{nsi-dictionnaires}{Types construits - Dictionnaires}[\tempThemeIPre]%
+  \StrSubstitute{\tempThemeIPre}{dictionnaires}{Types construits - Dictionnaires}[\tempThemeI]%
+  \StrSubstitute{\tempThemeI}{nsi-chaines}{Types construits - Chaînes}[\tempThemeChaines]%
+  \StrSubstitute{\tempThemeChaines}{donnees}{Données}[\tempThemeJ]%
+  \StrSubstitute{\tempThemeJ}{reseaux}{Réseaux Sociaux}[\tempThemeK]%
+  \StrSubstitute{\tempThemeK}{internet}{Internet}[\tempThemeL]%
+  \StrSubstitute{\tempThemeL}{python}{Algorithmique \& Python}[\tempThemeM]%
+  \StrSubstitute{\tempThemeM}{web}{Web \& HTML}[\tempThemeN]%
+  \StrSubstitute{\tempThemeN}{algorithmique}{Algorithmique}[\tempThemeO]%
+  \StrSubstitute{\tempThemeO}{bases}{Bases de données}[\tempThemeP]%
+  \StrSubstitute{\tempThemeP}{derivation}{Dérivation}[\tempThemeQ]%
+  \StrSubstitute{\tempThemeQ}{colinearite}{Colinéarité}[\tempThemeR]%
+  \StrSubstitute{\tempThemeR}{parallelogramme}{Parallélogramme}[\tempThemeS]%
+  \StrSubstitute{\tempThemeS}{relatifs}{Nombres Relatifs}[\tempThemeT]%
+  \StrSubstitute{\tempThemeT}{arithmetique}{Arithmétique}[\tempThemeU]%
+  \StrSubstitute{\tempThemeU}{arithmétique}{Arithmétique}[\tempThemeV]%
+  \StrSubstitute{\tempThemeV}{calcul-numerique}{Calcul numérique et algébrique}[\tempThemeW]%
+  \StrSubstitute{\tempThemeW}{proportions-pourcentages}{Proportions et pourcentages}[\tempThemeX]%
+  \StrSubstitute{\tempThemeX}{evolutions-variations}{Évolutions et variations}[\tempThemeY]%
+  \StrSubstitute{\tempThemeY}{fonctions-representations}{Fonctions et représentations}[\tempThemeZ]%
+  \StrSubstitute{\tempThemeZ}{statistiques}{Statistiques}[\tempThemeAA]%
+  \StrSubstitute{\tempThemeAA}{probabilites}{Probabilités}[\tempThemeAB]%
+  \tempThemeAB%
+}
+
+\begin{document}
+\ifnum\shortanswermode=1 \setShortAnswerMode \fi
+\ifdefstring{\paperformat}{a5}{\setAFiveFormat}{}
+\ifnum\twoversions=1 \setTwoVersionsMode \fi
+\pgfmathsetseed{\qcmseed}
+
+
+% --- PRÉ-SÉLECTION SI TIRAGE FIXE (hors mode 2 versions géré en amont) ---
+\ifnum\twoversions=0
+  \ifnum\fixedselection=1
+      \foreach \theme/\nb in \targetthemes {
+          \cleargroup{\theme-fixed}
+          \shufflegroup{\theme}
+          \copygroup[\nb]{\theme}{\theme-fixed}
+      }
+  \fi
+\fi
+
+%%% REGLAGES ESTHETIQUES DE LA PAGE %%%
+\ifQCMIsAFive{%
+  \AMCinterIquest=1.6ex
+  \AMCinterBrep=0.9ex
+  \AMCinterIrep=1.0ex
+  \columnsep=0.8cm
+}{%
+  \AMCinterIquest=\targetspacing ex
+  \AMCinterBrep=1.2ex
+  \AMCinterIrep=1.5ex
+  \columnsep=1.5cm
+}
+\parindent=0pt
+
+\newcommand{\renderStudentCopy}[3]{% #1=id, #2=nom, #3=prenom
+    \stepcounter{qcm@copycount}%
+    \setCopyId{\the\value{qcm@copycount}}%
+    \setStudentId{#1}%
+    \setStudentName{#2\ #3}%
+    \setExamId{\targetsubject}%
+    \onecopy{1}{
+
+        %%% EN-TÊTE %%%
+        \ifQCMIsAFive{%
+          \noindent{\small\bf \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi}
+          \ifnum\showthemes=1
+            \par\noindent{\footnotesize\it Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}}
+          \fi
+          \vspace{1ex}
+        }{%
+          \noindent{\bf \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi \hfill \ifnum\shortanswermode=1 Réponses courtes\else QCM\fi}
+
+          \ifnum\showthemes=1
+          \begin{center}
+              \it Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}
+          \end{center}
+          \fi
+
+          \vspace{2ex}
+        }
+
+        \ifnum\anonymousmode=1
+            \noindent\namefield{\fbox{\qcmRecordNameStart
+                \begin{minipage}[t]{\ifQCMIsAFive{.75\linewidth}{.82\linewidth}}
+                    \vspace{2pt}
+                    \ifQCMIsAFive{%
+                      {\small\makebox[0.50\linewidth][l]{NOM :}\makebox[0.48\linewidth][l]{PRÉNOM :}}\\[1.6ex]
+                      \StrSubstitute{\targetclasse}{_}{\_}[\tempClass]
+                      \StrSubstitute{\targetsubject}{_}{\_}[\tempSubj]
+                      {\footnotesize Classe : \textbf{\tempClass} \hfill Copie \the\value{qcm@copycount}\ifnum\twoversions=1\ (\ifodd\value{qcm@copycount}A\else B\fi)\fi}\qcmRecordNameEnd
+                    }{%
+                      \makebox[0.50\linewidth][l]{NOM :}\makebox[0.48\linewidth][l]{PRÉNOM :}\\[2.0ex]
+                      \StrSubstitute{\targetclasse}{_}{\_}[\tempClass]
+                      \StrSubstitute{\targetsubject}{_}{\_}[\tempSubj]
+                      {\small Classe : \textbf{\tempClass} \hfill Sujet : \textbf{\tempSubj} -- Copie \the\value{qcm@copycount}\ifnum\twoversions=1\ (\ifodd\value{qcm@copycount}A\else B\fi)\fi}\qcmRecordNameEnd
+                    }
+                \end{minipage}
+            }}%
+        \else
+            \noindent\namefield{\fbox{
+                \begin{minipage}{\ifQCMIsAFive{.75\linewidth}{.85\linewidth}}
+                    \StrSubstitute{\targetclasse}{_}{\_}[\tempClass]
+                    \StrSubstitute{\targetsubject}{_}{\_}[\tempSubj]
+                    \ifQCMIsAFive{%
+                      {\footnotesize Nom : \textbf{#2} \quad Prénom : \textbf{#3} \\
+                      Classe : \textbf{\tempClass} \hfill ID : \texttt{#1}\ifnum\twoversions=1\ -- \textbf{Sujet \ifodd\value{qcm@copycount}A\else B\fi}\fi}%
+                    }{%
+                      Nom : \textbf{#2} \\
+                      Prénom : \textbf{#3} \\
+                      Classe : \textbf{\tempClass} \hfill ID : \texttt{#1}\ifnum\twoversions=1\ -- \textbf{Sujet \ifodd\value{qcm@copycount}A\else B\fi}\fi%
+                    }
+                \end{minipage}
+            }}%
+        \fi
+
+        \vspace{\ifQCMIsAFive{0.8ex}{4ex}}
+
+        %%% INSTRUCTIONS %%%
+        \begin{center}
+          \hrule\vspace{\ifQCMIsAFive{0.35ex}{1ex}}
+          \ifQCMIsAFive{\scriptsize}{}
+          \ifnum\shortanswermode=1
+            \textit{Écrivez uniquement votre réponse finale lisiblement à l'intérieur de chaque cadre prévu, sans dépasser des bordures.\ifdefstring{\targetsubject}{automatismes}{ Calculatrice interdite.}{}}
+          \else
+            \textit{Cochez les cases proprement. Une seule réponse par question, sauf pour celles marquées d'un trèfle ($\clubsuit$) qui peuvent en avoir plusieurs.}
+          \fi
+          \vspace{\ifQCMIsAFive{0.35ex}{1ex}}\hrule
+        \end{center}
+
+        \vspace{\ifQCMIsAFive{0.6ex}{2ex}}
+
+        %%% INSERTION DES QUESTIONS %%%
+        \cleargroup{allquestions}
+
+        \ifnum\targetcolumns=2 \begin{multicols}{2} \fi
+        \ifnum\twoversions=1
+            % --- MODE 2 VERSIONS (SUJET A IMPAIR / SUJET B PAIR) ---
+            \foreach \theme/\nb in \targetthemes {
+                \ifodd\value{qcm@copycount}
+                    \ifnum\globalshuffle=1
+                        \copygroup{\theme-A}{allquestions}
+                    \else
+                        \insertgroup{\theme-A}\par
+                        \vspace{\ifQCMIsAFive{1.2ex}{\targetspacing ex}}
+                    \fi
+                \else
+                    \ifnum\globalshuffle=1
+                        \copygroup{\theme-B}{allquestions}
+                    \else
+                        \insertgroup{\theme-B}\par
+                        \vspace{\ifQCMIsAFive{1.2ex}{\targetspacing ex}}
+                    \fi
+                \fi
+            }
+        \else
+            \ifnum\fixedselection=1
+                % --- MODE TIRAGE FIXE ---
+                \foreach \theme/\nb in \targetthemes {
+                    \ifnum\globalshuffle=1
+                        \copygroup{\theme-fixed}{allquestions}
+                    \else
+                        \insertgroup{\theme-fixed}
+                        \vspace{\ifQCMIsAFive{1.2ex}{\targetspacing ex}}
+                    \fi
+                }
+            \else
+                % --- MODE ALÉATOIRE PAR ÉLÈVE ---
+                \foreach \theme/\nb in \targetthemes {
+                    \shufflegroup{\theme}
+                    \ifnum\globalshuffle=1
+                        \copygroup[\nb]{\theme}{allquestions}
+                    \else
+                        \insertgroup[\nb]{\theme}\par
+                        \vspace{\ifQCMIsAFive{1.2ex}{\targetspacing ex}}
+                    \fi
+                }
+            \fi
+        \fi
+
+        \ifnum\globalshuffle=1
+            \ifcsdef{allquestions@k}{
+                \ifnum\csname allquestions@k\endcsname>0
+                    \shufflegroup{allquestions}
+                    \insertgroup{allquestions}\par
+                \fi
+            }{}
+        \fi
+        \ifnum\targetcolumns=2 \end{multicols} \fi
+
+        %%% ASSOCIATION AUTOMATIQUE %%%
+        \ifnum\anonymousmode=0
+            \AMCassociation{#1}
+        \fi
+
+    }
+}
+
+\ifQCMIsSolution{%
+    \ifnum\twoversions=1
+        \renderStudentCopy{A}{CORRIGÉ}{SUJET A}%
+        \renderStudentCopy{B}{CORRIGÉ}{SUJET B}%
+    \else
+        \renderStudentCopy{0}{CORRIGÉ}{PROFESSEUR}%
+    \fi
+}{%
+    \ifnum\anonymousmode=1
+        \foreach \anonidx in {1,...,\anonymouscopies}{%
+            \renderStudentCopy{}{}{}%
+        }
+    \else
+        \csvreader{students.csv}{id=\id, nom=\nom, prenom=\prenom}{%
+            \renderStudentCopy{\id}{\nom}{\prenom}%
+        }
+    \fi
+}
+
+\end{document}

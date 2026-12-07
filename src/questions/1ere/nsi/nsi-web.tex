@@ -1,0 +1,112 @@
+% Banque de questions — 1ère NSI — IHM & Web
+\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-01}
+    Qui est le principal inventeur du World Wide Web, conçu au CERN en 1989 ?
+    \begin{choices}
+      \correctchoice{Tim Berners-Lee}
+      \wrongchoice{Alan Turing}
+      \wrongchoice{Steve Jobs}
+      \wrongchoice{Ada Lovelace}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-02}
+    Quelles sont les trois inventions fondamentales sur lesquelles repose le World Wide Web ?
+    \begin{choices}
+      \correctchoice{Le langage HTML, le protocole HTTP et les adresses URL}
+      \wrongchoice{Le langage Python, les bases de données SQL et les routeurs IP}
+      \wrongchoice{Le navigateur Firefox, l'ordinateur personnel et le réseau Ethernet}
+      \wrongchoice{Les cookies de session, les feuilles de style CSS et le langage JavaScript}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-03}
+    Dans le modèle d'architecture Web, comment s'articulent les rôles du client et du serveur ?
+    \begin{choices}
+      \correctchoice{Le client (navigateur) demande et interprète les pages ; le serveur stocke les fichiers et les envoie sur demande.}
+      \wrongchoice{Le client gère la base de données globale ; le serveur s'occupe de l'affichage graphique de la page.}
+      \wrongchoice{Le client envoie les pages physiques ; le serveur est l'application de navigation de l'utilisateur.}
+      \wrongchoice{Le client et le serveur effectuent exactement les mêmes tâches de calcul de manière décentralisée.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-04}
+    Dans la conception d'une page Web côté client, quels sont les rôles respectifs de HTML, CSS et JavaScript ?
+    \begin{choices}
+      \correctchoice{HTML gère la structure et le contenu, CSS s'occupe de la présentation visuelle, et JavaScript gère le comportement et l'interactivité.}
+      \wrongchoice{HTML s'occupe de la base de données, CSS de la structure, et JavaScript compile le code exécuté sur le serveur.}
+      \wrongchoice{HTML sert à la mise en forme graphique, CSS à l'interactivité, et JavaScript stocke le contenu textuel.}
+      \wrongchoice{Les trois langages réalisent les mêmes tâches, mais l'un est destiné à l'ordinateur, l'autre aux tablettes et le dernier aux smartphones.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-05}
+    En HTML, pourquoi l'attribut \texttt{alt} de la balise d'image \texttt{<img>} est-il obligatoire ?
+    \begin{choices}
+      \correctchoice{Pour assurer l'accessibilité aux personnes malvoyantes (lu par les lecteurs d'écran) et permettre le référencement par les moteurs de recherche.}
+      \wrongchoice{Pour spécifier l'adresse de secours où charger l'image si le serveur principal est en panne.}
+      \wrongchoice{Pour définir automatiquement la hauteur et la largeur en pixels de l'image à l'écran.}
+      \wrongchoice{Pour générer automatiquement un lien hypertexte cliquable au-dessus de l'image.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-06}
+    Pour la transmission des données d'un formulaire HTML, quelle est la différence principale entre les méthodes GET et POST ?
+    \begin{choices}
+      \correctchoice{GET transmet les données de manière visible dans l'URL, tandis que POST les envoie de manière invisible dans le corps de la requête HTTP.}
+      \wrongchoice{GET chiffre les données transmises, tandis que POST envoie les données en texte clair sans sécurité.}
+      \wrongchoice{GET permet de transférer des fichiers volumineux, alors que POST est limitée à un maximum de 2000 caractères.}
+      \wrongchoice{GET est exécutée uniquement côté client, alors que POST est exécutée directement par le système d'exploitation du serveur.}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-07}
+    En CSS, quel sélecteur permet de cibler tous les éléments HTML ayant l'attribut \texttt{class="important"} ?
+    \begin{choices}
+      \correctchoice{\texttt{.important}}
+      \wrongchoice{\texttt{\#important}}
+      \wrongchoice{\texttt{important}}
+      \wrongchoice{\texttt{<important>}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-08}
+    Selon le modèle de boîte (box model) en CSS, quelles sont les quatre couches constituant un élément, de l'intérieur vers l'extérieur ?
+    \begin{choices}
+      \correctchoice{Le contenu, le padding (marge intérieure), la bordure et la marge extérieure (margin)}
+      \wrongchoice{Le contenu, la marge extérieure, la bordure et le padding}
+      \wrongchoice{La bordure, le padding, la marge extérieure et le style de police}
+      \wrongchoice{La couleur de fond, le texte, la bordure et l'alignement}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-09}
+    En JavaScript, quel mot-clé permet de déclarer une variable dont la valeur ne pourra pas être réaffectée (une constante) ?
+    \begin{choices}
+      \correctchoice{\texttt{const}}
+      \wrongchoice{\texttt{let}}
+      \wrongchoice{\texttt{var}}
+      \wrongchoice{\texttt{constant}}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-web}{
+  \begin{question}{nsi-web-10}
+    En JavaScript, que permet de faire la commande \texttt{document.getElementById("btn")} ?
+    \begin{choices}
+      \correctchoice{Sélectionner l'objet représentant l'élément HTML dont l'attribut \texttt{id} vaut \texttt{"btn"} pour l'inspecter ou le modifier.}
+      \wrongchoice{Créer un nouveau bouton cliquable nommé \texttt{"btn"} à la fin du document HTML.}
+      \wrongchoice{Modifier le style de couleur de fond de tous les boutons présents dans la page Web.}
+      \wrongchoice{Déclencher immédiatement et artificiellement un événement de clic sur l'élément \texttt{"btn"}.}
+    \end{choices}
+  \end{question}}

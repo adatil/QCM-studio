@@ -1,0 +1,30 @@
+# Dépendances Python d'AMC-QCM (versions épinglées sur l'environnement .venv validé, Python 3.14)
+# Installation : python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+# Dépendances système (pdflatex, zbar, tesseract-fra, auto-multiple-choice, poppler-utils) :
+# voir REQUIREMENTS_SYSTEM.md
+#
+# OpenCV : un SEUL paquet doit fournir le module cv2.
+# On garde `opencv-python` (exigé par rapidocr_onnxruntime). Ne PAS installer en plus
+# `opencv-python-headless` : les deux paquets écrasent le même dossier cv2/ et entrent en conflit.
+
+numpy==2.5.4
+opencv-python==5.1.0.95
+pillow==13.0.0
+pymupdf==2.0
+pypdf==6.21.4
+pyzbar==0.1.9
+sympy==1.14.0
+matplotlib==3.11.2
+python-pptx==1.0.2
+rapidocr-onnxruntime==1.4.4
+
+# Interface Web locale (FastAPI, 127.0.0.1 uniquement)
+fastapi==0.165.1
+uvicorn==0.55.0
+jinja2==3.1.6
+python-multipart==0.0.34
+httpx==0.29.0
+
+# Stockage des clés d'API dans le trousseau système (Secret Service / KWallet).
+# Facultatif à l'exécution : sans trousseau, repli automatique sur ~/.config/qcm-studio/secrets.env (0600).
+keyring>=25

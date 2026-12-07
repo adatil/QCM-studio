@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Paquets TeX Live additionnels installés dans TinyTeX-1 pour QCM Studio.
+# Utilisé par .github/workflows/build-windows-portable.yml (tlmgr install).
+babel-french
+pgf
+tkz-tab
+csvsimple
+qrcode
+zref
+eso-pic
+listings
+setspace
+xstring
+tcolorbox
+enumitem
+environ
+standalone
+varwidth
+xkeyval
+booktabs
+multirow
+colortbl
+ulem
+eurosym
+siunitx
+pgfplots

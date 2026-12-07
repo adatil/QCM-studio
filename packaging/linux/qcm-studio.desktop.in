@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=QCM Studio
+GenericName=Conception et correction de QCM
+GenericName[fr]=Conception et correction de QCM
+Comment=Create, print and grade multiple-choice tests (local web interface)
+Comment[fr]=Créer, imprimer et corriger des QCM (interface web locale)
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+StartupNotify=true
+Categories=Education;Science;Math;
+Keywords=QCM;MCQ;AMC;quiz;exam;evaluation;correction;LaTeX;
+Keywords[fr]=QCM;AMC;évaluation;examen;correction;contrôle;LaTeX;

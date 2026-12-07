@@ -1,0 +1,283 @@
+% 25 Questions sur la colinéarité des vecteurs (Niveau 2nde)
+% Basé sur le Chapitre 10 : Vecteurs colinéaires
+
+% --- QUESTIONS DE BASE (DÉFINITION ET DÉTERMINANT) ---
+
+\element{colinearite}{
+  \begin{question}{colin-01}
+  Deux vecteurs $\vec{u}$ et $\vec{v}$ sont dits colinéaires s'il existe un réel $k$ tel que :
+  \begin{choices}
+    \correctchoice{$\vec{u} = k\vec{v}$}
+    \wrongchoice{$\vec{u} + \vec{v} = \vec{0}$}
+    \wrongchoice{$\vec{u} \cdot \vec{v} = 0$}
+    \wrongchoice{$\text{Norme}(\vec{u}) = \text{Norme}(\vec{v})$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-02}
+  Soient $\vec{u}\begin{pmatrix} x \\ y \end{pmatrix}$ et $\vec{v}\begin{pmatrix} x' \\ y' \end{pmatrix}$. Quelle formule donne le déterminant $\text{Det}(\vec{u}, \vec{v})$ ?
+  \begin{choices}
+    \correctchoice{$xy' - yx'$}
+    \wrongchoice{$xx' + yy'$}
+    \wrongchoice{$xy' + yx'$}
+    \wrongchoice{$xx' - yy'$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-03}
+  Si $\text{Det}(\vec{u}, \vec{v}) = 0$, alors on peut affirmer que :
+  \begin{choices}
+    \correctchoice{$\vec{u}$ et $\vec{v}$ sont colinéaires.}
+    \wrongchoice{$\vec{u}$ et $\vec{v}$ sont orthogonaux.}
+    \wrongchoice{$\vec{u}$ et $\vec{v}$ ont la même norme.}
+    \wrongchoice{$\vec{u} = \vec{v}$.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-04}
+  Calculez le déterminant de $\vec{u}\begin{pmatrix} 2 \\ 3 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 4 \\ 6 \end{pmatrix}$.
+  \begin{choices}
+    \correctchoice{$0$}
+    \wrongchoice{$24$}
+    \wrongchoice{$12$}
+    \wrongchoice{$-1$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-05}
+  Calculer le déterminant de $\vec{u}\begin{pmatrix} -1 \\ 2 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 3 \\ 5 \end{pmatrix}$.
+  \begin{choices}
+    \correctchoice{$-11$}
+    \wrongchoice{$1$}
+    \wrongchoice{$-1$}
+    \wrongchoice{$11$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-06}
+  Les vecteurs $\vec{u}\begin{pmatrix} 10 \\ -5 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} -2 \\ 1 \end{pmatrix}$ sont-ils colinéaires ?
+  \begin{choices}
+    \correctchoice{Oui, car $\vec{u} = -5\vec{v}$}
+    \wrongchoice{Oui, car $\vec{u} = 5\vec{v}$}
+    \wrongchoice{Non, car $10/(-2) \neq (-5)/1$}
+    \wrongchoice{Non, car le déterminant vaut $20$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{questionmult}{colin-07}
+  Parmi les affirmations suivantes, lesquelles sont vraies ?
+  \begin{choices}
+    \correctchoice{Le vecteur nul $\vec{0}$ est colinéaire à tout vecteur $\vec{u}$.}
+    \correctchoice{Deux vecteurs opposés sont colinéaires.}
+    \wrongchoice{Deux vecteurs de même norme sont toujours colinéaires.}
+    \wrongchoice{Si $\vec{u}$ et $\vec{v}$ sont colinéaires, alors ils ont obligatoirement le même sens.}
+  \end{choices}
+\end{questionmult}}
+
+\element{colinearite}{
+  \begin{question}{colin-08}
+  Soient $\vec{u}\begin{pmatrix} \sqrt{2} \\ 1 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 2 \\ \sqrt{2} \end{pmatrix}$. Sont-ils colinéaires ?
+  \begin{choices}
+    \correctchoice{Oui, car $\text{Det}(\vec{u}, \vec{v}) = \sqrt{2}\times\sqrt{2} - 1\times 2 = 0$}
+    \wrongchoice{Non, car les coordonnées comportent des racines carrées.}
+    \wrongchoice{Non, le déterminant vaut $\sqrt{2}$.}
+    \wrongchoice{On ne peut pas savoir sans repère orthonormé.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-09}
+  Si $\vec{u} = \frac{2}{3}\vec{v}$, quel est le coefficient de colinéarité $k$ tel que $\vec{v} = k\vec{u}$ ?
+  \begin{choices}
+    \correctchoice{$1,5$}
+    \wrongchoice{$0,66$}
+    \wrongchoice{$-1,5$}
+    \wrongchoice{$3/2$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-10}
+  Deux vecteurs colinéaires non nuls ont nécessairement :
+  \begin{choices}
+    \correctchoice{La même direction.}
+    \wrongchoice{Le même sens.}
+    \wrongchoice{La même norme.}
+    \wrongchoice{La même abscisse.}
+  \end{choices}
+\end{question}}
+
+% --- RECHERCHE DE COORDONNÉES ---
+
+\element{colinearite}{
+  \begin{question}{colin-11}
+  Trouver $x$ pour que $\vec{u}\begin{pmatrix} x \\ 4 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 3 \\ 2 \end{pmatrix}$ soient colinéaires.
+  \begin{choices}
+    \correctchoice{$x = 6$}
+    \wrongchoice{$x = 12$}
+    \wrongchoice{$x = 1,5$}
+    \wrongchoice{$x = 5$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-12}
+  Trouver $y$ pour que $\vec{u}\begin{pmatrix} -2 \\ y \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 5 \\ -10 \end{pmatrix}$ soient colinéaires.
+  \begin{choices}
+    \correctchoice{$y = 4$}
+    \wrongchoice{$y = -4$}
+    \wrongchoice{$y = 25$}
+    \wrongchoice{$y = 1$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-13}
+  Pour quelle valeur de $m$ les vecteurs $\vec{a}\begin{pmatrix} m \\ 3 \end{pmatrix}$ et $\vec{b}\begin{pmatrix} 12 \\ m \end{pmatrix}$ sont-ils colinéaires avec $m > 0$ ?
+  \begin{choices}
+    \correctchoice{$m = 6$}
+    \wrongchoice{$m = 36$}
+    \wrongchoice{$m = \sqrt{15}$}
+    \wrongchoice{$m = 4$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-14}
+  Soient $\vec{u}\begin{pmatrix} 1/2 \\ 3 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} 1 \\ y \end{pmatrix}$. Valeur de $y$ pour la colinéarité ?
+  \begin{choices}
+    \correctchoice{$y = 6$}
+    \wrongchoice{$y = 1,5$}
+    \wrongchoice{$y = 3,5$}
+    \wrongchoice{$y = 0$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-15}
+  Si $\vec{u}\begin{pmatrix} -4 \\ 6 \end{pmatrix}$ et $\vec{v}\begin{pmatrix} x \\ -9 \end{pmatrix}$ sont colinéaires, alors $x$ est égal à :
+  \begin{choices}
+    \correctchoice{$6$}
+    \wrongchoice{$-6$}
+    \wrongchoice{$13,5$}
+    \wrongchoice{$-4,5$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-16}
+  Les vecteurs $\vec{u}(x, y)$ et $\vec{v}(kx, ky)$ sont colinéaires.
+  \begin{choices}
+    \correctchoice{Toujours vrai pour tout réel $k$.}
+    \wrongchoice{Vrai seulement si $k > 0$.}
+    \wrongchoice{Vrai seulement si $k$ est un entier.}
+    \wrongchoice{Faux en général.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-17}
+  Calculer $k$ tel que $\begin{pmatrix} -15 \\ 10 \end{pmatrix} = k \begin{pmatrix} 3 \\ -2 \end{pmatrix}$.
+  \begin{choices}
+    \correctchoice{$k = -5$}
+    \wrongchoice{$k = 5$}
+    \wrongchoice{$k = -0,2$}
+    \wrongchoice{$k = -3$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-18}
+  Si $\vec{u}$ et $\vec{v}$ sont colinéaires et $\vec{v}$ et $\vec{w}$ sont colinéaires (tous non nuls), alors $\vec{u}$ et $\vec{w}$ sont :
+  \begin{choices}
+    \correctchoice{Colinéaires.}
+    \wrongchoice{Orthogonaux.}
+    \wrongchoice{Égaux.}
+    \wrongchoice{Opposés.}
+  \end{choices}
+\end{question}}
+
+% --- APPLICATIONS GÉOMÉTRIQUES (ALIGNEMENT ET PARALLÉLISME) ---
+
+\element{colinearite}{
+  \begin{question}{colin-19}
+  Les points $A$, $B$ et $C$ sont alignés si et seulement si :
+  \begin{choices}
+    \correctchoice{$\vec{AB}$ et $\vec{AC}$ sont colinéaires.}
+    \wrongchoice{$AB + BC = AC$ uniquement.}
+    \wrongchoice{$\vec{AB} = \vec{BC}$ uniquement.}
+    \wrongchoice{Le triangle $ABC$ est rectangle.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-20}
+  Soient $A(1, 2)$, $B(3, 5)$ et $C(7, 11)$. Ces points sont-ils alignés ?
+  \begin{choices}
+    \correctchoice{Oui, car $\vec{AB}(2, 3)$ et $\vec{AC}(6, 9)$ sont colinéaires.}
+    \wrongchoice{Non, car $2/6 \neq 3/9$.}
+    \wrongchoice{Oui, car $AB = AC$.}
+    \wrongchoice{Non, le déterminant est égal à $1$.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-21}
+  Les droites $(AB)$ et $(CD)$ sont parallèles si et seulement si :
+  \begin{choices}
+    \correctchoice{$\vec{AB}$ et $\vec{CD}$ sont colinéaires.}
+    \wrongchoice{$\vec{AB} = \vec{CD}$.}
+    \wrongchoice{$A, B, C, D$ sont alignés.}
+    \wrongchoice{Le quadrilatère $ABCD$ est un rectangle.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-22}
+  Soient $A(-1, 0)$, $B(1, 2)$, $C(0, 5)$ et $D(3, 8)$. Les droites $(AB)$ et $(CD)$ sont-elles parallèles ?
+  \begin{choices}
+    \correctchoice{Oui, car $\vec{AB}(2, 2)$ et $\vec{CD}(3, 3)$ sont colinéaires.}
+    \wrongchoice{Non, car les vecteurs ne sont pas égaux.}
+    \wrongchoice{Oui, car ils ont la même ordonnée à l'origine.}
+    \wrongchoice{Non, car le déterminant vaut $1$.}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{questionmult}{colin-23}
+  Si $\vec{AB} = 3\vec{CD}$, on peut en déduire que :
+  \begin{choices}
+    \correctchoice{Les droites $(AB)$ et $(CD)$ sont parallèles.}
+    \correctchoice{Les vecteurs $\vec{AB}$ et $\vec{CD}$ ont la même direction.}
+    \wrongchoice{Les points $A, B, C, D$ sont alignés.}
+    \wrongchoice{$AB = 3$.}
+  \end{choices}
+\end{questionmult}}
+
+\element{colinearite}{
+  \begin{question}{colin-24}
+  Dans un repère, $A(0, 1)$, $B(2, 5)$ et $M(x, 13)$. Valeur de $x$ pour que $M$ soit sur la droite $(AB)$ ?
+  \begin{choices}
+    \correctchoice{$x = 6$}
+    \wrongchoice{$x = 4$}
+    \wrongchoice{$x = 8$}
+    \wrongchoice{$x = 10$}
+  \end{choices}
+\end{question}}
+
+\element{colinearite}{
+  \begin{question}{colin-25}
+  Un quadrilatère $ABCD$ dont les vecteurs $\vec{AB}$ et $\vec{DC}$ sont colinéaires (mais pas nécessairement égaux) est un :
+  \begin{choices}
+    \correctchoice{Trapèze.}
+    \wrongchoice{Parallélogramme (obligatoirement).}
+    \wrongchoice{Losange.}
+    \wrongchoice{Rectangle.}
+  \end{choices}
+\end{question}}

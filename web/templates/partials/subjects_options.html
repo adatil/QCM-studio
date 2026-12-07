@@ -1,0 +1,5 @@
+{% for subj in subjects %}
+<option value="{{ subj }}" {% if subj == subject | default("") %}selected{% endif %}>{{ subj }}</option>
+{% else %}
+<option value="">Aucune matière</option>
+{% endfor %}

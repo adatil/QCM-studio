@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-header">
+  <h2>{{ page_title }}</h2>
+  <p>{{ page_description }}</p>
+</section>
+
+<div class="card card--placeholder">
+  <div>
+    <div class="placeholder__icon" aria-hidden="true">{{ page_icon }}</div>
+    <p><strong>Section en construction.</strong></p>
+    <p class="muted">Cette page sera branchée sur les traitements existants d'AMC Studio dans une prochaine étape.</p>
+    <div class="cluster">
+      <span class="badge badge--ok">Juste</span>
+      <span class="badge badge--ko">Faux</span>
+      <span class="badge badge--partial">Partiel</span>
+      <span class="badge badge--empty">Non répondu</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

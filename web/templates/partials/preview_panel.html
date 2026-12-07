@@ -1,0 +1,26 @@
+<div class="preview-panel" data-rev="{{ preview.rev }}" data-page-count="{{ preview.page_count }}">
+  {% if preview.ok %}
+  <p class="muted">{{ preview.page_count }} page(s)</p>
+  {% for n in range(1, preview.page_count + 1) %}
+  <figure class="preview-page">
+    <img src="/api/conception/apercu/{{ preview.rev }}/pages/{{ n }}.webp" alt="Page {{ n }}" loading="lazy" decoding="async">
+    <figcaption class="muted num">Page {{ n }} / {{ preview.page_count }}</figcaption>
+  </figure>
+  {% endfor %}
+  {% else %}
+  <div class="preview-errors" role="alert">
+    <h3 class="conception__subheading">Erreurs LaTeX</h3>
+    {% for err in preview.errors %}
+    <pre class="code-block code-block--error">{{ err }}</pre>
+    {% else %}
+    <p>La compilation a échoué sans message exploitable.</p>
+    {% endfor %}
+    {% if preview.log %}
+    <details>
+      <summary>Journal de compilation</summary>
+      <pre class="code-block">{{ preview.log }}</pre>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

@@ -1,0 +1,855 @@
+{% extends "base.html" %}
+
+{% block content_class %} content--fluid{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="/static/css/parity.css?v=3">
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="/static/js/correction.js?v=8"></script>
+{% endblock %}
+
+{% block content %}
+{% set classes = evaluations | map(attribute="classe") | unique | sort %}
+<div class="correction" x-data="correction">
+  <!-- Barre de contexte -------------------------------------------------- -->
+  <header class="correction__bar">
+    <label class="field field--inline">
+      <span class="field__label">Classe</span>
+      <select class="input input--sm" x-ref="classSelect" @change="onClassChange" aria-label="Filtrer par classe">
+        <option value="">Toutes</option>
+        {% for classe in classes %}
+        <option value="{{ classe }}">{{ classe }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field field--inline correction__eval">
+      <span class="field__label">Évaluation</span>
+      <select class="input input--sm" x-ref="evalSelect" @change="onEvalChange" aria-label="Évaluation">
+        {% for ev in evaluations %}
+        <option value="{{ ev.id }}" data-classe="{{ ev.classe }}" {% if ev.id == default_eval_id %}selected{% endif %}>
+          [{{ ev.classe }}] {{ ev.name }}{% if ev.copies_count %} · {{ ev.copies_count }} copies{% else %} · non scannée{% endif %}{% if ev.locked %} 🔒{% endif %}{% if ev.short_pending %} · {{ ev.short_pending }} à valider{% endif %}
+        </option>
+        {% else %}
+        <option value="">Aucune évaluation</option>
+        {% endfor %}
+      </select>
+    </label>
+    <span class="badge badge--partial" x-show="isLocked" x-cloak title="Évaluation ouverte dans une autre application : notation impossible pour l'instant.">
+      Verrouillée
+    </span>
+
+    <div class="seg" role="tablist" aria-label="Vues de correction">
+      <button type="button" role="tab" class="seg__btn" :class="resultsTabClass" :aria-selected="resultsTabSelected"
+              @click="showResults">📊 Copies &amp; Résultats</button>
+      <button type="button" role="tab" class="seg__btn" :class="mosaicTabClass" :aria-selected="mosaicTabSelected"
+              @click="showMosaic">
+        ▦ Réponses courtes
+        <span class="count-pill num" x-show="hasPending" x-cloak x-text="pendingTotal"></span>
+      </button>
+    </div>
+
+    <div class="correction__spacer"></div>
+
+    <label class="switch" title="Masquer les noms des élèves (recommandé, notamment en vidéoprojection)">
+      <input type="checkbox" class="switch__input" checked :checked="anonymous" @change="onAnonymousChange">
+      <span class="switch__track" aria-hidden="true"></span>
+      <span>🙈 Anonyme</span>
+    </label>
+  </header>
+
+  <!-- Barre d'actions structurée : Vérifier/Corriger · Exporter -->
+  <div class="card correction__actions" x-show="hasEval" x-cloak>
+    <div class="correction__group" aria-label="Vérifier et corriger">
+      <span class="correction__group-label">Vérifier &amp; corriger</span>
+      <button type="button" class="btn btn--sm" :class="shortActionBtnClass" :disabled="noEval" @click="showMosaic"
+              title="Corriger les réponses courtes manuscrites (manuellement ou avec pré-correction IA)">
+        ▦ Réponses courtes
+        <span class="count-pill num" x-show="hasPending" x-cloak x-text="pendingTotal"></span>
+      </button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="noEval" @click="openDoubts"
+              title="Trancher les cases QCM dont le noircissement est incertain">
+        ⚠ Doutes QCM
+        <span class="count-pill num" x-show="hasDoubts" x-cloak x-text="doubtCount"></span>
+      </button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="noEval" @click="openOrphans"
+              title="Pages scannées non identifiées (QR-code illisible) à rattacher à une copie">
+        🧩 Orphelines
+        <span class="count-pill num" x-show="hasOrphans" x-cloak x-text="orphanCount"></span>
+      </button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="noEval" @click="openNames"
+              title="Associer une copie anonyme à un élève de students.csv">🪪 Associer noms</button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="noEval" @click="openAbsents"
+              title="Élèves sans copie et sujet de rattrapage">🩹 Absents</button>
+      <button type="button" class="btn btn--sm btn--ghost" x-show="hasOverview" x-cloak @click="toggleScanBar"
+              :aria-expanded="showScanBar" title="Ajouter un nouveau PDF de copies scannées (rattrapages, 2e paquet)">
+        ➕ Scan PDF
+      </button>
+    </div>
+
+    <div class="correction__group" x-show="hasOverview" x-cloak aria-label="Exporter">
+      <span class="correction__group-label">Exporter</span>
+      <button type="button" class="btn btn--sm" :class="pronoteBtnClass" :disabled="noEval" @click="copyPronote"
+              x-text="pronoteLabel">📋 Copier Pronote</button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="noEval" @click="openElea">📦 Export Éléa</button>
+      <button type="button" class="btn btn--sm btn--ghost" :disabled="pdfBusy" @click="mergePdf" x-text="pdfBtnLabel"
+              title="Génère un PDF unique contenant toutes les copies avec leurs cadres de correction">
+        📑 PDF copies annotées
+      </button>
+      <label class="switch" title="Recalculer les pages annotées depuis la session même si copies_corrigees/ est à jour">
+        <input type="checkbox" class="switch__input" :checked="pdfRegenerate" @change="onPdfRegenerateChange">
+        <span class="switch__track" aria-hidden="true"></span>
+        <span>Régénérer</span>
+      </label>
+      <a class="btn btn--sm btn--primary" x-show="pdfReady" x-cloak :href="pdfUrl" download>⬇ Télécharger le PDF</a>
+      <span class="muted" x-show="pdfMessage" x-text="pdfMessage" role="status"></span>
+    </div>
+    <progress class="preview-progress" max="100" :value="pdfPct" x-show="pdfBusy"></progress>
+  </div>
+
+  <p class="alert alert--error" role="alert" x-show="hasError" x-cloak>
+    <span x-text="errorMessage"></span>
+    <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer le message" @click="clearError">✕</button>
+  </p>
+  <p class="alert" role="status" x-show="hasFlash" x-cloak x-text="flash"></p>
+
+  <!-- Panneau Pronote (si le presse-papiers est refusé) -->
+  <div class="card pronote-panel" x-show="pronotePanel" x-cloak>
+    <div class="conception__bar">
+      <h3 class="card__title">Notes pour Pronote</h3>
+      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer" @click="closePronote">✕</button>
+    </div>
+    <p class="muted">Copie automatique refusée par le navigateur : sélectionnez le texte (Ctrl+A) puis copiez-le (Ctrl+C).</p>
+    <textarea class="code-block pronote-panel__text" readonly rows="10" x-ref="pronoteArea" :value="pronoteText"
+              aria-label="Notes au format Pronote"></textarea>
+  </div>
+
+  {% if not evaluations %}
+  <p class="empty-state">Aucune évaluation trouvée dans <code>evaluations/</code>.</p>
+  {% endif %}
+
+  <!-- Vue 1 : Copies & Résultats ----------------------------------------- -->
+  <section class="correction__results" x-show="isResults" aria-label="Copies et résultats">
+    <!-- Lancement d'un scan OMR PDF (ouvert si aucune copie, repliable ensuite via « ➕ Scan PDF ») -->
+    <div class="card scan-bar" x-show="showScanBar" x-cloak>
+      <form class="cluster" @submit.prevent="launchScan">
+        <label class="field field--inline">
+          <span class="field__label">Scan PDF</span>
+          <input type="file" accept="application/pdf,.pdf" class="input input--sm" x-ref="scanFile">
+        </label>
+        <label class="field field--inline">
+          <span class="field__label">Barème</span>
+          <select class="input input--sm" x-ref="scanMode">
+            <option value="mz1" selected>mz1 (défaut)</option>
+            <option value="proportional">Proportionnel</option>
+            <option value="standard">Standard</option>
+          </select>
+        </label>
+        <label class="field field--inline">
+          <span class="field__label">Sur</span>
+          <select class="input input--sm" x-ref="scanScale">
+            <option value="">Points bruts</option>
+            <option value="20" selected>/ 20</option>
+            <option value="10">/ 10</option>
+            <option value="5">/ 5</option>
+          </select>
+        </label>
+        <label class="switch" title="Lire les noms manuscrits avec Ollama local (glm-ocr), en plus de la banque d'écritures et des alias de la classe. Aucun envoi en ligne.">
+          <input type="checkbox" class="switch__input" x-ref="scanNameAi"{% if ollama_available %} checked{% endif %}>
+          <span class="switch__track" aria-hidden="true"></span>
+          <span>OCR noms (Ollama local)</span>
+        </label>
+        <label class="field field--inline" x-show="hasOverview" x-cloak>
+          <span class="field__label">Mode</span>
+          <select class="input input--sm" x-ref="scanInsertMode">
+            <option value="auto" selected>➕ Ajouter au scan existant</option>
+            <option value="replace">🔄 Tout réinitialiser</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn--primary btn--sm" :disabled="scanBusy" x-text="scanBtnLabel">
+          Scanner &amp; noter les QCM
+        </button>
+        <span class="muted" x-show="scanMessage" x-text="scanMessage"></span>
+      </form>
+      <p class="muted scan-bar__hint">
+        Le scan OMR (100 % local) note automatiquement les QCM ; les réponses courtes se corrigent ensuite dans <strong>Réponses courtes</strong>.
+      </p>
+      <progress class="preview-progress" max="100" :value="scanPct" x-show="scanBusy"></progress>
+    </div>
+
+    <p class="empty-state" x-show="showOverviewMessage" x-text="overviewMessage"></p>
+
+    <div class="kpi-grid" x-show="hasOverview" x-cloak>
+      <template x-for="kpi in kpiCards" :key="kpi.key">
+        <div class="kpi" :class="kpi.cls">
+          <span class="kpi__label" x-text="kpi.label"></span>
+          <span class="kpi__value num" x-text="kpi.value"></span>
+          <span class="kpi__hint" x-text="kpi.hint"></span>
+        </div>
+      </template>
+    </div>
+
+    <div class="card table-card" x-show="hasOverview" x-cloak>
+      <table class="table table--sortable">
+        <thead>
+          <tr>
+            <th scope="col" :aria-sort="sortState.copy">
+              <button type="button" class="th-sort" data-key="copy" @click="sortBy">Copie <span x-text="sortIcons.copy"></span></button>
+            </th>
+            <th scope="col" x-show="showNames" :aria-sort="sortState.name">
+              <button type="button" class="th-sort" data-key="name" @click="sortBy">Élève <span x-text="sortIcons.name"></span></button>
+            </th>
+            <th scope="col" class="num" :aria-sort="sortState.score">
+              <button type="button" class="th-sort" data-key="score" @click="sortBy">Score <span x-text="sortIcons.score"></span></button>
+            </th>
+            <th scope="col" class="num" :aria-sort="sortState.note">
+              <button type="button" class="th-sort" data-key="note" @click="sortBy">Note /20 <span x-text="sortIcons.note"></span></button>
+            </th>
+            <th scope="col" class="num" :aria-sort="sortState.short">
+              <button type="button" class="th-sort" data-key="short" @click="sortBy">Réponses courtes <span x-text="sortIcons.short"></span></button>
+            </th>
+            <th scope="col" :aria-sort="sortState.status">
+              <button type="button" class="th-sort" data-key="status" @click="sortBy">Statut <span x-text="sortIcons.status"></span></button>
+            </th>
+            <th scope="col">Copie</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in copyRows" :key="row.key">
+            <tr>
+              <td x-text="row.label"></td>
+              <td x-show="showNames" x-text="row.name"></td>
+              <td class="num" x-text="row.score"></td>
+              <td class="num" x-text="row.note"></td>
+              <td class="num" x-text="row.short"></td>
+              <td><span :class="row.statusCls" x-text="row.statusLabel"></span></td>
+              <td>
+                <button type="button" class="btn btn--sm btn--ghost" :data-copy="row.copyId" @click="openCopyViewer">
+                  Voir
+                </button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Vue 2 : Mosaïque réponses courtes ---------------------------------- -->
+  <section class="mosaic" x-show="isMosaic" x-cloak aria-label="Mosaïque des réponses courtes">
+    <aside class="mosaic__questions" aria-label="Questions à réponse courte">
+      <p class="empty-state" x-show="noQuestions" x-text="questionsMessage"></p>
+      <ul class="mq-list">
+        <template x-for="q in questionList" :key="q.qid">
+          <li>
+            <button type="button" :class="q.cls" :data-qid="q.qid" :aria-current="q.current" @click="selectQuestion">
+              <span class="mq__head">
+                <span class="mq__label" x-text="q.label"></span>
+                <span class="mq__version" x-show="q.hasVersion" x-text="q.version"></span>
+              </span>
+              <progress class="mq__progress" :max="q.total" :value="q.validated"></progress>
+              <span class="mq__meta num">
+                <span x-text="q.progressLabel"></span>
+                <span class="mq__counts">
+                  <span class="mq__count mq__count--ok" x-text="q.correct"></span>
+                  <span class="mq__count mq__count--partial" x-text="q.partial"></span>
+                  <span class="mq__count mq__count--ko" x-text="q.wrong"></span>
+                </span>
+              </span>
+            </button>
+          </li>
+        </template>
+      </ul>
+    </aside>
+
+    <div class="mosaic__main">
+      <p class="empty-state" x-show="showMosaicMessage" x-text="mosaicMessage"></p>
+
+      <div class="mosaic__header" x-show="hasMosaic">
+        <div class="mosaic__title">
+          <h3 class="conception__heading">
+            <span x-text="mosaicLabel"></span>
+            <span class="mq__version" x-show="mosaicHasVersion" x-text="mosaicVersion"></span>
+          </h3>
+          <p class="mosaic__statement" x-show="hasStatement" x-text="mosaicStatement"></p>
+          <p class="mosaic__expected">
+            Attendu : <code x-text="mosaicExpected"></code>
+            <span class="muted num" x-text="mosaicMaxLabel"></span>
+          </p>
+        </div>
+        <div class="mosaic__tools">
+          <div class="seg" role="group" aria-label="Filtrer les réponses">
+            <button type="button" class="seg__btn" data-filter="all" :class="filterAllCls" :aria-pressed="filterAllPressed"
+                    @click="setFilter">Toutes</button>
+            <button type="button" class="seg__btn" data-filter="pending" :class="filterPendingCls"
+                    :aria-pressed="filterPendingPressed" @click="setFilter">À valider</button>
+            <button type="button" class="seg__btn" data-filter="validated" :class="filterValidatedCls"
+                    :aria-pressed="filterValidatedPressed" @click="setFilter">Validées</button>
+          </div>
+          <div class="seg" role="group" aria-label="Taille des vignettes">
+            <button type="button" class="seg__btn" data-cols="2" :class="cols2Cls" @click="setGridCols" title="Grandes vignettes (2 colonnes)">2 col.</button>
+            <button type="button" class="seg__btn" data-cols="3" :class="cols3Cls" @click="setGridCols" title="Vignettes moyennes (3 colonnes)">3 col.</button>
+            <button type="button" class="seg__btn" data-cols="4" :class="cols4Cls" @click="setGridCols" title="Vignettes compactes (4 colonnes)">4 col.</button>
+          </div>
+          <button type="button" class="btn btn--sm btn--ghost" @click="confirmAllAi" :disabled="busy"
+                  title="Valider tous les pré-choix IA en attente de l'évaluation">✓ Confirmer IA</button>
+          <span class="muted num" x-text="visibleLabel"></span>
+        </div>
+      </div>
+
+      <!-- Pré-correction IA des réponses courtes non validées -->
+      <div class="ai-run-bar" x-show="hasQuestions" x-cloak>
+        <label class="field field--inline">
+          <span class="field__label">Moteur IA</span>
+          <select class="input input--sm" x-ref="aiEngine" aria-label="Moteur d'IA de pré-correction"
+                  :disabled="aiBusy" @change="onAiEngineChange">
+            <option value="manual"{% if not (llm_profile and llm_profile.student_data_ok) %} selected{% endif %}>Sans IA (correction manuelle)</option>
+            <option value="ollama"{% if llm_profile and llm_profile.id == "ollama" %} selected{% endif %}>🟢 Ollama local (RGPD){% if llm_profile and llm_profile.id == "ollama" and llm_profile.vision_model %} · {{ llm_profile.vision_model }}{% endif %}</option>
+            <option value="albert"{% if llm_profile and llm_profile.id == "albert" %} selected{% endif %}>🟡 Albert (DINUM){% if llm_profile and llm_profile.id == "albert" and llm_profile.vision_model %} · {{ llm_profile.vision_model }}{% endif %}</option>
+            {% if llm_profile and llm_profile.id not in ("ollama", "albert") %}
+            <option value="{{ llm_profile.id }}"{% if llm_profile.student_data_ok %} selected{% endif %}{% if not llm_profile.student_data_ok %} disabled{% endif %}
+                    title="{{ llm_profile.warning }}">{{ llm_profile.badge }} {{ llm_profile.name }}{% if llm_profile.vision_model %} · {{ llm_profile.vision_model }}{% endif %} ({{ llm_profile.tier_label }})</option>
+            {% endif %}
+            {% if claude_available %}
+            <option value="claude">Claude CLI (cloud)</option>
+            {% endif %}
+            {% if agy_available %}
+            <option value="agy">agy CLI (cloud)</option>
+            {% endif %}
+            {% if claude_available and agy_available %}
+            <option value="auto">Auto CLI (Claude → agy)</option>
+            {% endif %}
+          </select>
+        </label>
+        <button type="button" class="btn btn--sm btn--primary" :disabled="aiBtnDisabled" @click="runMosaicAi"
+                x-text="aiBtnLabel" title="Pré-corriger par IA toutes les réponses courtes non encore validées">
+          🤖 Pré-corriger IA
+        </button>
+        <progress class="ai-run-bar__progress" max="100" :value="aiPct" x-show="aiBusy"></progress>
+        <span class="muted" x-show="aiMessage" x-text="aiMessage" role="status"></span>
+      </div>
+
+      <!-- Groupes de réponses IA identiques -->
+      <div class="ai-groups" x-show="hasGroups" aria-label="Réponses identiques (transcription IA)">
+        <span class="ai-groups__title muted">Groupes IA :</span>
+        <template x-for="group in groupList" :key="group.key">
+          <span class="ai-pill">
+            <span class="ai-pill__text" x-text="group.text"></span>
+            <span class="ai-pill__count num" x-text="group.countLabel"></span>
+            <button type="button" class="grade-btn grade-btn--ok" :data-index="group.index" data-grade="full"
+                    :disabled="busy" title="Tout le groupe juste" aria-label="Noter tout le groupe juste" @click="gradeGroup">✓</button>
+            <button type="button" class="grade-btn grade-btn--partial" :data-index="group.index" data-grade="half"
+                    :disabled="busy" title="Tout le groupe à moitié" aria-label="Noter tout le groupe demi-point" @click="gradeGroup">½</button>
+            <button type="button" class="grade-btn grade-btn--ko" :data-index="group.index" data-grade="zero"
+                    :disabled="busy" title="Tout le groupe faux" aria-label="Noter tout le groupe faux" @click="gradeGroup">✗</button>
+          </span>
+        </template>
+      </div>
+
+      <!-- Barre d'action de la sélection multiple -->
+      <div class="selection-bar" x-show="hasSelection" x-cloak role="region" aria-label="Sélection multiple">
+        <span class="num" x-text="selectionLabel"></span>
+        <span class="muted">Noter la sélection :</span>
+        <button type="button" class="grade-btn grade-btn--ok" data-grade="full" :disabled="busy" @click="gradeSelection"
+                aria-label="Noter la sélection juste">✓</button>
+        <button type="button" class="grade-btn grade-btn--partial" data-grade="half" :disabled="busy" @click="gradeSelection"
+                aria-label="Noter la sélection demi-point">½</button>
+        <button type="button" class="grade-btn grade-btn--ko" data-grade="zero" :disabled="busy" @click="gradeSelection"
+                aria-label="Noter la sélection faux">✗</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="selectAllVisible">Tout sélectionner</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="clearSelection">Vider</button>
+      </div>
+
+      <div :class="vignetteGridCls" x-show="hasMosaic" role="listbox" aria-label="Réponses des copies" aria-multiselectable="true">
+        <template x-for="item in visibleItems" :key="item.key">
+          <article :class="item.cls" :data-index="item.index" :aria-selected="item.ariaSelected" role="option"
+                   tabindex="-1" @click="onCardClick">
+            <header class="vignette__head">
+              <input type="checkbox" class="vignette__check" :data-copy="item.copyId" :checked="item.selected"
+                     @change="toggleSelect" :aria-label="item.checkLabel">
+              <span class="vignette__label" x-text="item.label"></span>
+              <span :class="item.badgeCls" x-text="item.badgeText"></span>
+            </header>
+            <button type="button" class="vignette__zoom" x-show="item.hasCrop" :data-index="item.index" @click="openZoomFromEvent"
+                    :aria-label="item.zoomLabel">
+              <img class="vignette__img" :src="item.src" loading="lazy" decoding="async" alt="" @error="onImgError">
+            </button>
+            <div class="vignette__noimg" x-show="item.noCrop">Pas d'image</div>
+            <p class="vignette__ai" x-show="item.hasAi">
+              <span class="muted">IA :</span> <code x-text="item.ai"></code>
+              <span class="vignette__hint" x-text="item.aiHint"></span>
+            </p>
+            <p class="vignette__comment muted" x-show="item.hasComment" x-text="item.comment"></p>
+            <footer class="vignette__actions">
+              <button type="button" class="grade-btn grade-btn--ok" :data-copy="item.copyId" data-grade="full"
+                      :disabled="busy" title="Juste (1)" aria-label="Juste" @click="gradeCard">✓</button>
+              <button type="button" class="grade-btn grade-btn--partial" :data-copy="item.copyId" data-grade="half"
+                      :disabled="busy" title="Demi-point (2)" aria-label="Demi-point" @click="gradeCard">½</button>
+              <button type="button" class="grade-btn grade-btn--ko" :data-copy="item.copyId" data-grade="zero"
+                      :disabled="busy" title="Faux (3)" aria-label="Faux" @click="gradeCard">✗</button>
+            </footer>
+          </article>
+        </template>
+      </div>
+
+      <p class="shortcut-hint muted" x-show="hasMosaic">
+        <kbd>j</kbd>/<kbd>↓</kbd> suivant · <kbd>k</kbd>/<kbd>↑</kbd> précédent ·
+        <kbd>1</kbd> juste · <kbd>2</kbd> demi · <kbd>3</kbd> faux ·
+        <kbd>Espace</kbd> zoom · <kbd>Maj</kbd>+clic sélection · <kbd>Échap</kbd> fermer / vider
+      </p>
+    </div>
+  </section>
+
+  <!-- Modale Zoom -->
+  <div class="backdrop" x-show="zoomOpen" x-cloak @click="closeZoom"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="zoom-title" x-show="zoomOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="zoom-title" class="conception__heading">
+        <span x-text="zoomTitle"></span>
+        <span :class="zoomBadgeCls" x-text="zoomBadgeText"></span>
+      </h3>
+      <button type="button" class="icon-btn" aria-label="Fermer le zoom" @click="closeZoom">✕</button>
+    </div>
+    <div class="zoom-modal__body">
+      <img class="zoom-modal__img" x-show="zoomHasCrop" :src="zoomSrc" alt="Réponse manuscrite agrandie">
+      <div class="vignette__noimg" x-show="zoomNoCrop">Pas d'image</div>
+      <p class="vignette__ai" x-show="zoomHasAi"><span class="muted">IA :</span> <code x-text="zoomAi"></code></p>
+    </div>
+    <div class="zoom-modal__foot">
+      <label class="field zoom-modal__comment">
+        <span class="field__label">Commentaire (facultatif)</span>
+        <textarea class="input zoom-modal__textarea" rows="2" maxlength="500" x-ref="zoomComment" x-model="zoomComment"></textarea>
+      </label>
+      <div class="cluster">
+        <button type="button" class="grade-btn grade-btn--ok grade-btn--lg" data-grade="full" :disabled="busy" @click="gradeZoom">✓ Juste</button>
+        <button type="button" class="grade-btn grade-btn--partial grade-btn--lg" data-grade="half" :disabled="busy" @click="gradeZoom">½ Demi</button>
+        <button type="button" class="grade-btn grade-btn--ko grade-btn--lg" data-grade="zero" :disabled="busy" @click="gradeZoom">✗ Faux</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Visionneuse de copie complète -->
+  <div class="backdrop" x-show="copyViewerOpen" x-cloak @click="closeCopyViewer"></div>
+  <div class="zoom-modal copy-viewer" role="dialog" aria-modal="true" aria-labelledby="copy-viewer-title" x-show="copyViewerOpen" x-cloak>
+    <div class="zoom-modal__head copy-viewer__head">
+      <h3 id="copy-viewer-title" class="conception__heading">
+        <span x-text="copyViewerTitle">Copie</span>
+        <span :class="copyStatusCls" x-text="copyStatusLabel"></span>
+      </h3>
+      <button type="button" class="icon-btn" aria-label="Fermer la copie" @click="closeCopyViewer">✕</button>
+    </div>
+
+    <div class="copy-viewer__layout">
+      <!-- Gauche : page numérisée -->
+      <section class="copy-viewer__main" aria-label="Page numérisée">
+        <div class="copy-viewer__toolbar">
+          <div class="cluster">
+            <button type="button" class="btn btn--sm btn--ghost" @click="prevCopy" :disabled="isFirstCopy"
+                    title="Copie précédente (Page ↑)">‹ Copie</button>
+            <span class="num muted" x-text="copyNavLabel"></span>
+            <button type="button" class="btn btn--sm btn--ghost" @click="nextCopy" :disabled="isLastCopy"
+                    title="Copie suivante (Page ↓)">Copie ›</button>
+          </div>
+          <div class="cluster">
+            <button type="button" class="btn btn--sm btn--ghost" @click="prevCopyPage" :disabled="isFirstCopyPage"
+                    title="Page précédente (←)">‹ Page</button>
+            <span class="num" x-text="copyPageLabel"></span>
+            <button type="button" class="btn btn--sm btn--ghost" @click="nextCopyPage" :disabled="isLastCopyPage"
+                    title="Page suivante (→)">Page ›</button>
+          </div>
+          <div class="seg" role="group" aria-label="Zoom de la page">
+            <template x-for="z in copyZoomLevels" :key="z.value">
+              <button type="button" :class="z.cls" :data-zoom="z.value" :aria-pressed="z.pressed"
+                      @click="setCopyZoom" x-text="z.label"></button>
+            </template>
+          </div>
+          <label class="switch" title="Afficher les cadres de correction sur la page">
+            <input type="checkbox" class="switch__input" checked :checked="copyViewerAnnotated" @change="onCopyAnnotatedChange">
+            <span class="switch__track" aria-hidden="true"></span>
+            <span>Cadres annotés</span>
+          </label>
+          <button type="button" :class="copyRotateCls" :aria-pressed="copyRotatePressed" @click="rotateCopyPage"
+                  title="Redresser une copie scannée à l'envers (affichage uniquement)">↻ Pivoter 180°</button>
+          <button type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="reprocessCopy"
+                  title="Relire cette copie par OMR et recaler les questions sur le bon sujet (A/B)">🔄 Relire</button>
+          <button type="button" class="btn btn--danger btn--sm" :disabled="busy" @click="deleteCopy"
+                  title="Supprimer cette copie de la session (mauvais scan, doublon…)">🗑️ Supprimer</button>
+        </div>
+        <div class="copy-viewer__canvas">
+          <p class="muted" x-show="copyViewerLoading">Chargement de la copie…</p>
+          <p class="empty-state" x-show="copyViewerEmpty" x-text="copyViewerMessage"></p>
+          <img :class="copyImgCls" x-show="copyViewerHasPage" :src="copyPageSrc" alt="Page numérisée de la copie">
+        </div>
+      </section>
+
+      <!-- Droite : fiche de correction -->
+      <aside class="copy-viewer__side" aria-label="Fiche de correction de la copie">
+        <div class="copy-viewer__score">
+          <span class="copy-viewer__score-main num" x-text="copyScoreLabel"></span>
+          <span class="muted num" x-text="copyNoteLabel"></span>
+        </div>
+        <p class="badge badge--partial" x-show="copyLocked" x-cloak>Verrouillée : modification impossible pour l'instant.</p>
+
+        <section class="stack" x-show="hasCopyQcm" aria-label="Questions QCM">
+          <h4 class="conception__subheading">QCM <span class="muted num" x-text="copyQcmSummary"></span></h4>
+          <ul class="cv-list">
+            <template x-for="q in copyQcmList" :key="q.qid">
+              <li :class="q.cls">
+                <div class="cv-item__head">
+                  <button type="button" class="cv-item__qid" :data-page="q.page" :disabled="q.noPage"
+                          :title="q.pageTitle" @click="gotoCopyPage" x-text="q.qid"></button>
+                  <span :class="q.badgeCls" x-text="q.badgeText"></span>
+                </div>
+                <div class="letter-row letter-row--sm" role="group" :aria-label="q.groupLabel">
+                  <template x-for="l in q.letters" :key="l.key">
+                    <button type="button" :class="l.cls" :data-qid="q.qid" :data-letter="l.letter"
+                            :aria-pressed="l.pressed" :title="l.title" @click="toggleCopyLetter" x-text="l.letter"></button>
+                  </template>
+                </div>
+                <div class="cluster" x-show="q.dirty">
+                  <button type="button" class="btn btn--primary btn--sm" :data-qid="q.qid" :disabled="busy"
+                          @click="saveCopyQcm">💾 Enregistrer</button>
+                  <button type="button" class="btn btn--sm btn--ghost" :data-qid="q.qid" @click="resetCopyQcm">Annuler</button>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </section>
+
+        <section class="stack" x-show="hasCopyShort" aria-label="Réponses courtes">
+          <h4 class="conception__subheading">Réponses courtes <span class="muted num" x-text="copyShortSummary"></span></h4>
+          <ul class="cv-list">
+            <template x-for="s in copyShortList" :key="s.qid">
+              <li :class="s.cls">
+                <div class="cv-item__head">
+                  <button type="button" class="cv-item__qid" :data-page="s.page" :disabled="s.noPage"
+                          :title="s.pageTitle" @click="gotoCopyPage" x-text="s.label"></button>
+                  <span :class="s.badgeCls" x-text="s.badgeText"></span>
+                </div>
+                <p class="cv-item__line" x-show="s.hasExpected"><span class="muted">Attendu :</span> <code x-text="s.expected"></code></p>
+                <p class="cv-item__line" x-show="s.hasAi"><span class="muted">Lu :</span> <code x-text="s.ai"></code></p>
+                <p class="cv-item__line muted" x-show="s.hasComment" x-text="s.comment"></p>
+                <div class="cluster">
+                  <button type="button" class="grade-btn grade-btn--ok" :data-qid="s.qid" data-grade="full"
+                          :disabled="busy" title="Juste" aria-label="Juste" @click="gradeCopyShort">✓</button>
+                  <button type="button" class="grade-btn grade-btn--partial" :data-qid="s.qid" data-grade="half"
+                          :disabled="busy" title="Demi-point" aria-label="Demi-point" @click="gradeCopyShort">½</button>
+                  <button type="button" class="grade-btn grade-btn--ko" :data-qid="s.qid" data-grade="zero"
+                          :disabled="busy" title="Faux" aria-label="Faux" @click="gradeCopyShort">✗</button>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </section>
+
+        <div class="stack" x-show="copyNoQuestions">
+          <p class="muted">Aucune question détaillée pour cette copie.</p>
+          <button type="button" class="btn btn--primary btn--sm" :disabled="busy" @click="reprocessCopy">
+            🔄 Relire / activer la notation
+          </button>
+        </div>
+        <p class="shortcut-hint muted">
+          <kbd>←</kbd>/<kbd>→</kbd> page · <kbd>Page ↑</kbd>/<kbd>Page ↓</kbd> copie · <kbd>Échap</kbd> fermer
+        </p>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modale Export Éléa (CSV + ZIP manuel & Synchro Playwright/Chrome) -->
+  <div class="backdrop" x-show="eleaOpen" x-cloak @click="closeElea"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="elea-title" x-show="eleaOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="elea-title" class="conception__heading">Export &amp; Synchronisation Éléa (Moodle)</h3>
+      <button type="button" class="icon-btn" aria-label="Fermer Éléa" @click="closeElea">✕</button>
+    </div>
+    <div class="zoom-modal__body stack">
+      <section class="card stack">
+        <h4 class="conception__subheading">1. Export manuel (CSV de notes + ZIP de copies)</h4>
+        <p class="muted">Importez la feuille d'évaluation CSV téléchargée depuis le devoir Éléa.</p>
+        <form class="cluster" @submit.prevent="buildEleaBundle">
+          <input type="file" accept=".csv,text/csv" class="input input--sm" x-ref="eleaCsvFile">
+          <button type="submit" class="btn btn--primary btn--sm" :disabled="eleaBusy">Générer CSV + ZIP</button>
+        </form>
+        <div class="cluster" x-show="eleaBundleReady" x-cloak>
+          <a class="btn btn--sm btn--ghost" :href="eleaCsvUrl" download>⬇ Télécharger CSV notes</a>
+          <a class="btn btn--sm btn--ghost" :href="eleaZipUrl" download>⬇ Télécharger ZIP copies</a>
+        </div>
+      </section>
+
+      <section class="card stack">
+        <h4 class="conception__subheading">2. Synchronisation automatique (Playwright / Chrome)</h4>
+        <p class="muted">
+          Cours ou section : un devoir est créé avec le titre indiqué. Devoir existant : les notes et
+          les copies PDF annotées y sont déposées directement.
+        </p>
+        <p class="muted" x-show="eleaConfigLoading">Chargement des valeurs par défaut…</p>
+        <form class="stack" @submit.prevent="launchEleaSync">
+          <label class="field">
+            <span class="field__label">URL du cours, de la section ou du devoir Éléa</span>
+            <input type="url" class="input input--sm" placeholder="…/course/view.php?id=… ou …/mod/assign/view.php?id=…"
+                   maxlength="500" autocomplete="off" x-ref="eleaUrlInput" :value="eleaUrl"
+                   @input="onEleaUrlInput" @change="onEleaUrlInput" required aria-describedby="elea-url-hint">
+          </label>
+          <p id="elea-url-hint" :class="eleaUrlHintCls" x-show="eleaHasUrlHint" x-text="eleaUrlHint" role="status"></p>
+          <div class="classes-meta-row">
+            <label class="field">
+              <span class="field__label">Titre du devoir à créer</span>
+              <input type="text" class="input input--sm" placeholder="ex. automatismes-2026-12-05" maxlength="180"
+                     x-ref="eleaTitleInput" :value="eleaTitle" @input="onEleaTitleInput"
+                     :disabled="eleaTitleDisabled" :required="eleaTitleRequired"
+                     :title="eleaTitleHelp">
+            </label>
+            <label class="field">
+              <span class="field__label">Section (numéro ou extrait du titre, optionnel)</span>
+              <input type="text" class="input input--sm" placeholder="ex. 2 ou Automatismes" maxlength="100"
+                     x-ref="eleaSectionInput" :value="eleaSection" @input="onEleaSectionInput"
+                     :disabled="eleaSectionDisabled" :title="eleaSectionHelp">
+            </label>
+          </div>
+          <div class="cluster">
+            <label class="field field--inline">
+              <span class="field__label">Note max</span>
+              <input type="number" class="input input--sm" min="0.5" max="100" step="0.5"
+                     x-ref="eleaMaxInput" :value="eleaMax" @input="onEleaMaxInput"
+                     :disabled="eleaTitleDisabled" title="Barème du devoir créé sur Éléa (ignoré pour un devoir existant)">
+            </label>
+            <button type="submit" class="btn btn--primary btn--sm" :disabled="eleaBusy">Lancer la synchro Éléa</button>
+          </div>
+        </form>
+      </section>
+
+      <progress class="preview-progress" max="100" :value="eleaPct" x-show="eleaBusy"></progress>
+      <p class="muted" x-show="eleaMessage" x-text="eleaMessage" role="status"></p>
+      <div class="card stack" x-show="eleaHasResult" x-cloak aria-label="Résumé de la synchronisation Éléa">
+        <h4 class="conception__subheading">Résumé de la synchronisation</h4>
+        <ul class="stack">
+          <template x-for="line in eleaResultLines" :key="line.key">
+            <li x-text="line.text"></li>
+          </template>
+        </ul>
+        <a class="btn btn--sm btn--ghost" x-show="eleaHasAssignUrl" :href="eleaAssignUrl" target="_blank"
+           rel="noopener noreferrer">↗ Ouvrir le devoir sur Éléa</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Doutes QCM -->
+  <div class="backdrop" x-show="doubtsOpen" x-cloak @click="closeDoubts"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="doubts-title" x-show="doubtsOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="doubts-title" class="conception__heading">⚠ Doutes QCM <span class="muted num" x-text="doubtSummary"></span></h3>
+      <button type="button" class="icon-btn" aria-label="Fermer les doutes" @click="closeDoubts">✕</button>
+    </div>
+    <div class="zoom-modal__body">
+      <p class="muted" x-show="doubtsLoading">Chargement des doutes…</p>
+      <p class="empty-state" x-show="doubtsEmpty" x-text="doubtsMessage"></p>
+      <div class="parity-modal__layout" x-show="hasDoubtItems">
+        <ul class="parity-list" aria-label="Questions douteuses">
+          <template x-for="d in doubtList" :key="d.key">
+            <li>
+              <button type="button" :class="d.cls" :data-index="d.index" @click="selectDoubt">
+                <span x-text="d.title"></span>
+                <span class="muted parity-list__sub" x-text="d.sub"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <div class="parity-detail" x-show="hasCurrentDoubt">
+          <h4 class="conception__subheading" x-text="doubtTitle"></h4>
+          <p class="muted" x-text="doubtReason"></p>
+          <img class="parity-crop" x-show="doubtHasCrop" :src="doubtCropSrc" alt="Extrait de la copie autour des cases de la question">
+          <a class="btn btn--sm btn--ghost" x-show="doubtHasCrop" :href="doubtPageSrc" target="_blank" rel="noopener">Voir la page entière</a>
+          <p class="muted">Cochez les réponses réellement choisies par l'élève (pointillés = case incertaine) :</p>
+          <div class="letter-row" role="group" aria-label="Réponses cochées">
+            <template x-for="l in doubtLetters" :key="l.letter">
+              <button type="button" :class="l.cls" :data-letter="l.letter" :aria-pressed="l.pressed"
+                      @click="toggleDoubtLetter" x-text="l.letter"></button>
+            </template>
+          </div>
+          <div class="cluster">
+            <button type="button" class="btn btn--primary btn--sm" :disabled="busy" @click="validateDoubt">Valider</button>
+            <button type="button" class="btn btn--sm btn--ghost" :disabled="isLastDoubt" @click="nextDoubt">Suivant ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Association des noms -->
+  <div class="backdrop" x-show="namesOpen" x-cloak @click="closeNames"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="names-title" x-show="namesOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="names-title" class="conception__heading">🪪 Association des noms <span class="muted num" x-text="namesSummary"></span></h3>
+      <button type="button" class="icon-btn" aria-label="Fermer l'association des noms" @click="closeNames">✕</button>
+    </div>
+    <div class="zoom-modal__body">
+      <p class="alert">Ce panneau affiche les noms des élèves : ne pas l'afficher en vidéoprojection.</p>
+      <div class="cluster" x-show="hasNameCopies" aria-label="Reconnaissance intelligente des noms">
+        <label class="field field--inline">
+          <span class="field__label">Moteur</span>
+          <select class="input input--sm" x-ref="nameEngine" aria-label="Moteur de reconnaissance des noms" :disabled="nameRecoBusy">
+            <option value="local_only"{% if not ollama_available %} selected{% endif %}>Banque écriture + OCR local</option>
+            <option value="ollama"{% if ollama_available %} selected{% endif %}>🟢 Ollama vision (local)</option>
+            {% if llm_profile and llm_profile.id == "lmstudio" %}
+            <option value="lmstudio">🟢 LM Studio vision (local)</option>
+            {% endif %}
+          </select>
+        </label>
+        <label class="switch" title="Relire aussi les copies associées automatiquement (les associations manuelles et QR-code sont conservées)">
+          <input type="checkbox" class="switch__input" x-ref="nameForce">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span>Relire les associations auto</span>
+        </label>
+        <button type="button" class="btn btn--primary btn--sm" :disabled="nameRecoDisabled" @click="recognizeNames"
+                x-text="nameRecoLabel" title="Reconnaît les noms des copies non associées grâce aux écritures et alias appris">
+          🧠 Reconnaître les noms
+        </button>
+        <span class="muted" x-show="hasNameRecoMessage" x-text="nameRecoMessage" role="status"></span>
+      </div>
+      <p class="muted" x-show="namesLoading">Chargement des copies…</p>
+      <p class="empty-state" x-show="namesEmpty" x-text="namesMessage"></p>
+      <div class="parity-modal__layout" x-show="hasNameCopies">
+        <ul class="parity-list" aria-label="Copies">
+          <template x-for="c in nameCopyList" :key="c.key">
+            <li>
+              <button type="button" :class="c.cls" :data-index="c.index" @click="selectNameCopy">
+                <span x-text="c.title"></span>
+                <span :class="c.subCls" x-text="c.sub"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <div class="parity-detail" x-show="hasCurrentNameCopy">
+          <h4 class="conception__subheading" x-text="nameCopyTitle"></h4>
+          <img class="parity-crop" x-show="nameHasHeader" :src="nameHeaderSrc" alt="En-tête manuscrit de la copie">
+          <p class="muted" x-show="nameNoHeader">Aucune image d'en-tête pour cette copie.</p>
+          <label class="field">
+            <span class="field__label">Élève (students.csv)</span>
+            <select class="input input--sm" x-ref="nameStudentSelect" aria-label="Élève à associer">
+              <option value="">— Non associée —</option>
+              <template x-for="st in nameStudentOptions" :key="st.id">
+                <option :value="st.id" :selected="st.selected" x-text="st.label"></option>
+              </template>
+            </select>
+          </label>
+          <div class="cluster">
+            <button type="button" class="btn btn--primary btn--sm" :disabled="busy" @click="associateName">Associer</button>
+            <button type="button" class="btn btn--sm btn--ghost" :disabled="busy" @click="dissociateName">Dissocier</button>
+            <button type="button" class="btn btn--sm btn--ghost" :disabled="isLastNameCopy" @click="nextNameCopy">Suivante ›</button>
+          </div>
+          <p class="alert" x-show="nameWarning" x-text="nameWarning" role="status"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Absents & Rattrapage -->
+  <div class="backdrop" x-show="absentsOpen" x-cloak @click="closeAbsents"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="absents-title" x-show="absentsOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="absents-title" class="conception__heading">🩹 Absents &amp; rattrapage</h3>
+      <button type="button" class="icon-btn" aria-label="Fermer les absents" @click="closeAbsents">✕</button>
+    </div>
+    <div class="zoom-modal__body stack">
+      <p class="muted" x-show="absentsLoading">Recherche des absents…</p>
+      <p class="empty-state" x-show="absentsError" x-text="absentsError"></p>
+      <div class="stack" x-show="hasAbsentsData">
+        <p><strong class="num" x-text="absentsCount"></strong> <span x-text="absentsLabel"></span></p>
+        <ul class="parity-missing" x-show="hasAbsents">
+          <template x-for="st in absentsList" :key="st.id">
+            <li x-text="st.label"></li>
+          </template>
+        </ul>
+        <div class="cluster" x-show="hasAbsents">
+          <button type="button" class="btn btn--primary btn--sm" :disabled="makeupBusy" @click="generateMakeup"
+                  x-text="makeupBtnLabel">Générer PDF rattrapage</button>
+          <a class="btn btn--sm btn--ghost" x-show="makeupReady" :href="makeupUrl" download>⬇ Télécharger le sujet de rattrapage</a>
+        </div>
+        <p class="muted" x-show="makeupMessage" x-text="makeupMessage" role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Pages orphelines -->
+  <div class="backdrop" x-show="orphansOpen" x-cloak @click="closeOrphans"></div>
+  <div class="zoom-modal orphans-modal" role="dialog" aria-modal="true" aria-labelledby="orphans-title" x-show="orphansOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="orphans-title" class="conception__heading">🧩 Pages orphelines <span class="muted num" x-text="orphanSummary"></span></h3>
+      <button type="button" class="icon-btn" aria-label="Fermer les pages orphelines" @click="closeOrphans">✕</button>
+    </div>
+    <div class="zoom-modal__body">
+      <p class="muted" x-show="orphansLoading">Chargement des pages orphelines…</p>
+      <p class="empty-state" x-show="orphansEmpty" x-text="orphansMessage"></p>
+      <div class="parity-modal__layout" x-show="hasOrphanItems">
+        <ul class="parity-list" aria-label="Pages orphelines">
+          <template x-for="o in orphanList" :key="o.key">
+            <li>
+              <button type="button" :class="o.cls" :data-index="o.index" @click="selectOrphan">
+                <span x-text="o.title"></span>
+                <span class="muted parity-list__sub" x-text="o.sub"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <div class="parity-detail" x-show="hasCurrentOrphan">
+          <div class="orphan-toolbar">
+            <div>
+              <h4 class="conception__subheading" x-text="orphanTitle"></h4>
+              <p class="muted" x-text="orphanReason"></p>
+            </div>
+            <div class="cluster">
+              <button type="button" class="btn btn--ghost btn--sm" :disabled="busy || !orphanHasImage"
+                      @click="toggleOrphanRotate" x-text="orphanRotateLabel"></button>
+              <button type="button" class="btn btn--ghost btn--sm" :disabled="!orphanHasImage"
+                      @click="orphanZoomOut" aria-label="Dézoomer">🔍−</button>
+              <button type="button" class="btn btn--ghost btn--sm" :disabled="!orphanHasImage"
+                      @click="orphanZoomReset" x-text="orphanZoomLabel"></button>
+              <button type="button" class="btn btn--ghost btn--sm" :disabled="!orphanHasImage"
+                      @click="orphanZoomIn" aria-label="Zoomer">🔍+</button>
+              <button type="button" class="btn btn--danger btn--sm" :disabled="busy"
+                      @click="dismissOrphan" title="Supprimer cette page blanche ou inutile">🗑️ Ignorer</button>
+            </div>
+          </div>
+          <div class="orphan-stage" x-show="orphanHasImage">
+            <img :class="orphanImgClass" :src="orphanSrc" alt="Page scannée non identifiée">
+          </div>
+          <p class="muted" x-show="orphanNoImage">Aucune image pour cette page.</p>
+          <form class="cluster" @submit.prevent="assignOrphan">
+            <label class="field field--inline">
+              <span class="field__label">Élève / copie</span>
+              <select class="input input--sm orphan-select" x-ref="orphanTarget" @change="onOrphanTargetChange"
+                      aria-label="Choisir l'élève ou la copie cible">
+                <option value="">— Choisir un élève ou une copie —</option>
+                <optgroup label="Copies scannées">
+                  <template x-for="c in orphanCopyOptions" :key="c.value">
+                    <option :value="c.value" x-text="c.label"></option>
+                  </template>
+                </optgroup>
+                <optgroup label="Élèves sans copie (nouvelle copie)" x-show="hasOrphanUnassigned">
+                  <template x-for="st in orphanUnassignedOptions" :key="st.value">
+                    <option :value="st.value" x-text="st.label"></option>
+                  </template>
+                </optgroup>
+                <option value="__manual__">Autre n° de copie manuel…</option>
+              </select>
+            </label>
+            <label class="field field--inline" x-show="orphanManualCopy">
+              <span class="field__label">Copie n°</span>
+              <input type="text" class="input input--sm orphan-field" maxlength="40"
+                     x-ref="orphanCopy" aria-label="Numéro de la copie" autocomplete="off">
+            </label>
+            <label class="field field--inline">
+              <span class="field__label">Page</span>
+              <input type="number" class="input input--sm orphan-field orphan-field--num" min="1" max="50" step="1" value="1"
+                     required x-ref="orphanPage" aria-label="Numéro de page dans la copie">
+            </label>
+            <button type="submit" class="btn btn--primary btn--sm" :disabled="busy">Rattacher</button>
+          </form>
+          <p class="muted">La page est pivotée si besoin, ajoutée à la copie choisie, puis ses cases sont relues automatiquement.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

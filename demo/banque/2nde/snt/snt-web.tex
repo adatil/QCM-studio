@@ -1,0 +1,113 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+% © 2026 Anthony Datil et contributeurs — CC-BY-SA-4.0
+% Banque de démonstration QCM Studio — 2nde SNT — Le Web (contenu 100 % original)
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-01}
+    Quel protocole un navigateur utilise-t-il pour demander une page web à un serveur ?
+    \begin{choices}
+      \correctchoice{HTTP (ou sa version sécurisée HTTPS)}
+      \wrongchoice{SMTP, le protocole d'envoi des courriels}
+      \wrongchoice{DNS, l'annuaire qui traduit les noms de domaine}
+      \wrongchoice{HTML, le langage de description des pages}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-02}
+    On considère l'adresse \texttt{https://www.exemple-lycee.fr/cours/web.html}.
+    \qcmoucourt{Quel est le nom de domaine contenu dans cette URL ?}{Recopier le nom de domaine contenu dans cette URL :}
+    \begin{choices}
+      \correctchoice{\texttt{www.exemple-lycee.fr}}
+      \wrongchoice{\texttt{https}}
+      \wrongchoice{\texttt{/cours/web.html}}
+      \wrongchoice{\texttt{web.html}}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-03}
+    Dans une page HTML, quelle balise permet de créer un lien hypertexte vers une autre page ?
+    \begin{choices}
+      \correctchoice{\texttt{<a>}}
+      \wrongchoice{\texttt{<p>}}
+      \wrongchoice{\texttt{<img>}}
+      \wrongchoice{\texttt{<h1>}}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-04}
+    % qcm-only
+    À quoi sert principalement une feuille de style CSS associée à une page web ?
+    \begin{choices}
+      \correctchoice{À définir l'apparence de la page (couleurs, polices, disposition).}
+      \wrongchoice{À décrire la structure et le contenu de la page (titres, paragraphes).}
+      \wrongchoice{À héberger la page sur un serveur.}
+      \wrongchoice{À chiffrer les échanges entre le navigateur et le serveur.}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{questionmult}{demo-snt-web-05}
+    Parmi les propositions suivantes, lesquelles sont des navigateurs web ?
+    \begin{choices}
+      \correctchoice{Mozilla Firefox}
+      \correctchoice{Chromium}
+      \wrongchoice{Linux}
+      \wrongchoice{Un moteur de recherche}
+    \end{choices}
+  \end{questionmult}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-06}
+    % qcm-only
+    Le schéma ci-dessous représente un échange entre un navigateur et un serveur web.
+    \begin{center}
+    \begin{tikzpicture}[font=\small, box/.style={draw, rounded corners, minimum width=2.1cm, minimum height=0.9cm}]
+      \node[box] (c) at (0,0) {Navigateur};
+      \node[box] (s) at (4.4,0) {Serveur};
+      \draw[-{Stealth}, thick] ([yshift=2mm]c.east) -- node[above] {(1)} ([yshift=2mm]s.west);
+      \draw[-{Stealth}, thick] ([yshift=-2mm]s.west) -- node[below] {(2)} ([yshift=-2mm]c.east);
+    \end{tikzpicture}
+    \end{center}
+    Que représente la flèche (2) ?
+    \begin{choices}
+      \correctchoice{La réponse du serveur, par exemple le code HTML de la page demandée.}
+      \wrongchoice{La requête envoyée par le navigateur.}
+      \wrongchoice{L'adresse IP du routeur de la maison.}
+      \wrongchoice{La liste des résultats d'un moteur de recherche.}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-07}
+    On exécute le programme Python suivant :
+    \codeSNT{demo-snt-html}
+    \qcmoucourt{Qu'affiche ce programme ?}{Écrire exactement ce qu'affiche ce programme :}
+    \begin{choices}
+      \correctchoice{\texttt{<h1>Bonjour Alex</h1>}}
+      \wrongchoice{\texttt{<h1>Bonjour prenom</h1>}}
+      \wrongchoice{\texttt{Bonjour Alex}}
+      \wrongchoice{Un message d'erreur}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-08}
+    % qcm-only
+    Que garantit l'utilisation de HTTPS plutôt que HTTP lors de la consultation d'un site ?
+    \begin{choices}
+      \correctchoice{Les échanges entre le navigateur et le serveur sont chiffrés.}
+      \wrongchoice{Le site ne contient aucune publicité.}
+      \wrongchoice{La page s'affiche obligatoirement plus vite.}
+      \wrongchoice{Toutes les informations publiées sur le site sont vraies.}
+    \end{choices}
+  \end{question}}
+
+\element{snt-web}{
+  \begin{question}{demo-snt-web-09}
+    % format:short-only
+    Donner le sigle du langage qui décrit la structure et le contenu d'une page web.
+    \reponsecourte{HTML}
+  \end{question}}

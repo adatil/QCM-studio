@@ -1,0 +1,182 @@
+/* ==========================================================================
+   AMC Studio — Design tokens « papier, encre, calme »
+   Thème clair (papier) par défaut, thème sombre via [data-theme="dark"].
+   Densité : [data-density="compact"] (32px) / "confort" (40px, défaut).
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/static/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/static/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* --- Papier (surfaces) ------------------------------------------------ */
+  --paper-0: #fbfaf6;          /* fond de page, papier crème */
+  --paper-1: #f5f3ec;          /* surfaces secondaires */
+  --paper-2: #ece8dd;          /* survol, zones creusées */
+  --paper-raised: #ffffff;     /* cartes, tiroirs, palette */
+
+  /* --- Encre (texte & traits) ------------------------------------------- */
+  --ink-1: #1f2328;            /* texte principal */
+  --ink-2: #4a5059;            /* texte secondaire */
+  --ink-3: #7a808a;            /* texte discret, légendes */
+  --ink-line: #dcd7ca;         /* filets, bordures */
+  --ink-line-strong: #c4bdac;
+
+  /* --- Accent : encre bleue de stylo-plume ------------------------------- */
+  --accent: #2f5d8a;
+  --accent-hover: #264d74;
+  --accent-soft: #e3ebf3;
+  --accent-ink: #ffffff;
+  --focus-ring: #6b95c2;
+
+  /* --- États (correction) ------------------------------------------------ */
+  --ok: #2e7d4f;               /* ✓ juste */
+  --ok-soft: #e2f1e7;
+  --ko: #b3412e;               /* ✗ faux */
+  --ko-soft: #f7e3df;
+  --partial: #a86b12;          /* ◐ partiel */
+  --partial-soft: #f6ecd8;
+  --empty: #7a808a;            /* ○ non répondu */
+  --empty-soft: #eeece6;
+
+  /* --- RGPD ---------------------------------------------------------------- */
+  --rgpd-local: #2e7d4f;       /* 100 % local */
+  --rgpd-local-soft: #e2f1e7;
+  --rgpd-sovereign: #2f5d8a;   /* souverain (Albert / État) */
+  --rgpd-sovereign-soft: #e3ebf3;
+  --rgpd-cloud: #b3412e;       /* cloud tiers */
+  --rgpd-cloud-soft: #f7e3df;
+  --rgpd-public: #8a6a00;      /* hébergement public FR (Albert) */
+  --rgpd-public-soft: #f7efd2;
+  --rgpd-eu: #b0560f;          /* cloud UE (pseudonymisation requise) */
+  --rgpd-eu-soft: #f8e6d6;
+  --rgpd-locked: #4a5059;      /* verrou local-only actif */
+  --rgpd-locked-soft: #eeece6;
+
+  /* --- Typographie -------------------------------------------------------- */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.875rem;
+  --fs-lg: 1rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 650;
+
+  /* --- Espacements & formes ---------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* --- Ombres très douces (calme) ---------------------------------------- */
+  --shadow-1: 0 1px 2px rgba(31, 35, 40, 0.06);
+  --shadow-2: 0 4px 14px rgba(31, 35, 40, 0.08);
+  --shadow-3: 0 12px 40px rgba(31, 35, 40, 0.14);
+  --backdrop: rgba(31, 35, 40, 0.28);
+
+  /* --- Mise en page ------------------------------------------------------- */
+  --rail-width: 56px;
+  --topbar-height: 48px;
+  --drawer-width: 380px;
+  --content-max: 1200px;
+
+  /* --- Densité (confort par défaut) -------------------------------------- */
+  --control-height: 40px;
+  --row-height: 40px;
+  --pad-x: var(--space-4);
+  --gap: var(--space-4);
+
+  /* --- Mouvement ----------------------------------------------------------- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur-normal: 200ms;
+}
+
+[data-density="compact"] {
+  --control-height: 32px;
+  --row-height: 32px;
+  --pad-x: var(--space-3);
+  --gap: var(--space-3);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper-0: #16181c;
+  --paper-1: #1c1f24;
+  --paper-2: #262a31;
+  --paper-raised: #20242a;
+
+  --ink-1: #e7e4dc;
+  --ink-2: #b9b5ab;
+  --ink-3: #8b8880;
+  --ink-line: #33373f;
+  --ink-line-strong: #454a53;
+
+  --accent: #7fa7d1;
+  --accent-hover: #9bbbdd;
+  --accent-soft: #23303e;
+  --accent-ink: #10151b;
+  --focus-ring: #7fa7d1;
+
+  --ok: #6cc08e;
+  --ok-soft: #1d3326;
+  --ko: #e08a78;
+  --ko-soft: #3a2420;
+  --partial: #e0b060;
+  --partial-soft: #3a2f1c;
+  --empty: #8b8880;
+  --empty-soft: #2a2d33;
+
+  --rgpd-local: #6cc08e;
+  --rgpd-local-soft: #1d3326;
+  --rgpd-sovereign: #7fa7d1;
+  --rgpd-sovereign-soft: #23303e;
+  --rgpd-cloud: #e08a78;
+  --rgpd-cloud-soft: #3a2420;
+  --rgpd-public: #d9bb5c;
+  --rgpd-public-soft: #352d14;
+  --rgpd-eu: #e6a066;
+  --rgpd-eu-soft: #3a2a1a;
+  --rgpd-locked: #b9b5ab;
+  --rgpd-locked-soft: #2a2d33;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --backdrop: rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-normal: 0ms;
+  }
+}

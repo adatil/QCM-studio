@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Linter de la banque de questions.
+
+Usage :
+  scripts/linter.py                              # toute la banque (src/questions)
+  scripts/linter.py --level 2nde --subject snt   # un niveau / une matière
+  scripts/linter.py src/questions/1ere/nsi/nsi-listes.tex   # un fichier ou dossier
+"""
+import argparse
+import os
+import sys
+
+# Ajouter le répertoire de base au chemin Python
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if base_dir not in sys.path:
+    sys.path.insert(0, base_dir)
+
+from utils.linter import resolve_lint_target, run_linter
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Linter de la banque de questions AMC-QCM.")
+    parser.add_argument("path", nargs="?", help="Fichier .tex ou dossier à analyser (optionnel).")
+    parser.add_argument("--level", help="Niveau (ex: 2nde, 1ere).")
+    parser.add_argument("--subject", help="Matière (ex: snt, nsi) ; nécessite --level.")
+    parser.add_argument(
+        "--banque",
+        help="Racine de la banque de questions (défaut : src/questions de l'application).",
+    )
+    args = parser.parse_args(argv)
+
+    q_dir = os.path.abspath(args.banque) if args.banque else os.path.join(base_dir, "src", "questions")
+    try:
+        target = resolve_lint_target(q_dir, path=args.path, level=args.level, subject=args.subject)
+    except ValueError as e:
+        parser.error(str(e))
+    return run_linter(target)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
