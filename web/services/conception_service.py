@@ -44,6 +44,11 @@ __all__ = [
     "AIRemoteBlockedError",
     "ConceptionError",
     "check_ai_request",
+    "check_detailed_solution_request",
+    "generate_detailed_solution_job",
+    "list_generated_evaluations",
+    "read_detailed_solution",
+    "recompile_detailed_solution_job",
     "compile_preview_pdf",
     "compile_question_loupe",
     "find_cached_loupe",
@@ -743,11 +748,13 @@ def resolve_generated_pdf(base_dir: Path, eval_id: str, kind: str) -> Path:
     from core.evaluation_manager import get_evaluation_paths
     from web.services.correction_service import resolve_eval_dir
 
-    if kind not in ("sujet", "corrige"):
+    if kind not in ("sujet", "corrige", "detaille"):
         raise ConceptionError("Type de PDF invalide.")
     eval_dir = resolve_eval_dir(base_dir, eval_id)
     if kind == "corrige":
         path = eval_dir / "corrige.pdf"
+    elif kind == "detaille":
+        path = eval_dir / _detailed_names(eval_dir)[3]
     else:
         paths = get_evaluation_paths(str(eval_dir))
         path = Path(paths["subject_pdf"])
@@ -1123,3 +1130,224 @@ def save_generated_question(
     finally:
         tmp.unlink(missing_ok=True)
     return {"ok": True, "theme": theme, "id": qid, "created": created}
+
+
+# --------------------------------------------------------------------------- corrigé détaillé (IA) pour Pronote
+
+DETAIL_LEVELS = frozenset({"standard", "approfondi", "concis"})
+DETAILED_CUSTOM_MAX = 500
+DETAILED_TEX_MAX = 400_000
+DETAILED_TIMEOUT_S = 180
+# Corrigé complet (préambule inclus) : on n'interdit que les primitives d'E/S et l'accès hors du dossier.
+_DETAILED_FORBIDDEN_RE = re.compile(
+    r"\\(?:write18|immediate|openout|openin|read|directlua|catcode|special)\b"
+    r"|\\(?:input|include)\s*\{\s*(?:/|~|[A-Za-z]:|[^}]*\.\.)"
+    r"|\\input\s+[^\s{]"
+)
+
+
+def _detailed_names(eval_dir: Path) -> tuple[str, str, str, str]:
+    """(classe, matière, nom .tex, nom .pdf) du corrigé détaillé, alignés sur ``core.detailed_solution``."""
+    meta: dict[str, Any] = {}
+    try:
+        meta = json.loads((eval_dir / META_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    classe = str(meta.get("classe") or eval_dir.parent.name)
+    subject = str(meta.get("subject") or "matiere")
+    safe_cls = re.sub(r"[^a-zA-Z0-9_-]+", "_", classe or "classe")
+    safe_subj = re.sub(r"[^a-zA-Z0-9_-]+", "_", subject or "matiere")
+    return classe, subject, f"corrige_detaille_{safe_cls}_{safe_subj}.tex", f"corrige_detaille_{safe_cls}_{safe_subj}.pdf"
+
+
+def list_generated_evaluations(base_dir: Path, limit: int = 60) -> list[dict[str, str]]:
+    """Évaluations générées (dossier avec ``source.tex``), plus récentes d'abord, sans données élèves."""
+    from web.services.correction_service import CorrectionError, _split_eval_id, make_eval_id
+
+    root = (Path(base_dir).resolve() / "evaluations").resolve()
+    if not root.is_dir():
+        return []
+    found: list[tuple[str, dict[str, str]]] = []
+    for class_dir in root.iterdir():
+        if not class_dir.is_dir() or class_dir.name.startswith((".", "_")):
+            continue
+        for eval_dir in class_dir.iterdir():
+            if not (eval_dir / "source.tex").is_file():
+                continue
+            eval_id = make_eval_id(class_dir.name, eval_dir.name)
+            try:
+                _split_eval_id(eval_id)
+            except CorrectionError:
+                continue
+            _cls, _subj, _tex, pdf_name = _detailed_names(eval_dir)
+            found.append(
+                (
+                    eval_dir.name,
+                    {
+                        "id": eval_id,
+                        "label": f"{class_dir.name} · {eval_dir.name}",
+                        "has_detailed": "1" if (eval_dir / pdf_name).is_file() else "",
+                    },
+                )
+            )
+    found.sort(key=lambda item: item[0], reverse=True)  # noms préfixés par la date AAAA-MM-JJ
+    return [item for _key, item in found[:limit]]
+
+
+def _resolve_generated_eval(base_dir: Path, eval_id: str) -> Path:
+    from web.services.correction_service import CorrectionError, CorrectionNotFoundError, resolve_eval_dir
+
+    try:
+        eval_dir = resolve_eval_dir(base_dir, eval_id)
+    except CorrectionNotFoundError:
+        raise  # 404 côté routeur
+    except CorrectionError as exc:
+        raise ConceptionError(str(exc)) from exc
+    if not (eval_dir / "source.tex").is_file():
+        raise ConceptionError("Cette évaluation n'a pas de sujet généré (source.tex manquant).")
+    return eval_dir
+
+
+def check_detailed_solution_request(
+    base_dir: Path,
+    privacy_state: Any,
+    *,
+    eval_id: str,
+    engine: str = "auto",
+    detail_level: str = "standard",
+    custom_instructions: str = "",
+) -> dict[str, Any]:
+    """Valide une demande de corrigé détaillé (sans appel réseau) ; lève ``AIRemoteBlockedError``
+    si un moteur distant est demandé alors que le verrou « local uniquement » est actif."""
+    eval_dir = _resolve_generated_eval(base_dir, eval_id)
+    eng = str(engine or "").strip().lower()
+    if eng not in AI_ENGINES:
+        raise ConceptionError("Moteur d'IA inconnu.")
+    if eng in AI_REMOTE_ENGINES and privacy_state is not None and privacy_state.local_only:
+        raise AIRemoteBlockedError(
+            "Mode local verrouillé : seuls les moteurs locaux (Ollama) sont autorisés pour le corrigé détaillé."
+        )
+    if llm.is_compat_engine(eng) and eng not in llm.LEGACY_ENGINES and llm.active_profile_id() != eng:
+        raise ConceptionError(
+            f"{llm.get_profile(eng).name} n'est pas le moteur IA actif : configurez-le dans Paramètres."
+        )
+    level = str(detail_level or "standard").strip().lower()
+    if level not in DETAIL_LEVELS:
+        raise ConceptionError("Niveau de détail invalide.")
+    custom = " ".join(str(custom_instructions or "").split())
+    if len(custom) > DETAILED_CUSTOM_MAX:
+        raise ConceptionError(f"Consignes trop longues ({DETAILED_CUSTOM_MAX} caractères maximum).")
+    return {"eval_dir": eval_dir, "engine": eng, "detail_level": level, "custom": custom}
+
+
+def _compile_detailed(base: Path, eval_dir: Path, tex_code: str) -> dict[str, Any]:
+    from core.detailed_solution import compile_detailed_solution_tex
+
+    classe, subject, _tex, _pdf = _detailed_names(eval_dir)
+    try:
+        return compile_detailed_solution_tex(str(base), tex_code, str(eval_dir), classe, subject)
+    except RuntimeError as exc:
+        errors = extract_latex_errors(str(exc))
+        raise ConceptionError(
+            "Compilation LaTeX du corrigé détaillé impossible : "
+            + ("\n".join(errors[:3]) if errors else _tail(str(exc))[-800:])
+        ) from exc
+
+
+def generate_detailed_solution_job(
+    reporter: Any,
+    base_dir: Path,
+    privacy_state: Any,
+    *,
+    eval_id: str,
+    engine: str = "auto",
+    detail_level: str = "standard",
+    include_tips: bool = True,
+    explain_distractors: bool = False,
+    custom_instructions: str = "",
+) -> dict[str, Any]:
+    """Rédige (IA) puis compile le corrigé détaillé A4 d'une évaluation générée, prêt pour Pronote.
+
+    Seuls les énoncés et réponses attendues partent vers l'IA (aucune donnée d'élève).
+    Retourne ``{ok, eval_id, pdf_name, engine, missing_qids, tex}``.
+    """
+    from core.detailed_solution import generate_detailed_solution_tex
+
+    base = Path(base_dir).resolve()
+    req = check_detailed_solution_request(
+        base,
+        privacy_state,
+        eval_id=eval_id,
+        engine=engine,
+        detail_level=detail_level,
+        custom_instructions=custom_instructions,
+    )
+    eval_dir, eng = req["eval_dir"], req["engine"]
+    if eng in AI_REMOTE_ENGINES and privacy_state is not None:
+        try:
+            privacy_state.record_call(eng, "Conception · corrigé détaillé Pronote")
+        except RuntimeError as exc:
+            raise AIRemoteBlockedError(str(exc)) from exc
+
+    reporter.update(5, "Extraction des questions de l'évaluation…")
+    progress = {"pct": 10}
+
+    def _status(message: Any) -> None:
+        progress["pct"] = min(85, progress["pct"] + 5)
+        reporter.update(progress["pct"], str(message))
+
+    try:
+        gen = generate_detailed_solution_tex(
+            str(eval_dir),
+            engine=eng,
+            detail_level=req["detail_level"],
+            include_tips=bool(include_tips),
+            explain_distractors=bool(explain_distractors),
+            custom_instructions=req["custom"],
+            timeout_seconds=DETAILED_TIMEOUT_S,
+            on_status_callback=_status,
+        )
+    except FileNotFoundError as exc:
+        raise ConceptionError(str(exc)) from exc
+    if reporter.cancelled():
+        return {"ok": False, "eval_id": eval_id, "errors": ["Annulé"]}
+
+    reporter.update(88, f"Compilation LaTeX du corrigé détaillé ({gen['engine_info']})…")
+    comp = _compile_detailed(base, eval_dir, gen["tex_code"])
+    missing = list(gen.get("missing_qids") or [])
+    msg = f"Corrigé détaillé prêt : {comp['pdf_name']}"
+    if missing:
+        msg += f" ({len(missing)} question(s) non détaillée(s) par l'IA)"
+    reporter.update(100, msg)
+    return {
+        "ok": True,
+        "eval_id": eval_id,
+        "pdf_name": comp["pdf_name"],
+        "engine": str(gen.get("engine_info") or eng),
+        "missing_qids": missing,
+        "tex": gen["tex_code"],
+    }
+
+
+def read_detailed_solution(base_dir: Path, eval_id: str) -> dict[str, Any]:
+    """Code LaTeX existant du corrigé détaillé (éditable) et présence du PDF."""
+    eval_dir = _resolve_generated_eval(Path(base_dir).resolve(), eval_id)
+    _cls, _subj, tex_name, pdf_name = _detailed_names(eval_dir)
+    tex_path = eval_dir / tex_name
+    tex = _read_text(tex_path) if tex_path.is_file() else ""
+    return {"eval_id": eval_id, "tex": tex, "has_pdf": (eval_dir / pdf_name).is_file(), "pdf_name": pdf_name}
+
+
+def recompile_detailed_solution_job(reporter: Any, base_dir: Path, *, eval_id: str, tex: str) -> dict[str, Any]:
+    """Recompile le LaTeX du corrigé détaillé édité par l'enseignant (sans relancer l'IA)."""
+    base = Path(base_dir).resolve()
+    eval_dir = _resolve_generated_eval(base, eval_id)
+    code = str(tex or "")
+    if not code.strip() or len(code) > DETAILED_TEX_MAX:
+        raise ConceptionError("Code LaTeX du corrigé détaillé vide ou trop volumineux.")
+    if _DETAILED_FORBIDDEN_RE.search(code):
+        raise ConceptionError("Commande LaTeX interdite dans le corrigé détaillé (E/S fichier ou chemin hors du projet).")
+    reporter.update(20, "Compilation du LaTeX édité…")
+    comp = _compile_detailed(base, eval_dir, code)
+    reporter.update(100, f"PDF recompilé : {comp['pdf_name']}")
+    return {"ok": True, "eval_id": eval_id, "pdf_name": comp["pdf_name"]}

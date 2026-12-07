@@ -20,6 +20,8 @@ router = APIRouter(tags=["conception"])
 COMPILE_LABEL = "Aperçu PDF"
 LOUPE_LABEL = "Loupe question"
 AI_LABEL = "Génération IA"
+DETAILED_LABEL = "Corrigé détaillé (IA)"
+DETAILED_RECOMPILE_LABEL = "Recompilation du corrigé détaillé"
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 
 
@@ -83,6 +85,20 @@ class AIGenerateRequest(BaseModel):
         "auto", "ollama", "lmstudio", "albert", "mistral", "openai", "custom", "claude", "agy"
     ] = "auto"
     validate_latex: bool = True
+
+
+class DetailedSolutionRequest(BaseModel):
+    engine: Literal[
+        "auto", "ollama", "lmstudio", "albert", "mistral", "openai", "custom", "claude", "agy"
+    ] = "auto"
+    detail_level: Literal["standard", "approfondi", "concis"] = "standard"
+    include_tips: bool = True
+    explain_distractors: bool = False
+    custom_instructions: str = Field(default="", max_length=svc.DETAILED_CUSTOM_MAX)
+
+
+class DetailedRecompileRequest(BaseModel):
+    tex: str = Field(min_length=1, max_length=svc.DETAILED_TEX_MAX)
 
 
 class AISaveRequest(BaseModel):
@@ -160,6 +176,8 @@ async def conception_page(request: Request) -> HTMLResponse:
             "themes": themes,
             # Profil OpenAI-compatible actif (Paramètres) avec son étiquette RGPD, ou None
             "llm_profile": await run_in_threadpool(svc.active_llm_profile),
+            # Évaluations déjà générées (corrigé détaillé IA pour Pronote)
+            "generated_evals": await run_in_threadpool(svc.list_generated_evaluations, base),
         },
     )
 
@@ -427,4 +445,91 @@ async def api_download_generated_pdf(request: Request, eval_id: str, kind: str) 
         path,
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{path.name}"', "Cache-Control": "no-store"},
+    )
+
+
+# --------------------------------------------------------------------------- corrigé détaillé (IA) pour Pronote
+
+
+def _job_headers(request: Request, job_id: str, label: str) -> dict[str, str]:
+    if _is_htmx(request):
+        return {"HX-Trigger": json.dumps({"amc:job": {"id": job_id, "label": label}})}
+    return {}
+
+
+@router.get("/api/conception/evaluations")
+async def api_generated_evaluations(request: Request) -> JSONResponse:
+    """Évaluations générées (identifiant + libellé), pour le corrigé détaillé."""
+    evals = await run_in_threadpool(svc.list_generated_evaluations, _base_dir(request))
+    return JSONResponse({"evaluations": evals})
+
+
+@router.get("/api/conception/evaluations/{eval_id}/corrige-detaille")
+async def api_detailed_read(request: Request, eval_id: str) -> JSONResponse:
+    """Code LaTeX existant du corrigé détaillé (éditable) et présence du PDF."""
+    from web.services.correction_service import CorrectionNotFoundError
+
+    try:
+        data = await run_in_threadpool(svc.read_detailed_solution, _base_dir(request), eval_id)
+    except CorrectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/conception/evaluations/{eval_id}/corrige-detaille", status_code=202)
+async def api_detailed_generate(request: Request, eval_id: str, payload: DetailedSolutionRequest) -> JSONResponse:
+    """Rédaction IA + compilation du corrigé détaillé A4 (tâche SSE) ; respecte le verrou « local uniquement »."""
+    from web.services.correction_service import CorrectionNotFoundError
+
+    base = _base_dir(request)
+    privacy_state = request.app.state.privacy_state
+    options = {
+        "eval_id": eval_id,
+        "engine": payload.engine,
+        "detail_level": payload.detail_level,
+        "custom_instructions": payload.custom_instructions,
+    }
+    try:
+        await run_in_threadpool(svc.check_detailed_solution_request, base, privacy_state, **options)
+    except svc.AIRemoteBlockedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CorrectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+    job_id = request.app.state.job_manager.submit(
+        svc.generate_detailed_solution_job,
+        base,
+        privacy_state,
+        label=DETAILED_LABEL,
+        include_tips=payload.include_tips,
+        explain_distractors=payload.explain_distractors,
+        **options,
+    )
+    return JSONResponse({"job_id": job_id}, status_code=202, headers=_job_headers(request, job_id, DETAILED_LABEL))
+
+
+@router.post("/api/conception/evaluations/{eval_id}/corrige-detaille/recompiler", status_code=202)
+async def api_detailed_recompile(request: Request, eval_id: str, payload: DetailedRecompileRequest) -> JSONResponse:
+    """Recompile le LaTeX édité du corrigé détaillé, sans relancer l'IA."""
+    from web.services.correction_service import CorrectionNotFoundError
+
+    base = _base_dir(request)
+    try:
+        await run_in_threadpool(svc.read_detailed_solution, base, eval_id)
+    except CorrectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+    job_id = request.app.state.job_manager.submit(
+        svc.recompile_detailed_solution_job,
+        base,
+        label=DETAILED_RECOMPILE_LABEL,
+        eval_id=eval_id,
+        tex=payload.tex,
+    )
+    return JSONResponse(
+        {"job_id": job_id}, status_code=202, headers=_job_headers(request, job_id, DETAILED_RECOMPILE_LABEL)
     )

@@ -93,6 +93,14 @@ L'import **copie uniquement** (sans rien supprimer dans la source) et exclut aut
 
 Cliquez sur **Générer** : QCM Studio produit le sujet PDF, le corrigé professeur (`corrige.pdf`), `layout.csv` et `answer_key.json` dans `evaluations/`.
 
+### Corrigé détaillé pour Pronote (IA)
+Sous le panneau de génération, le bloc **📘 Corrigé détaillé Pronote (IA)** rédige un corrigé A4 pédagogique (démarche étape par étape) à déposer sur Pronote, distinct du corrigé professeur :
+- choisissez l'**évaluation** (celle que vous venez de générer est sélectionnée automatiquement), le **moteur IA**, le **niveau de détail** (standard, approfondi, concis), les encadrés « Méthode / Piège », l'explication des mauvais choix QCM et d'éventuelles consignes ;
+- cochez **Enchaîner après « Générer le sujet PDF »** pour lancer le corrigé dès que le sujet est prêt ;
+- le PDF (`corrige_detaille_<classe>_<matière>.pdf`) et son `.tex` sont archivés dans le dossier de l'évaluation ; le **code LaTeX reste modifiable** puis recompilable sans relancer l'IA.
+
+🔒 Seuls les énoncés et réponses attendues partent vers l'IA (aucune donnée d'élève) ; les moteurs distants sont refusés en mode « local uniquement ».
+
 ---
 
 ## 4. Scanner et corriger (`/correction`)

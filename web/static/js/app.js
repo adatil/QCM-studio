@@ -567,11 +567,20 @@
         aiCards: [],
         aiLevel: "",
         aiSubject: "",
+        detBusy: false,
+        detPct: 0,
+        detMessage: "",
+        detEvalId: "",
+        detHasPdf: false,
+        detHasTex: false,
 
         init: function () {
           var self = this;
           document.addEventListener("htmx:afterSwap", function () {
             self.syncChecks();
+          });
+          this.$nextTick(function () {
+            self.detailedLoad();
           });
         },
         noop: function () {},
@@ -1131,6 +1140,10 @@
                   self.genHasSubject = Boolean(result.subject_pdf);
                   self.genHasCorrige = Boolean(result.corrige_pdf);
                   self.genMessage = "Évaluation générée et archivée : " + (result.eval_name || "");
+                  self._detailedSelectEval(self.genEvalId, classe + " · " + (result.eval_name || self.genEvalId));
+                  if (self.genEvalId && self._checked("detAuto")) {
+                    self.generateDetailed();
+                  }
                 } else {
                   self.genMessage = (result.errors && result.errors[0]) || "Échec de la génération LaTeX.";
                 }
@@ -1152,6 +1165,167 @@
               self.genBusy = false;
               self.genMessage = err && err.message ? err.message : "Échec de la génération.";
             });
+        },
+
+        /* ------------------------------------------------ corrigé détaillé (IA) pour Pronote */
+        get detDisabled() {
+          return this.detBusy || !this.detEvalId;
+        },
+        get detLabel() {
+          return this.detBusy ? "Rédaction en cours…" : "✨ Générer le corrigé Pronote";
+        },
+        get detailedPdfUrl() {
+          return this.detEvalId
+            ? "/api/conception/evaluations/" + encodeURIComponent(this.detEvalId) + "/pdf/detaille"
+            : "#";
+        },
+        _detailedApi: function (suffix) {
+          return "/api/conception/evaluations/" + encodeURIComponent(this.detEvalId) + "/corrige-detaille" + (suffix || "");
+        },
+        _detailedSelectEval: function (evalId, label) {
+          var sel = this.$refs.detEval;
+          if (!sel || !evalId) {
+            return;
+          }
+          var exists = Array.prototype.some.call(sel.options, function (opt) {
+            return opt.value === evalId;
+          });
+          if (!exists) {
+            Array.prototype.slice.call(sel.options).forEach(function (opt) {
+              if (!opt.value) {
+                sel.removeChild(opt);
+              }
+            });
+            var opt = document.createElement("option");
+            opt.value = evalId;
+            opt.textContent = label || evalId;
+            sel.insertBefore(opt, sel.firstChild);
+          }
+          sel.value = evalId;
+          this.detailedLoad();
+        },
+        _detailedSetTex: function (tex) {
+          if (this.$refs.detTex) {
+            this.$refs.detTex.value = tex || "";
+          }
+          this.detHasTex = Boolean(tex);
+        },
+        detailedLoad: function () {
+          var self = this;
+          this.detEvalId = (this.$refs.detEval && this.$refs.detEval.value) || "";
+          this.detHasPdf = false;
+          this._detailedSetTex("");
+          if (!this.detEvalId || this.detBusy) {
+            return;
+          }
+          this.detMessage = "";
+          var evalId = this.detEvalId;
+          window
+            .fetch(this._detailedApi(), { credentials: "same-origin", headers: { Accept: "application/json" } })
+            .then(function (resp) {
+              return resp.ok ? resp.json() : null;
+            })
+            .then(function (data) {
+              if (!data || self.detEvalId !== evalId) {
+                return;
+              }
+              self.detHasPdf = Boolean(data.has_pdf);
+              self._detailedSetTex(data.tex || "");
+            })
+            .catch(function () {});
+        },
+        _detailedRun: function (url, payload, startMessage) {
+          var self = this;
+          this.detBusy = true;
+          this.detPct = 5;
+          this.detMessage = startMessage;
+          postJson(url, payload)
+            .then(function (res) {
+              var jobId = res.data && res.data.job_id;
+              document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: jobId, label: "Corrigé détaillé (IA)" } }));
+              var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+              source.addEventListener("progress", function (ev) {
+                try {
+                  var d = JSON.parse(ev.data || "{}");
+                  self.detPct = d.pct || self.detPct;
+                  if (d.message) {
+                    self.detMessage = d.message;
+                  }
+                } catch (e) {}
+              });
+              source.addEventListener("done", function (ev) {
+                source.close();
+                self.detBusy = false;
+                self.detPct = 100;
+                var result = {};
+                try {
+                  result = (JSON.parse(ev.data || "{}").result) || {};
+                } catch (e) {}
+                if (result.ok) {
+                  self.detHasPdf = true;
+                  if (typeof result.tex === "string") {
+                    self._detailedSetTex(result.tex);
+                  }
+                  var missing = (result.missing_qids || []).length;
+                  self.detMessage =
+                    "✅ Corrigé détaillé prêt : " + (result.pdf_name || "") +
+                    (result.engine ? " (" + result.engine + ")" : "") +
+                    (missing ? " — " + missing + " question(s) non détaillée(s) par l'IA" : "");
+                } else {
+                  self.detMessage = (result.errors && result.errors[0]) || "Échec du corrigé détaillé.";
+                }
+              });
+              source.addEventListener("cancelled", function () {
+                source.close();
+                self.detBusy = false;
+                self.detMessage = "Corrigé détaillé annulé.";
+              });
+              source.addEventListener("error", function (ev) {
+                if (!ev.data) {
+                  return;
+                }
+                source.close();
+                self.detBusy = false;
+                try {
+                  self.detMessage = "❌ " + (JSON.parse(ev.data).error || "Erreur du corrigé détaillé.");
+                } catch (e) {
+                  self.detMessage = "❌ Erreur du corrigé détaillé.";
+                }
+              });
+            })
+            .catch(function (err) {
+              self.detBusy = false;
+              self.detMessage = err && err.message ? err.message : "Échec du corrigé détaillé.";
+            });
+        },
+        generateDetailed: function () {
+          if (this.detBusy) {
+            return;
+          }
+          this.detEvalId = (this.$refs.detEval && this.$refs.detEval.value) || this.detEvalId;
+          if (!this.detEvalId) {
+            this.detMessage = "Générez d'abord le sujet PDF de l'évaluation.";
+            return;
+          }
+          var payload = {
+            engine: (this.$refs.detEngine && this.$refs.detEngine.value) || "auto",
+            detail_level: (this.$refs.detLevel && this.$refs.detLevel.value) || "standard",
+            include_tips: this._checked("detTips"),
+            explain_distractors: this._checked("detDistractors"),
+            custom_instructions: ((this.$refs.detCustom && this.$refs.detCustom.value) || "").trim(),
+          };
+          this._detailedRun(this._detailedApi(), payload, "Lancement de la rédaction par l'IA…");
+        },
+        recompileDetailed: function () {
+          if (this.detBusy || !this.detEvalId) {
+            return;
+          }
+          var tex = (this.$refs.detTex && this.$refs.detTex.value) || "";
+          if (!tex.trim()) {
+            this.detMessage = "Le code LaTeX est vide.";
+            return;
+          }
+          this._detailedRun(this._detailedApi("/recompiler"), { tex: tex }, "Compilation du LaTeX édité…");
         },
 
         /* ------------------------------------------------ tirage aléatoire par thèmes */

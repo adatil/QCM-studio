@@ -1023,7 +1023,7 @@ def compile_detailed_solution_tex(base_dir, tex_code, eval_dir, classe, subject)
         with open(tex_file, "w", encoding="utf-8") as f:
             f.write(tex_code)
 
-        cmd = ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "corrige_detaille.tex"]
+        cmd = ["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "corrige_detaille.tex"]
         _rc1, _out1, err1 = run_latex_compilation(cmd, cwd=temp_dir, timeout=PDFLATEX_TIMEOUT_S)
         if "Timeout dépassé" in (err1 or ""):
             raise RuntimeError(

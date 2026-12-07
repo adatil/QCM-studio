@@ -2006,6 +2006,19 @@ th[aria-sort="descending"] .th-sort {
   min-width: 0;
 }
 
+.detailed-panel__editor summary {
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  margin-bottom: var(--space-2);
+}
+
+.detailed-panel__tex {
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  white-space: pre;
+}
+
 .scan-bar {
   display: flex;
   flex-direction: column;

@@ -163,6 +163,77 @@
       <progress class="preview-progress" max="100" :value="genPct" x-show="genBusy"></progress>
       <p class="muted preview-status" x-show="genMessage" x-text="genMessage"></p>
     </div>
+
+    <!-- Corrigé détaillé (IA) prêt à déposer sur Pronote -->
+    <div class="gen-panel detailed-panel">
+      <div class="conception__bar">
+        <h3 class="conception__subheading">📘 Corrigé détaillé Pronote (IA)</h3>
+      </div>
+      <div class="gen-panel__grid">
+        <label class="field">
+          <span class="field__label">Évaluation</span>
+          <select class="input input--sm" x-ref="detEval" @change="detailedLoad">
+            {% for ev in generated_evals %}
+            <option value="{{ ev.id }}">{{ ev.label }}{% if ev.has_detailed %} · corrigé ✓{% endif %}</option>
+            {% else %}
+            <option value="">Aucune évaluation générée</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Moteur IA</span>
+          <select class="input input--sm" x-ref="detEngine">
+            {% if llm_profile and llm_profile.id not in ("ollama", "albert") %}
+            <option value="{{ llm_profile.id }}" selected title="{{ llm_profile.warning }}">{{ llm_profile.badge }} {{ llm_profile.name }} ({{ llm_profile.tier_label }} · moteur actif)</option>
+            {% endif %}
+            <option value="auto"{% if not llm_profile %} selected{% endif %}>Auto (Claude → agy)</option>
+            <option value="ollama"{% if llm_profile and llm_profile.id == "ollama" %} selected{% endif %}>Ollama (100 % local){% if llm_profile and llm_profile.id == "ollama" %} · moteur actif{% endif %}</option>
+            <option value="albert"{% if llm_profile and llm_profile.id == "albert" %} selected{% endif %}>Albert (État){% if llm_profile and llm_profile.id == "albert" %} · moteur actif{% endif %}</option>
+            <option value="claude">Claude (cloud)</option>
+            <option value="agy">agy (cloud)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Niveau de détail</span>
+          <select class="input input--sm" x-ref="detLevel">
+            <option value="standard" selected>Standard (étape par étape)</option>
+            <option value="approfondi">Approfondi (rappels de cours)</option>
+            <option value="concis">Concis (2 à 4 lignes)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Consignes (optionnel)</span>
+          <input type="text" class="input input--sm" maxlength="500" placeholder="ex. insister sur les unités" x-ref="detCustom">
+        </label>
+      </div>
+      <div class="cluster">
+        <label class="check"><input type="checkbox" x-ref="detTips" checked> Encadrés « Méthode / Piège »</label>
+        <label class="check"><input type="checkbox" x-ref="detDistractors"> Expliquer les mauvais choix (QCM)</label>
+        <label class="check" title="Lance le corrigé détaillé dès que le sujet est généré">
+          <input type="checkbox" x-ref="detAuto"> Enchaîner après « Générer le sujet PDF »
+        </label>
+      </div>
+      <div class="cluster">
+        <button type="button" class="btn btn--primary btn--sm" @click="generateDetailed" :disabled="detDisabled"
+                x-text="detLabel">Générer le corrigé Pronote</button>
+        <a class="btn btn--sm btn--ghost" :href="detailedPdfUrl" target="_blank" rel="noopener" x-show="detHasPdf" x-cloak>
+          📘 Ouvrir le corrigé détaillé
+        </a>
+      </div>
+      <p class="muted ai-modal__hint">
+        🔒 Seuls les énoncés et réponses attendues sont envoyés à l'IA, aucune donnée d'élève.
+        Les moteurs distants sont refusés si le verrou « local uniquement » est actif.
+      </p>
+      <progress class="preview-progress" max="100" :value="detPct" x-show="detBusy"></progress>
+      <p class="muted preview-status" x-show="detMessage" x-text="detMessage"></p>
+      <details class="detailed-panel__editor" x-show="detHasTex" x-cloak>
+        <summary>Code LaTeX du corrigé (modifiable, recompilable sans relancer l'IA)</summary>
+        <textarea class="input code-block detailed-panel__tex" rows="16" spellcheck="false" x-ref="detTex"></textarea>
+        <div class="cluster">
+          <button type="button" class="btn btn--sm" @click="recompileDetailed" :disabled="detBusy">🔧 Recompiler le LaTeX édité</button>
+        </div>
+      </details>
+    </div>
   </section>
 
   <!-- Colonne 3 : aperçu PDF -->
