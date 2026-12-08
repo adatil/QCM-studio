@@ -7,13 +7,6 @@ pour la génération à la volée de questions d'automatismes.
 import re
 from fractions import Fraction
 
-try:
-    import sympy as sp
-    _HAS_SYMPY = True
-except ImportError:
-    sp = None
-    _HAS_SYMPY = False
-
 
 def fmt_int(n):
     """Formate un entier avec séparateur de milliers LaTeX si >= 10000."""
@@ -166,7 +159,9 @@ def _normalize_latex_for_eq(s):
 
 def _try_numeric_key(latex_str):
     """Tente d'extraire une clé mathématique canonique via SymPy pour éviter les doublons équivalents."""
-    if not _HAS_SYMPY:
+    try:
+        import sympy as sp
+    except ImportError:
         return None
     s = str(latex_str).strip()
     if any(tok in s for tok in (r"\text", r"\%", ";", "[", "]", "<", ">", r"\leqslant", r"\geqslant", "=")):

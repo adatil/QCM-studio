@@ -11,14 +11,22 @@ import csv
 import logging
 import os
 
-import numpy as np
-
 logger = logging.getLogger(__name__)
 
 from core.evaluation_manager import list_evaluations
-from core.grader import Grader
-from core.name_recognizer import load_students
 from core.session_store import load_scores, scores_json_path
+
+
+def _load_students(path):
+    from core.name_recognizer import load_students
+
+    return load_students(path)
+
+
+def _grader_cls():
+    from core.grader import Grader
+
+    return Grader
 
 
 def _parse_float(val):
@@ -90,11 +98,12 @@ def _read_eval_scores_from_session(eval_dir, students_csv):
 
         roster = {}
         if students_csv and os.path.exists(students_csv):
-            for st in load_students(students_csv):
+            for st in _load_students(students_csv):
                 roster[st["id"]] = (st["nom"], st["prenom"])
 
         seen_sids = set()
         default_gm = 20.0
+        Grader = _grader_cls()
         for sc in all_scores.values():
             sid = str(sc.get("student_id") or "").strip()
             if not sid or sid.upper() == "UNMATCHED" or sid.upper().startswith("ANON"):
@@ -164,7 +173,7 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
     roster = {}
     class_csv = os.path.join(base_dir, "data", "classes", f"{classe}.csv")
     if os.path.exists(class_csv):
-        for st in load_students(class_csv):
+        for st in _load_students(class_csv):
             roster[st["id"]] = {"id": st["id"], "nom": st["nom"], "prenom": st["prenom"]}
 
     eval_entries = []
@@ -197,7 +206,7 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
                 roster[sid]["prenom"] = rec["prenom"]
 
         valid_20 = [r["note_20"] for r in records.values() if r["note_20"] is not None]
-        class_mean_20 = round(float(np.mean(valid_20)), 2) if valid_20 else None
+        class_mean_20 = round(sum(valid_20) / len(valid_20), 2) if valid_20 else None
         grade_max = max((r["grade_max"] for r in records.values()), default=20.0)
 
         eval_id = ev["id"]
@@ -249,7 +258,7 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
                     "remarque": rec["remarque"],
                 })
 
-        mean_20 = round(float(np.mean(notes_20)), 2) if notes_20 else None
+        mean_20 = round(sum(notes_20) / len(notes_20), 2) if notes_20 else None
         trend = None
         if len(notes_20) >= 2:
             trend = round(notes_20[-1] - notes_20[0], 2)
@@ -274,7 +283,7 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
         })
 
     all_student_means = [s["mean_20"] for s in students_out if s["mean_20"] is not None]
-    overall_class_mean = round(float(np.mean(all_student_means)), 2) if all_student_means else None
+    overall_class_mean = round(sum(all_student_means) / len(all_student_means), 2) if all_student_means else None
 
     return {
         "classe": classe,
@@ -287,6 +296,7 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
 
 def export_class_tracking_csv(tracking_data, output_csv_path):
     """Exporte le tableau complet de suivi longitudinal d'une classe en CSV (Excel/LibreOffice)."""
+    Grader = _grader_cls()
     evals = tracking_data.get("evaluations", [])
     students = tracking_data.get("students", [])
 
@@ -332,7 +342,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
     roster = {}
     class_csv = os.path.join(base_dir, "data", "classes", f"{classe}.csv")
     if os.path.exists(class_csv):
-        for st in load_students(class_csv):
+        for st in _load_students(class_csv):
             roster[st["id"]] = f"{st['nom']} {st['prenom']}".strip()
 
     from core.skills import build_skill_resolver
@@ -362,7 +372,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
                 ak = {}
 
         if paths.get("students") and os.path.exists(paths["students"]):
-            for st in load_students(paths["students"]):
+            for st in _load_students(paths["students"]):
                 roster.setdefault(st["id"], f"{st['nom']} {st['prenom']}".strip())
 
         all_scores = store.get("all_scores")
@@ -426,6 +436,9 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
         key=lambda s: roster.get(s, s).lower(),
     )
     student_labels = [roster.get(s, s) for s in active_sids]
+
+    matrix = None
+    import numpy as np
 
     matrix = np.full((len(active_sids), len(skills_list)), np.nan, dtype=float)
     for r_idx, sid in enumerate(active_sids):
