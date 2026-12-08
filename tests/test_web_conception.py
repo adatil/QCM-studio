@@ -1057,6 +1057,52 @@ def test_api_generate_forwards_manual_ab_targets(client, app, monkeypatch):
     assert captured["manual_ab_targets"] == {"nsi-listes": {"nsi-listes-01": "A", "nsi-listes-02": "B"}}
 
 
+def test_generate_evaluation_uses_workspace_banque_and_ab_targets(tmp_path: Path, monkeypatch):
+    """generate_evaluation lit bien workspace/banque/ et inclut A+B, A et B dans les deux versions."""
+    from core.generation import generate_evaluation
+
+    ws = tmp_path / "QCM-Studio"
+    banque = ws / "banque" / "2nde" / "automatismes"
+    banque.mkdir(parents=True)
+    (banque / "calc-test.tex").write_text(
+        "\n".join(
+            f"\\element{{calc-test}}{{\n\\begin{{question}}{{q-{i}}} Q{i} ?\n"
+            "\\begin{choices}\\correctchoice{1}\\wrongchoice{2}\\end{choices}\n\\end{question}\n}"
+            for i in range(1, 5)
+        ),
+        encoding="utf-8",
+    )
+    captured_tex = []
+
+    def fake_compile(cmd, cwd=None, **_kwargs):
+        tex_name = cmd[-1]
+        p = Path(cwd) / tex_name
+        if tex_name == "main.tex":
+            captured_tex.append(p.read_text(encoding="utf-8"))
+        Path(cwd, tex_name.replace(".tex", ".pdf")).write_bytes(b"%PDF-1.4\n")
+        return 0, "", ""
+
+    monkeypatch.setenv("QCM_STUDIO_HOME", str(ws))
+    monkeypatch.setattr("core.generation.run_latex_compilation", fake_compile)
+    res = generate_evaluation(
+        ws,
+        classe="anonyme",
+        level="2nde",
+        subject="automatismes",
+        selected_data=[("calc-test", ["q-1", "q-2", "q-3", "q-4"])],
+        anonymous_mode=True,
+        two_versions=True,
+        manual_ab_targets={"calc-test": {"q-3": "A", "q-4": "B"}},
+    )
+    assert res["ok"] is True
+    tex = captured_tex[0]
+    # q-1 et q-2 (A+B) doivent être dans -A ET dans -B ; q-3 dans -A ; q-4 dans -B
+    assert tex.count("\\begin{question}{q-1}") == 2
+    assert tex.count("\\begin{question}{q-2}") == 2
+    assert tex.count("\\begin{question}{q-3}") == 1
+    assert tex.count("\\begin{question}{q-4}") == 1
+
+
 NEW_BLOCK = (
     "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
     "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"

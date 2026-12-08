@@ -16,7 +16,7 @@ from typing import Any
 
 from core.compiler import extract_latex_errors, run_latex_compilation
 from core.latex_engine import build_monolithic_latex
-from core.paths import app_file, build_tmpdir, questions_dir
+from core.paths import app_file, bank_root, build_tmpdir
 from core.progress import NullProgressReporter, ProgressReporter
 
 __all__ = [
@@ -126,12 +126,11 @@ def generate_evaluation(
     preamble_path = app_file(base, "src", "preamble.tex")
     if not template_path.is_file() or not preamble_path.is_file():
         raise GenerationError("Gabarit LaTeX (main.template.tex / src/preamble.tex) introuvable.")
-    # Racine contenant src/questions : base (historique, tests) ou le code de l'application
-    bank_base = questions_dir(base).parent.parent
+    banque_path = bank_root(base)
 
     def _build_tex(*, is_solution: bool) -> str:
         return build_monolithic_latex(
-            str(bank_base),
+            str(base),
             str(template_path),
             str(preamble_path),
             level,
@@ -152,6 +151,7 @@ def generate_evaluation(
             split_manual_ab=bool(split_manual_ab),
             manual_ab_targets=manual_ab_targets,
             students_csv=str(students) if students is not None else None,
+            banque_dir=str(banque_path),
         )
 
     rep.update(10, "Préparation du source LaTeX du sujet…")
