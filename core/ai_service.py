@@ -701,11 +701,13 @@ def validate_questions_sandbox(base_dir, latex_content, theme_name, short_answer
     latex_content = sanitize_latex_code(latex_content)
     tmp_dir = tempfile.mkdtemp(prefix="amc_validate_")
     base_dir_abs = os.path.abspath(base_dir)
-    from core.compiler import link_or_copy_dir, run_latex_compilation
+    from pathlib import Path
+
+    from core.compiler import run_latex_compilation
+    from core.generation import link_project_dirs
 
     try:
-        link_or_copy_dir(os.path.join(base_dir_abs, "core"), os.path.join(tmp_dir, "core"))
-        link_or_copy_dir(os.path.join(base_dir_abs, "src"), os.path.join(tmp_dir, "src"))
+        link_project_dirs(Path(base_dir_abs), Path(tmp_dir))
 
         with open(os.path.join(tmp_dir, "students.csv"), "w", encoding="utf-8") as f:
             f.write("id,nom,prenom\n1,TEST,VALIDATION\n")
@@ -875,14 +877,17 @@ def render_cards_to_images(base_dir, cards, dpi=130):
     tmp_dir = tempfile.mkdtemp(prefix="amc_render_cards_")
     base_dir_abs = os.path.abspath(base_dir)
 
-    from core.compiler import link_or_copy_dir, run_latex_compilation
+    from pathlib import Path
+
+    from core.compiler import run_latex_compilation
+    from core.generation import link_project_dirs
+    from core.paths import app_file
 
     try:
-        # Liens symboliques (ou copie sous Windows) vers core et src pour que preamble.tex trouve tout
-        link_or_copy_dir(os.path.join(base_dir_abs, "core"), os.path.join(tmp_dir, "core"))
-        link_or_copy_dir(os.path.join(base_dir_abs, "src"), os.path.join(tmp_dir, "src"))
+        # Liens symboliques (ou copie minimale sous Windows) vers core et src
+        link_project_dirs(Path(base_dir_abs), Path(tmp_dir))
 
-        preamble_path = os.path.join(base_dir_abs, "src", "preamble.tex").replace("\\", "/")
+        preamble_path = app_file(base_dir_abs, "src", "preamble.tex").as_posix()
         png_results = []
 
         for idx, card in enumerate(cards):
