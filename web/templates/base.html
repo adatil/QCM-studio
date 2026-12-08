@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>
-  <title>{% block title %}{{ page_title | default("AMC Studio") }} · AMC Studio{% endblock %}</title>
+  <title>{% block title %}{{ page_title | default("QCM Studio") }} · QCM Studio{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/components.css">
@@ -22,7 +22,7 @@
 <body x-data="amcApp" hx-ext="sse">
   <div class="app-shell">
     <nav class="rail" aria-label="Navigation principale">
-      <a class="rail__brand" href="/conception" title="AMC Studio">AMC</a>
+      <a class="rail__brand" href="/conception" title="QCM Studio">QCM</a>
       {% for slug, label, icon, _desc in nav_items | default([]) %}
       <a class="rail__link" href="/{{ slug }}" title="{{ label }}" aria-label="{{ label }}"
          {% if active == slug %}aria-current="page"{% endif %}>
@@ -49,7 +49,7 @@
     </nav>
 
     <header class="topbar">
-      <h1 class="topbar__title">{{ page_title | default("AMC Studio") }}</h1>
+      <h1 class="topbar__title">{{ page_title | default("QCM Studio") }}</h1>
       <div class="topbar__spacer"></div>
       <span class="topbar__hint muted"><kbd>Ctrl</kbd> + <kbd>K</kbd></span>
       <div class="topbar__actions">

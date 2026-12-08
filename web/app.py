@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fabrique de l'application FastAPI d'AMC Studio (interface Web locale)."""
+"""Fabrique de l'application FastAPI de QCM Studio (interface Web locale)."""
 
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def create_app(
                 shutil.rmtree(preview_root, ignore_errors=True)
 
     app = FastAPI(
-        title="AMC Studio",
+        title="QCM Studio",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
