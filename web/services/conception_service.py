@@ -17,6 +17,7 @@ import re
 import shutil
 import threading
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 from typing import Any
@@ -832,6 +833,20 @@ def pick_random_questions(
 # --------------------------------------------------------------------------- générateur IA de questions
 
 
+def _normalize_ai_theme(value: Any) -> str:
+    """Convertit un libellé de thème saisi à la main (« calcul littéral ») en nom de fichier sûr."""
+    if not isinstance(value, str):
+        raise ConceptionError("Thème invalide.")
+    raw = value.strip()
+    if ".." in raw or "/" in raw or "\\" in raw:
+        raise ConceptionError("Thème invalide.")
+    if raw.lower().endswith(".tex"):
+        raw = raw[:-4]
+    ascii_text = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^A-Za-z0-9-]+", "-", ascii_text.lower()).strip("-")
+    return _validate_name(slug, "Thème")
+
+
 def check_ai_request(
     base_dir: Path,
     privacy_state: Any,
@@ -848,7 +863,7 @@ def check_ai_request(
     un moteur distant est demandé alors que le verrou « local uniquement » est actif."""
     fmt = _normalize_format(answer_format)
     _subject_dir(base_dir, level, subject)
-    _validate_name(theme, "Thème")
+    clean_theme = _normalize_ai_theme(theme)
     clean_topic = " ".join(str(topic or "").split())
     if not clean_topic or len(clean_topic) > AI_TOPIC_MAX:
         raise ConceptionError(f"Sujet / notion requis ({AI_TOPIC_MAX} caractères maximum).")
@@ -865,7 +880,7 @@ def check_ai_request(
         raise ConceptionError(
             f"{llm.get_profile(eng).name} n'est pas le moteur IA actif : configurez-le dans Paramètres."
         )
-    return {"topic": clean_topic, "format": fmt, "engine": eng, "count": count}
+    return {"topic": clean_topic, "theme": clean_theme, "format": fmt, "engine": eng, "count": count}
 
 
 def active_llm_profile() -> dict[str, Any] | None:
@@ -962,7 +977,7 @@ def generate_ai_questions_job(
         answer_format=answer_format,
         engine=engine,
     )
-    fmt, eng = req["format"], req["engine"]
+    fmt, eng, theme = req["format"], req["engine"], req["theme"]
     theme_path = _subject_dir(base, level, subject) / f"{theme}.tex"
     target = str(theme_path) if theme_path.is_file() else ""
 

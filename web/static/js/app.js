@@ -1443,11 +1443,25 @@
             return;
           }
           var count = parseInt((this.$refs.aiCount && this.$refs.aiCount.value) || "3", 10);
+          var rawTheme = ((this.$refs.aiTheme && this.$refs.aiTheme.value) || "").trim();
+          var cleanTheme = rawTheme;
+          if (rawTheme && rawTheme.indexOf("..") === -1 && rawTheme.indexOf("/") === -1 && rawTheme.indexOf("\\") === -1) {
+            cleanTheme = rawTheme
+              .replace(/\.tex$/i, "")
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9-]+/g, "-")
+              .replace(/^-+|-+$/g, "");
+            if (this.$refs.aiTheme && cleanTheme) {
+              this.$refs.aiTheme.value = cleanTheme;
+            }
+          }
           var payload = {
             topic: ((this.$refs.aiTopic && this.$refs.aiTopic.value) || "").trim(),
             level: this._formValue("level", ""),
             subject: this._formValue("subject", ""),
-            theme: ((this.$refs.aiTheme && this.$refs.aiTheme.value) || "").trim(),
+            theme: cleanTheme,
             count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), 50),
             answer_format: (this.$refs.aiFormat && this.$refs.aiFormat.value) || "qcm",
             engine: (this.$refs.aiEngine && this.$refs.aiEngine.value) || "auto",

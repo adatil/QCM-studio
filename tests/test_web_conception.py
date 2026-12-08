@@ -970,6 +970,20 @@ def test_api_ai_generate_batches_large_count(client, app, monkeypatch):
     assert len(calls) == 3
 
 
+def test_api_ai_generate_normalizes_theme_label(client, app, monkeypatch):
+    monkeypatch.setattr(svc, "_run_ollama_generation", lambda prompt, timeout=0: (
+        "\\element{calcul-litteral}{\\begin{question}{calc-lit-1} Développer $(x+1)^2$.\n"
+        "\\begin{choices}\\correctchoice{$x^2+2x+1$}\\wrongchoice{$x^2+1$}\\end{choices}\\end{question}}"
+    ))
+    result = _run_job(
+        client,
+        app,
+        {**AI_REQUEST, "theme": "Calcul littéral", "count": 1, "engine": "ollama", "validate_latex": False},
+    )
+    assert result["ok"] is True
+    assert result["cards"][0]["theme"] == "calcul-litteral"
+
+
 NEW_BLOCK = (
     "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
     "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"
