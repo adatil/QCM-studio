@@ -892,7 +892,8 @@ def render_cards_to_images(base_dir, cards, dpi=130):
 
             doc_tex = f"""\\documentclass[preview,border=14pt,varwidth=180mm]{{standalone}}
 \\input{{{preamble_path}}}
-\\usepackage[box,completemulti,correc]{{automultiplechoice}}
+\\usepackage{{core/qcm_engine}}
+\\setProfessorSolution
 \\setupAMCShared
 {block}
 \\begin{{document}}

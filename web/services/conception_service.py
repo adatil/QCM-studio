@@ -25,6 +25,7 @@ from core import llm_openai_compat as llm
 from core.compiler import PDFLATEX_TIMEOUT_S, extract_latex_errors, run_latex_compilation
 from core.generation import GenerationError, generate_evaluation, link_project_dirs
 from core.generators import get_template_by_id, get_templates, is_dynamic_qid
+from core.paths import app_file, resolve_paths
 from core.latex_engine import (
     build_monolithic_latex,
     escape_latex,
@@ -370,9 +371,10 @@ def _build_minimal_document(
             r"\usepackage[T1]{fontenc}",
             r"\usepackage{amsmath,amssymb}",
         ]
-    if "automultiplechoice" not in preamble_text:
-        options = "francais,bloc" + (",corrige" if is_solution else "")
-        lines.append(rf"\usepackage[{options}]{{automultiplechoice}}")
+    if "qcm_engine" not in preamble_text and "automultiplechoice" not in preamble_text:
+        lines.append(r"\usepackage{core/qcm_engine}")
+        if is_solution:
+            lines.append(r"\setProfessorSolution")
     if "multicol" not in preamble_text:
         lines.append(r"\usepackage{multicol}")
     if "geometry" not in preamble_text:
@@ -418,8 +420,13 @@ def _build_document(
     is_solution: bool,
 ) -> tuple[str, str]:
     """Renvoie ``(source LaTeX, mode)`` ; mode ``amc`` (gabarit du projet) ou ``minimal``."""
-    template_path = base / "main.template.tex"
-    preamble_path = base / "src" / "preamble.tex"
+    paths = resolve_paths()
+    if base.resolve() in (paths.workspace, paths.app):
+        template_path = app_file(base, "main.template.tex")
+        preamble_path = app_file(base, "src", "preamble.tex")
+    else:
+        template_path = base / "main.template.tex"
+        preamble_path = base / "src" / "preamble.tex"
     if template_path.is_file() and preamble_path.is_file():
         tex = build_monolithic_latex(
             str(base),
@@ -439,6 +446,7 @@ def _build_document(
             anonymous_mode=True,
             anonymous_copies=1,
             short_answer_mode=fmt == "short",
+            banque_dir=str(_questions_root(base)),
         )
         return tex, "amc"
     preamble = preamble_path if preamble_path.is_file() else None

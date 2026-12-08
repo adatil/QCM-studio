@@ -322,11 +322,40 @@ def test_compile_preview_minimal_document_and_webp(bank, preview_dir, fake_latex
     assert reporter.updates[-1][0] == 100
 
     tex = fake_latex[0]["tex"]
-    assert "automultiplechoice" in tex
+    assert "core/qcm_engine" in tex
+    non_comment = "\n".join(line for line in tex.splitlines() if not line.lstrip().startswith("%"))
+    assert "automultiplechoice" not in non_comment
     assert "\\element{nsi-listes}" in tex and "\\element{nsi-web}" in tex
     assert "nsi-listes-03" not in tex
     assert "\\begin{multicols}{2}" in tex
     assert _snapshot(bank) == before, "la banque src/ ne doit jamais être modifiée"
+
+
+def test_compile_preview_separated_workspace_uses_app_template(tmp_path: Path, monkeypatch, preview_dir, fake_latex):
+    """En mode portable/séparé (workspace != app), l'aperçu retrouve main.template.tex via app_file."""
+    ws = tmp_path / "workspace"
+    banque = ws / "banque" / "1ere" / "nsi"
+    banque.mkdir(parents=True)
+    (banque / "nsi-demo.tex").write_text(
+        "\\element{nsi-demo}{\n\\begin{question}{demo1} Question ?\n"
+        "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\n\\end{question}\n}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("QCM_STUDIO_HOME", str(ws))
+    result = svc.compile_preview_pdf(
+        FakeReporter(),
+        ws,
+        preview_dir,
+        "1ere",
+        "nsi",
+        [{"theme": "nsi-demo", "id": "demo1"}],
+    )
+    assert result["ok"] is True
+    assert result["mode"] == "amc"
+    tex = fake_latex[0]["tex"]
+    assert "core/qcm_engine" in tex
+    non_comment = "\n".join(line for line in tex.splitlines() if not line.lstrip().startswith("%"))
+    assert "automultiplechoice" not in non_comment
 
 
 def test_compile_preview_is_cached_by_content(bank, preview_dir, fake_latex):
