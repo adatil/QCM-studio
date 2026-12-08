@@ -989,7 +989,10 @@ def generate_ai_questions_job(
             raise AIRemoteBlockedError(str(exc)) from exc
 
     existing = ai_service.get_all_existing_ids(str(base))
+    base_start_num = ai_service.get_next_available_id_number(target, theme) if target else 1
     parsed: list[dict[str, Any]] = []
+    generated_summaries: list[str] = []
+    seen_statements: set[str] = set()
     engine_info = eng
     target_count = req["count"]
     max_batches = max(1, (target_count + AI_BATCH_SIZE - 1) // AI_BATCH_SIZE + 1)
@@ -1005,7 +1008,15 @@ def generate_ai_questions_job(
             else eng
         )
         prompt = ai_service.build_generation_prompt(
-            req["topic"], level, subject, theme, batch_count, target_path=target, question_format=fmt
+            req["topic"],
+            level,
+            subject,
+            theme,
+            batch_count,
+            target_path=target,
+            question_format=fmt,
+            start_num_override=base_start_num + len(parsed),
+            already_generated=generated_summaries,
         )
 
         reporter.update(
@@ -1054,9 +1065,23 @@ def generate_ai_questions_job(
         batch_cards = ai_service.parse_questions_into_cards(latex, theme, existing)[:remaining]
         if not batch_cards:
             break
+        added_in_batch = 0
         for card in batch_cards:
+            stmt_plain = re.sub(r"\s+", " ", latex_to_plain_display(card.get("statement", ""))).strip()
+            stmt_key = stmt_plain.lower()
+            if stmt_key and stmt_key in seen_statements:
+                continue
+            if stmt_key:
+                seen_statements.add(stmt_key)
             existing.add(card["qid"])
-        parsed.extend(batch_cards)
+            parsed.append(card)
+            added_in_batch += 1
+            snippet = stmt_plain[:87] + "…" if len(stmt_plain) > 90 else stmt_plain
+            generated_summaries.append(f"{card['qid']}: {snippet}")
+            if len(parsed) >= target_count:
+                break
+        if added_in_batch == 0:
+            break
 
     if reporter.cancelled():
         return {"ok": False, "cards": [], "engine": engine_info, "errors": ["Annulé"]}

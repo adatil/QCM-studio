@@ -984,6 +984,30 @@ def test_api_ai_generate_normalizes_theme_label(client, app, monkeypatch):
     assert result["cards"][0]["theme"] == "calcul-litteral"
 
 
+def test_api_ai_generate_passes_existing_and_previous_batches(client, app, monkeypatch):
+    prompts = []
+
+    def fake_ollama(prompt, timeout=0):
+        idx = len(prompts)
+        prompts.append(prompt)
+        return "\n".join(
+            f"\\element{{nsi-listes}}{{\\begin{{question}}{{nsi-listes-lot-{idx}-{i}}} Question lot {idx} num {i} ? "
+            "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}}"
+            for i in range(6)
+        )
+
+    monkeypatch.setattr(svc, "_run_ollama_generation", fake_ollama)
+    result = _run_job(client, app, {**AI_REQUEST, "count": 12, "engine": "ollama", "validate_latex": False})
+    assert result["ok"] is True
+    assert len(result["cards"]) == 12
+    assert len(prompts) == 2
+    # Le lot 1 voit déjà les questions de nsi-listes.tex dans la bibliothèque
+    assert "QUESTIONS DÉJÀ PRÉSENTES" in prompts[0]
+    assert "nsi-listes-01" in prompts[0]
+    # Le lot 2 voit en plus les questions générées au lot 1
+    assert "Question lot 0 num 0" in prompts[1]
+
+
 NEW_BLOCK = (
     "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
     "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"

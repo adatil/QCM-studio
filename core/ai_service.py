@@ -484,10 +484,66 @@ def get_pedagogical_guidelines(level, subject, question_format="qcm"):
     return "\n\n".join(guidelines)
 
 
-def build_generation_prompt(topic, level, subject, theme_name, count, target_path="", existing_ids=None, doc_context="", custom_instructions="", question_format="qcm"):
-    """Construit un prompt complet conforme à CLAUDE.md avec numérotation prédictive."""
+def _summarize_existing_questions(target_path, max_items=40):
+    """Extrait un résumé compact (id, compétence, début d'énoncé) des questions déjà présentes dans target_path."""
+    if not target_path or not os.path.isfile(target_path):
+        return []
+    try:
+        with open(target_path, encoding="utf-8", errors="ignore") as f:
+            content = f.read()
+    except OSError:
+        return []
+
+    summaries = []
+    pattern = re.compile(
+        r"\\begin\{question(?:mult)?\}\{([^}]+)\}(.*?)(?:\\begin\{choices\}|\\reponsecourte|\\end\{question)",
+        re.DOTALL,
+    )
+    for m in pattern.finditer(content):
+        qid = m.group(1).strip()
+        body = m.group(2)
+        skill_m = re.search(r"%\s*skill:\s*(.+)", body)
+        skill = f"[{skill_m.group(1).strip()}] " if skill_m else ""
+        text_lines = [ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("%")]
+        snippet = re.sub(r"\s+", " ", " ".join(text_lines)).strip()
+        if len(snippet) > 90:
+            snippet = snippet[:87] + "…"
+        summaries.append(f"{qid}: {skill}{snippet}")
+    if len(summaries) > max_items:
+        # Garder un échantillon réparti + les plus récentes pour couvrir toute la variété existante
+        step = max(1, len(summaries) // (max_items // 2))
+        head = summaries[::step][: max_items // 2]
+        tail = summaries[-(max_items - len(head)) :]
+        seen = set()
+        merged = []
+        for item in head + tail:
+            if item not in seen:
+                seen.add(item)
+                merged.append(item)
+        return merged[:max_items]
+    return summaries
+
+
+def build_generation_prompt(
+    topic,
+    level,
+    subject,
+    theme_name,
+    count,
+    target_path="",
+    existing_ids=None,
+    doc_context="",
+    custom_instructions="",
+    question_format="qcm",
+    start_num_override=None,
+    already_generated=None,
+):
+    """Construit un prompt complet conforme à CLAUDE.md avec numérotation prédictive et conscience de l'existant."""
     ascii_prefix = sanitize_theme_name(theme_name)
-    start_num = get_next_available_id_number(target_path, theme_name) if target_path else 1
+    if start_num_override is not None:
+        start_num = int(start_num_override)
+    else:
+        start_num = get_next_available_id_number(target_path, theme_name) if target_path else 1
 
     pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format)
     pedagogical_section = f"\nCONTRAINTES OFFICIELLES DU PROGRAMME ({level} - {subject}) :\n{pedagogical}\n" if pedagogical else ""
@@ -503,7 +559,21 @@ Génère une série variée où chaque question teste un aspect ou une sous-comp
         focus_block = f"""
 OBJECTIF PÉDAGOGIQUE : ENTRAÎNEMENT CIBLÉ SUR LE THÈME SPÉCIFIQUE "{topic}"
 Toutes les {count} questions doivent impérativement porter sur ce thème précis afin de permettre à l'enseignant de faire travailler spécifiquement cette notion avec ses élèves.
-Veille à varier les valeurs numériques, les cas particuliers, les niveaux de difficulté (direct, avec piège, calcul inverse) et les contextes, tout en restant strictement dans le champ de "{topic}".
+Chaque question de cette série doit aborder un angle, une structure ou une sous-compétence différente des autres (ne pas répéter deux fois le même patron avec juste d'autres chiffres).
+Veille à varier les valeurs numériques, les cas particuliers, les niveaux de difficulté (direct, avec piège, calcul inverse, modélisation) et les contextes, tout en restant strictement dans le champ de "{topic}".
+"""
+
+    existing_summaries = _summarize_existing_questions(target_path, max_items=35)
+    if already_generated:
+        for item in already_generated[-25:]:
+            if item not in existing_summaries:
+                existing_summaries.append(item)
+    existing_section = ""
+    if existing_summaries:
+        bullets = "\n".join(f"- {s}" for s in existing_summaries[-50:])
+        existing_section = f"""
+QUESTIONS DÉJÀ PRÉSENTES DANS LA BIBLIOTHÈQUE / LOTS PRÉCÉDENTS (NE PAS REPRODUIRE, PROPOSER DES ANGLES ET FORMES INÉDITS) :
+{bullets}
 """
 
     doc_section = ""
@@ -528,7 +598,7 @@ NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
 Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).
 Ne JAMAIS utiliser d'underscore '_' dans les IDs (tirets uniquement).
 
-{focus_block}{pedagogical_section}{instructions_section}{doc_section}
+{focus_block}{pedagogical_section}{existing_section}{instructions_section}{doc_section}
 RÈGLES DE FORMAT STRICTES (RÉPONSES COURTES - CONVENTIONS DU PROJET) :
 1. RÈGLE D'OR DE MISE EN PAGE :
    Le bloc \\begin{{question}} DOIT IMPÉRATIVEMENT être sur une nouvelle ligne après l'ouverture de l'élément :
@@ -551,7 +621,7 @@ NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
 Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).
 Ne JAMAIS utiliser d'underscore '_' dans les IDs (tirets uniquement).
 
-{focus_block}{pedagogical_section}{instructions_section}{doc_section}
+{focus_block}{pedagogical_section}{existing_section}{instructions_section}{doc_section}
 RÈGLES DE FORMAT STRICTES (NON NÉGOCIABLES - CONVENTIONS DU PROJET) :
 1. RÈGLE D'OR DE MISE EN PAGE :
    Le bloc \\begin{{question}} (ou \\begin{{questionmult}}) DOIT IMPÉRATIVEMENT être sur une nouvelle ligne après l'ouverture de l'élément :
