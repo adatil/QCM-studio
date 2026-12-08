@@ -1015,11 +1015,16 @@ def generate_ai_questions_job(
         stop_hb = threading.Event()
         started_at = time.monotonic()
 
-        def _heartbeat(lbl: str = batch_label, base_pct: int = min(50, 15 + int(35 * len(parsed) / max(target_count, 1)))) -> None:
-            while not stop_hb.wait(2.0):
+        def _heartbeat(
+            lbl: str = batch_label,
+            base_pct: int = min(50, 15 + int(35 * len(parsed) / max(target_count, 1))),
+            ev: threading.Event = stop_hb,
+            t0: float = started_at,
+        ) -> None:
+            while not ev.wait(2.0):
                 if reporter.cancelled():
                     break
-                elapsed = int(time.monotonic() - started_at)
+                elapsed = int(time.monotonic() - t0)
                 pct = min(58, base_pct + elapsed // 3)
                 reporter.update(pct, f"Génération IA en cours ({lbl})… {elapsed}s")
 
