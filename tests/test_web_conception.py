@@ -944,11 +944,30 @@ def test_api_ai_generate_respects_local_only(app, client, fake_ai, monkeypatch):
 
 
 def test_api_ai_generate_validation(client):
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "count": 7}).status_code == 422
+    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "count": 51}).status_code == 422
     assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "engine": "gpt"}).status_code == 422
     assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "topic": ""}).status_code == 422
     assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "theme": "../x"}).status_code == 400
     assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "level": ".."}).status_code == 400
+
+
+def test_api_ai_generate_batches_large_count(client, app, monkeypatch):
+    calls = []
+
+    def fake_ollama(prompt, timeout=0):
+        idx = len(calls)
+        calls.append(prompt)
+        return "\n".join(
+            f"\\element{{nsi-listes}}{{\\begin{{question}}{{nsi-listes-gen-{idx}-{i}}} Q{idx}-{i} ? "
+            "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}}"
+            for i in range(6)
+        )
+
+    monkeypatch.setattr(svc, "_run_ollama_generation", fake_ollama)
+    result = _run_job(client, app, {**AI_REQUEST, "count": 15, "engine": "ollama", "validate_latex": False})
+    assert result["ok"] is True
+    assert len(result["cards"]) == 15
+    assert len(calls) == 3
 
 
 NEW_BLOCK = (

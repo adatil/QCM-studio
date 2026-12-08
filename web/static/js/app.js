@@ -1448,7 +1448,7 @@
             level: this._formValue("level", ""),
             subject: this._formValue("subject", ""),
             theme: ((this.$refs.aiTheme && this.$refs.aiTheme.value) || "").trim(),
-            count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), 6),
+            count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), 50),
             answer_format: (this.$refs.aiFormat && this.$refs.aiFormat.value) || "qcm",
             engine: (this.$refs.aiEngine && this.$refs.aiEngine.value) || "auto",
           };
@@ -1554,21 +1554,27 @@
               card.saving = false;
             });
         },
-        _refreshBank: function (theme, created) {
+        _refreshBank: function (theme, _created) {
           if (this.aiLevel !== this._formValue("level", "") || this.aiSubject !== this._formValue("subject", "")) {
             return;
           }
-          if (created && window.htmx) {
-            window.htmx.ajax("GET", "/api/conception/themes", {
-              target: "#themes-list",
-              values: { level: this.aiLevel, subject: this.aiSubject },
-            });
+          if (!window.htmx) {
             return;
           }
-          var radio = document.querySelector("#themes-list input[name='theme']:checked");
-          if (radio && radio.value === theme) {
-            radio.dispatchEvent(new window.Event("change", { bubbles: true }));
-          }
+          var req = window.htmx.ajax("GET", "/api/conception/themes", {
+            target: "#themes-list",
+            values: { level: this.aiLevel, subject: this.aiSubject },
+          });
+          Promise.resolve(req).then(function () {
+            var radios = document.querySelectorAll("#themes-list input[name='theme']");
+            for (var i = 0; i < radios.length; i += 1) {
+              if (radios[i].value === theme) {
+                radios[i].checked = true;
+                radios[i].dispatchEvent(new window.Event("change", { bubbles: true }));
+                break;
+              }
+            }
+          });
         },
       };
     });

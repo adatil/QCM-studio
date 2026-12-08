@@ -74,7 +74,8 @@ MAX_DRAW_THEMES = 100
 AI_REMOTE_ENGINES = frozenset({"auto", "claude", "agy", "albert", "mistral", "openai", "custom"})
 AI_LOCAL_ENGINES = frozenset({"ollama", "lmstudio"})
 AI_ENGINES = AI_REMOTE_ENGINES | AI_LOCAL_ENGINES
-AI_MAX_COUNT = 6
+AI_MAX_COUNT = 50
+AI_BATCH_SIZE = 10
 AI_TOPIC_MAX = 300
 AI_TIMEOUT_S = 180
 AI_BLOCK_MAX = 20000
@@ -966,60 +967,89 @@ def generate_ai_questions_job(
     target = str(theme_path) if theme_path.is_file() else ""
 
     reporter.update(5, "Préparation du prompt…")
-    prompt = ai_service.build_generation_prompt(
-        req["topic"], level, subject, theme, req["count"], target_path=target, question_format=fmt
-    )
     if eng in AI_REMOTE_ENGINES and privacy_state is not None:
         try:
             privacy_state.record_call(eng, "Conception · génération de questions")
         except RuntimeError as exc:
             raise AIRemoteBlockedError(str(exc)) from exc
 
-    reporter.update(15, f"Génération IA en cours ({eng})…")
-    stop_hb = threading.Event()
-    started_at = time.monotonic()
+    existing = ai_service.get_all_existing_ids(str(base))
+    parsed: list[dict[str, Any]] = []
+    engine_info = eng
+    target_count = req["count"]
+    max_batches = max(1, (target_count + AI_BATCH_SIZE - 1) // AI_BATCH_SIZE + 1)
 
-    def _heartbeat() -> None:
-        while not stop_hb.wait(2.0):
-            if reporter.cancelled():
-                break
-            elapsed = int(time.monotonic() - started_at)
-            pct = min(55, 15 + elapsed // 2)
-            reporter.update(pct, f"Génération IA en cours ({eng})… {elapsed}s")
+    for batch_idx in range(max_batches):
+        remaining = target_count - len(parsed)
+        if remaining <= 0 or reporter.cancelled():
+            break
+        batch_count = min(AI_BATCH_SIZE, remaining)
+        batch_label = (
+            f"lot {batch_idx + 1} ({len(parsed)}/{target_count})"
+            if target_count > AI_BATCH_SIZE
+            else eng
+        )
+        prompt = ai_service.build_generation_prompt(
+            req["topic"], level, subject, theme, batch_count, target_path=target, question_format=fmt
+        )
 
-    hb_thread = threading.Thread(target=_heartbeat, daemon=True)
-    hb_thread.start()
-    try:
-        if eng == "ollama":
-            raw, engine_info = _run_ollama_generation(prompt), "Ollama (local)"
-        else:
-            # Albert historique (hors profil actif) : modèle rapide imposé ; profil actif → son modèle
-            legacy_albert = eng == "albert" and llm.active_profile_id() != "albert"
-            result = ai_service.run_unified_ai_generation(
-                prompt,
-                engine=eng,
-                agy_model="openweight-medium" if legacy_albert else None,
-                timeout_seconds=AI_TIMEOUT_S,
-                on_status_callback=lambda message: reporter.log(str(message)),
-            )
-            raw, engine_info = (result[0], str(result[1])) if isinstance(result, tuple) else (result, eng)
-    finally:
-        stop_hb.set()
-        hb_thread.join(timeout=1.0)
+        reporter.update(
+            min(55, 15 + int(40 * len(parsed) / max(target_count, 1))),
+            f"Génération IA en cours ({batch_label})…",
+        )
+        stop_hb = threading.Event()
+        started_at = time.monotonic()
+
+        def _heartbeat(lbl: str = batch_label, base_pct: int = min(50, 15 + int(35 * len(parsed) / max(target_count, 1)))) -> None:
+            while not stop_hb.wait(2.0):
+                if reporter.cancelled():
+                    break
+                elapsed = int(time.monotonic() - started_at)
+                pct = min(58, base_pct + elapsed // 3)
+                reporter.update(pct, f"Génération IA en cours ({lbl})… {elapsed}s")
+
+        hb_thread = threading.Thread(target=_heartbeat, daemon=True)
+        hb_thread.start()
+        try:
+            if eng == "ollama":
+                raw, engine_info = _run_ollama_generation(prompt), "Ollama (local)"
+            else:
+                # Albert historique (hors profil actif) : modèle rapide imposé ; profil actif → son modèle
+                legacy_albert = eng == "albert" and llm.active_profile_id() != "albert"
+                result = ai_service.run_unified_ai_generation(
+                    prompt,
+                    engine=eng,
+                    agy_model="openweight-medium" if legacy_albert else None,
+                    timeout_seconds=AI_TIMEOUT_S,
+                    on_status_callback=lambda message: reporter.log(str(message)),
+                )
+                raw, engine_info = (result[0], str(result[1])) if isinstance(result, tuple) else (result, eng)
+        finally:
+            stop_hb.set()
+            hb_thread.join(timeout=1.0)
+        if reporter.cancelled():
+            return {"ok": False, "cards": [], "engine": engine_info, "errors": ["Annulé"]}
+
+        latex = ai_service.sanitize_latex_code(str(raw or ""))
+        batch_cards = ai_service.parse_questions_into_cards(latex, theme, existing)[:remaining]
+        if not batch_cards:
+            break
+        for card in batch_cards:
+            existing.add(card["qid"])
+        parsed.extend(batch_cards)
+
     if reporter.cancelled():
         return {"ok": False, "cards": [], "engine": engine_info, "errors": ["Annulé"]}
 
     reporter.update(60, "Analyse des questions générées…")
-    latex = ai_service.sanitize_latex_code(str(raw or ""))
-    existing = ai_service.get_all_existing_ids(str(base))
-    parsed = ai_service.parse_questions_into_cards(latex, theme, existing)[: req["count"]]
+    parsed = parsed[:target_count]
     from core.compiler import find_pdflatex
 
     can_sandbox = (
         validate
         and find_pdflatex() is not None
-        and (base / "src" / "preamble.tex").is_file()
-        and (base / "core").is_dir()
+        and app_file(base, "src", "preamble.tex").is_file()
+        and app_file(base, "core").is_dir()
     )
     cards = []
     for index, card in enumerate(parsed):
