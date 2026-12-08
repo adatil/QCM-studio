@@ -73,16 +73,15 @@ jobs:
           $env:UV_LINK_MODE = "copy"
           uv pip install --python $pyExe --system --break-system-packages --no-cache -r requirements.txt
 
-          # Alléger python/ : supprimer les suites de tests, caches et données d'exemple
+          # Alléger python/ : supprimer les suites de tests et données d'exemple (conserver .pyc pour démarrage rapide)
           $pyRoot = Join-Path $stage "python"
           foreach ($rel in @("Lib\test", "Lib\idlelib", "Lib\tkinter", "Lib\turtledemo", "Lib\site-packages\matplotlib\mpl-data\sample_data")) {
             $p = Join-Path $pyRoot $rel
             if (Test-Path $p) { Remove-Item -Recurse -Force $p }
           }
-          Get-ChildItem -Path (Join-Path $pyRoot "Lib\site-packages") -Directory -Recurse -Include "tests","test","__pycache__" -ErrorAction SilentlyContinue |
+          Get-ChildItem -Path (Join-Path $pyRoot "Lib\site-packages") -Directory -Recurse -Include "tests","test" -ErrorAction SilentlyContinue |
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path $pyRoot -File -Recurse -Include "*.pyc","*.pyo" -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue
+          & $pyExe -m compileall -q (Join-Path $pyRoot "Lib\site-packages")
 
       - name: Stage application files (clean export)
         run: |
@@ -101,6 +100,8 @@ jobs:
           Copy-Item -Path "packaging\windows\QCM-Studio.bat" -Destination (Join-Path $stage "QCM-Studio.bat")
           Copy-Item -Path "INSTALL_WINDOWS.md" -Destination (Join-Path $stage "LISEZMOI_WINDOWS.md")
           Set-Content -Path (Join-Path $stage "PORTABLE") -Value "QCM Studio portable mode marker" -Encoding ascii
+          $pyExe = Join-Path $stage "python\python.exe"
+          & $pyExe -m compileall -q (Join-Path $appDir "core") (Join-Path $appDir "web")
 
       - name: Package Windows-leger.zip (sans TinyTeX)
         env:
@@ -187,23 +188,31 @@ jobs:
             if (Test-Path $p) { Remove-Item -Recurse -Force $p }
           }
 
-      - name: Package Windows-complet.zip (avec TinyTeX) and SHA256SUMS
+      - name: Package Windows-complet.zip (avec TinyTeX), SFX 7z and SHA256SUMS
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           $ver = $env:RELEASE_VERSION
           $outDir = Join-Path $PWD "dist\release"
+          $srcDir = Join-Path $PWD "dist\QCM-Studio"
           $zipPath = Join-Path $outDir "QCM-Studio-$ver-Windows-complet.zip"
-          Compress-Archive -Path (Join-Path $PWD "dist\QCM-Studio") -DestinationPath $zipPath -CompressionLevel Optimal
+          Compress-Archive -Path $srcDir -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $sfxPath = @("C:\Program Files\7-Zip\7z.sfx", "C:\Program Files\7-Zip\7zCon.sfx") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($sfxPath) {
+            $exePath = Join-Path $outDir "QCM-Studio-$ver-Windows-complet-autoextract.exe"
+            & 7z a "-sfx$sfxPath" -mx=5 -mmt=on $exePath $srcDir
+            if ($LASTEXITCODE -ne 0) { throw "Echec creation archive auto-extractible 7z" }
+          }
 
           $sumsFile = Join-Path $outDir "SHA256SUMS.txt"
-          Get-ChildItem -Path $outDir -Filter "*.zip" | ForEach-Object {
+          Get-ChildItem -Path $outDir -File | Where-Object { $_.Extension -in ".zip", ".exe" } | ForEach-Object {
             $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$h  $($_.Name)"
           } | Set-Content -Path $sumsFile -Encoding ascii
 
           Get-Content $sumsFile
-          Get-ChildItem -Path $outDir -Filter "*.zip" | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,1)}}
+          Get-ChildItem -Path $outDir -File | Where-Object { $_.Extension -in ".zip", ".exe" } | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,1)}}
 
       - name: Upload Windows portable artifacts
         uses: actions/upload-artifact@v4
