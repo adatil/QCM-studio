@@ -25,7 +25,6 @@ from core import llm_openai_compat as llm
 from core.compiler import PDFLATEX_TIMEOUT_S, extract_latex_errors, run_latex_compilation
 from core.generation import GenerationError, generate_evaluation, link_project_dirs
 from core.generators import get_template_by_id, get_templates, is_dynamic_qid
-from core.paths import app_file, resolve_paths
 from core.latex_engine import (
     build_monolithic_latex,
     escape_latex,
@@ -34,6 +33,7 @@ from core.latex_engine import (
     latex_to_plain_display,
     resolve_qcmoucourt,
 )
+from core.paths import app_file, resolve_paths
 from core.roster import find_class_csv, list_classes
 
 __all__ = [
