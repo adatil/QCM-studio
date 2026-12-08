@@ -62,10 +62,17 @@ Ce document récapitule l'avancement et les évolutions prévues pour le pipelin
 - [ ] Archiver / supprimer les anciennes données réelles restées dans le dépôt de travail (`data/`, `evaluations/`, `projets/`, `scratch/`, PDF racine, 2ᵉ copie du profil Chrome Éléa + cookies) : l'espace de travail actif est `QCM-Studio/`.
 - [ ] Ancien dossier `AMC-QCM/` : `.env` (clé Gemini) en `664` → révoquer la clé si inutilisée ; passer `mapping_SECRET_*.csv` et exports Éléa en `600`.
 
+## 🌐 Phase 7 : Banque sans LaTeX (multi-disciplines — À venir 📋)
+Ouvrir QCM Studio aux collègues non familiers avec LaTeX (HG, SVT, SES, langues, lettres…) tout en conservant `.tex` comme unique format de stockage.
+- [ ] **7.1 — MVP Éditeur visuel (`Question ↔ LaTeX`)** : modèle `core/question_model.py` (`to_latex()` avec échappement complet, `from_latex()` strict, `% origine: editeur`), onglet *Banque* dans `/conception` (mini-balisage `**gras**`/`*italique*`, choix, compétence, aperçu PDF, gestion des thèmes & matières via `subjects.json`, validation sandbox + `linter` sans log LaTeX brut).
+- [ ] **7.2 — Import / Export** : import tableur CSV/XLSX (gabarit + prévisualisation) et texte Aiken/GIFT simplifié, export CSV protégé contre l'injection de formules.
+- [ ] **7.3 — IA sans LaTeX** : génération en JSON structuré vers le sérialiseur `to_latex()`, consignes pédagogiques par discipline.
+- [ ] **7.4 — Images & types enrichis** : upload d'images (PNG/JPG/PDF 1 page, magic bytes, sans EXIF, avertissement N&B pour le scan), Vrai/Faux, QCM sur document partagé.
+
 ## 💡 Idées & évolutions futures (optionnelles)
 - [ ] **Gestion des difficultés** : tags `% diff:1-5` dans les `.tex` et filtre par difficulté dans `/conception`.
 - [ ] **Partage de banques entre collègues** : bouton *Exporter / Importer un thème (`.zip`)* avec détection de doublons d'IDs, ou support de deux dossiers banques (*perso* + *équipe partagée*).
 - [ ] **Export dossier partagé / Cloud** : publication directe des PDF générés vers un dossier synchronisé (Nuage/Nextcloud, etc.) configuré par l'enseignant.
 
 ---
-*Dernière mise à jour : 7 décembre 2026*
+*Dernière mise à jour : 8 décembre 2026*
