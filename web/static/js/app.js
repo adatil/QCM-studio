@@ -573,6 +573,7 @@
         detEvalId: "",
         detHasPdf: false,
         detHasTex: false,
+        twoVerEnabled: false,
 
         init: function () {
           var self = this;
@@ -592,13 +593,36 @@
         get basketEmpty() {
           return this.basket.length === 0;
         },
+        get canSplitAb() {
+          return this.twoVerEnabled && this.basket.length >= 2;
+        },
+        onTwoVerChange: function () {
+          this.twoVerEnabled = this._checked("genTwoVer");
+        },
+        cycleAbTarget: function (event) {
+          var key = this._keyFromEvent(event);
+          var idx = this._indexOf(key);
+          if (idx < 0) {
+            return;
+          }
+          var order = ["AB", "A", "B"];
+          var cur = this.basket[idx].ab || "AB";
+          this.basket[idx].ab = order[(order.indexOf(cur) + 1) % order.length];
+        },
+        splitAbEvenly: function () {
+          for (var i = 0; i < this.basket.length; i += 1) {
+            this.basket[i].ab = i % 2 === 0 ? "A" : "B";
+          }
+        },
         get basketList() {
           var active = this.activeKey;
           return this.basket.map(function (item) {
+            var ab = item.ab || "AB";
             return {
               key: item.key,
               id: item.theme + " / " + item.id,
               preview: item.preview,
+              abLabel: ab === "AB" ? "A+B" : ab,
               cls: item.key === active ? "basket__item basket__item--active" : "basket__item",
             };
           });
@@ -1097,7 +1121,7 @@
             level: this._formValue("level", ""),
             subject: this._formValue("subject", ""),
             questions: this.basket.map(function (it) {
-              return { theme: it.theme, id: it.id };
+              return { theme: it.theme, id: it.id, ab: it.ab || "AB" };
             }),
             eval_name: (this.$refs.genName && this.$refs.genName.value) || "",
             answer_format: this._formValue("answer_format", "qcm"),

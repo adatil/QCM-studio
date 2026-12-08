@@ -28,6 +28,7 @@ IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 class QuestionRef(BaseModel):
     theme: str = Field(min_length=1, max_length=100)
     id: str = Field(min_length=1, max_length=120)
+    ab: Literal["A", "B", "AB"] = "AB"
 
 
 class CompileRequest(BaseModel):
@@ -59,6 +60,7 @@ class GenerateRequest(BaseModel):
     columns: int = Field(default=2, ge=1, le=2)
     paper_format: Literal["A4", "A5"] = "A4"
     two_versions: bool = False
+    split_manual_ab: bool = False
     anonymous_mode: bool = False
     shuffle: bool = False
     show_themes: bool = True
@@ -353,6 +355,7 @@ async def api_generate_evaluation(request: Request, payload: GenerateRequest) ->
         columns=payload.columns,
         paper_format=payload.paper_format,
         two_versions=payload.two_versions,
+        split_manual_ab=payload.split_manual_ab,
         anonymous_mode=payload.anonymous_mode,
         shuffle=payload.shuffle,
         show_themes=payload.show_themes,

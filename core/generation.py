@@ -84,6 +84,8 @@ def generate_evaluation(
     columns: int = 2,
     paper_format: str = "A4",
     two_versions: bool = False,
+    split_manual_ab: bool = False,
+    manual_ab_targets: dict[str, dict[str, str]] | None = None,
     anonymous_mode: bool = False,
     shuffle: bool = False,
     show_themes: bool = True,
@@ -147,6 +149,8 @@ def generate_evaluation(
             short_answer_mode=short_mode,
             paper_format="A4" if is_solution else paper,
             two_versions=bool(two_versions),
+            split_manual_ab=bool(split_manual_ab),
+            manual_ab_targets=manual_ab_targets,
             students_csv=str(students) if students is not None else None,
         )
 

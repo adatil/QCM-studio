@@ -87,7 +87,11 @@
       <h2 id="basket-title" class="conception__heading">
         Sélection <span class="badge num" x-text="basketCount">0</span>
       </h2>
-      <button type="button" class="btn btn--sm btn--ghost" @click="clearBasket" :disabled="basketEmpty">Vider</button>
+      <span class="cluster">
+        <button type="button" class="btn btn--sm btn--ghost" x-show="canSplitAb" x-cloak @click="splitAbEvenly"
+                title="Répartir automatiquement 1 question sur 2 entre Sujet A et Sujet B">Répartir A/B</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="clearBasket" :disabled="basketEmpty">Vider</button>
+      </span>
     </div>
     <p class="empty-state" x-show="basketEmpty">Cochez des questions dans la banque pour composer le sujet.</p>
     <ol class="basket">
@@ -98,6 +102,9 @@
             <span class="basket__text" x-text="item.preview"></span>
           </button>
           <span class="cluster basket__actions">
+            <button type="button" class="badge" x-show="twoVerEnabled" x-cloak
+                    :data-key="item.key" @click="cycleAbTarget" x-text="item.abLabel"
+                    title="Version cible : A+B, A uniquement ou B uniquement"></button>
             <button type="button" class="icon-btn icon-btn--sm" title="Monter" aria-label="Monter"
                     :data-key="item.key" @click="moveUp">↑</button>
             <button type="button" class="icon-btn icon-btn--sm" title="Descendre" aria-label="Descendre"
@@ -143,7 +150,7 @@
       </div>
       <div class="cluster">
         <label class="check"><input type="checkbox" x-ref="genA5"> Format A5</label>
-        <label class="check"><input type="checkbox" x-ref="genTwoVer"> Sujets A/B</label>
+        <label class="check"><input type="checkbox" x-ref="genTwoVer" @change="onTwoVerChange"> Sujets A/B</label>
         <label class="check"><input type="checkbox" x-ref="genAnon"> Copies anonymes</label>
         <label class="check"><input type="checkbox" x-ref="genShuffle"> Mélanger</label>
       </div>

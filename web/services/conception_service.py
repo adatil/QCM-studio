@@ -712,6 +712,7 @@ def generate_evaluation_job(
     columns: int = 2,
     paper_format: str = "A4",
     two_versions: bool = False,
+    split_manual_ab: bool = False,
     anonymous_mode: bool = False,
     shuffle: bool = False,
     show_themes: bool = True,
@@ -730,6 +731,15 @@ def generate_evaluation_job(
     if not selection:
         raise ConceptionError("Sélectionnez au moins une question avant de générer.")
     selected_data = [(theme, [qid for qid, _ in items]) for theme, items in selection.items()]
+    manual_ab_targets: dict[str, dict[str, str]] = {}
+    for item in selected_questions:
+        if isinstance(item, dict):
+            ab = str(item.get("ab") or "AB").upper()
+            if ab in ("A", "B"):
+                t_name = str(item.get("theme") or "")
+                q_id = str(item.get("id") or "")
+                if t_name and q_id:
+                    manual_ab_targets.setdefault(t_name, {})[q_id] = ab
 
     try:
         return generate_evaluation(
@@ -744,6 +754,8 @@ def generate_evaluation_job(
             columns=columns,
             paper_format=paper_format,
             two_versions=two_versions,
+            split_manual_ab=split_manual_ab,
+            manual_ab_targets=manual_ab_targets or None,
             anonymous_mode=anonymous_mode,
             shuffle=shuffle,
             show_themes=show_themes,
@@ -767,7 +779,10 @@ def resolve_generated_pdf(base_dir: Path, eval_id: str, kind: str) -> Path:
         path = eval_dir / _detailed_names(eval_dir)[3]
     else:
         paths = get_evaluation_paths(str(eval_dir))
-        path = Path(paths["subject_pdf"])
+        pdf_str = paths.get("subject_pdf") or paths.get("pdf") or ""
+        if not pdf_str:
+            raise ConceptionError(f"PDF ({kind}) introuvable pour cette évaluation.")
+        path = Path(pdf_str)
     if not path.is_file():
         raise ConceptionError(f"PDF ({kind}) introuvable pour cette évaluation.")
     return path

@@ -1008,6 +1008,55 @@ def test_api_ai_generate_passes_existing_and_previous_batches(client, app, monke
     assert "Question lot 0 num 0" in prompts[1]
 
 
+def test_resolve_generated_pdf_uses_pdf_key_fallback(tmp_path: Path, monkeypatch):
+    eval_dir = tmp_path / "evaluations" / "seconde7" / "2026-12-08_auto"
+    eval_dir.mkdir(parents=True)
+    sujet_pdf = eval_dir / "sujet_seconde7_auto.pdf"
+    sujet_pdf.write_bytes(b"%PDF-1.4\n")
+    monkeypatch.setattr(
+        "core.evaluation_manager.get_evaluation_paths",
+        lambda _d: {"pdf": str(sujet_pdf), "corrige": str(eval_dir / "corrige.pdf")},
+    )
+    resolved = svc.resolve_generated_pdf(tmp_path, "seconde7~2026-12-08_auto", "sujet")
+    assert resolved == sujet_pdf
+
+
+def test_api_generate_forwards_manual_ab_targets(client, app, monkeypatch):
+    captured = {}
+
+    def fake_generate(base_dir, **kwargs):
+        captured.update(kwargs)
+        return {
+            "ok": True,
+            "eval_id": "1ereSpe1~2026-12-08_ab",
+            "eval_name": "2026-12-08_ab",
+            "subject_pdf": True,
+            "corrige_pdf": True,
+            "errors": [],
+        }
+
+    monkeypatch.setattr(svc, "generate_evaluation", fake_generate)
+    resp = client.post(
+        "/api/conception/generer",
+        json={
+            "classe": "1ereSpe1",
+            "level": "1ere",
+            "subject": "nsi",
+            "questions": [
+                {"theme": "nsi-listes", "id": "nsi-listes-01", "ab": "A"},
+                {"theme": "nsi-listes", "id": "nsi-listes-02", "ab": "B"},
+            ],
+            "two_versions": True,
+            "anonymous_mode": True,
+        },
+    )
+    assert resp.status_code == 202
+    job_id = resp.json()["job_id"]
+    assert app.state.job_manager.get(job_id).wait(20)
+    assert captured["two_versions"] is True
+    assert captured["manual_ab_targets"] == {"nsi-listes": {"nsi-listes-01": "A", "nsi-listes-02": "B"}}
+
+
 NEW_BLOCK = (
     "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
     "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"
