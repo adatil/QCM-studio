@@ -1,49 +1,192 @@
-% Banque de questions — 1ère Automatismes — fonctions-representations (BO du 12 juin 2025)
+% Banque de questions — Automatismes 1ère — Fonctions, droites et dérivation
 
-
-% --- Questions ajoutées par IA ---
+% --- Lecture graphique (images et courbes) ---
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-01}
-    % qcm-only
-    On considère la courbe $\mathcal{C}$ d'équation $y = x^2 - 3x + 1$ dans un repère du plan.\\
-    Parmi les points suivants, lequel appartient à la courbe $\mathcal{C}$ ?
+  \begin{question}{1re-bo-fonc-08}
+    % skill: Lecture graphique (images et courbes)
+    Soit $g$ la fonction linéaire telle que $g(4) = -10$.\\
+    Quelle est l'expression de $g(x)$ ?
     \begin{choices}
-      \correctchoice{$A(2\,;\,-1)$}
-      \wrongchoice{$B(1\,;\,1)$}
-      \wrongchoice{$C(-1\,;\,-1)$}
-      \wrongchoice{$D(0\,;\,-1)$}
+      \correctchoice{$-2{,}5x$}
+      \wrongchoice{$-0{,}4x$}
+      \wrongchoice{$x - 14$}
+      \wrongchoice{$2{,}5x$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-02}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2x^2 + 5$ et $\mathcal{C}_f$ sa courbe représentative.\\
-    Le point $M$ de $\mathcal{C}_f$ d'abscisse $-3$ a pour ordonnée :
+  \begin{question}{1re-bo-fonc-12}
+    % skill: Lecture graphique (images et courbes)
+    On donne ci-dessous la courbe représentative $\mathcal{C}_g$ d'une fonction $g$ définie sur $[-2\,;\,4]$ :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-2,-2) grid (4,4);
+      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-2.2) -- (0,4.3) node[above] {\footnotesize $y$};
+      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {-2,-1,1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, blue!75!black] (-2,3) -- (0,-1) -- (2,-1) -- (4,3);
+      \fill[blue!75!black] (-1,1) circle (2.2pt) (3,1) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Combien de solutions l'équation $g(x) = 1$ possède-t-elle sur $[-2\,;\,4]$ ?
     \begin{choices}
-      \correctchoice{$-13$}
-      \wrongchoice{$41$}
-      \wrongchoice{$23$}
-      \wrongchoice{$17$}
+      \correctchoice{$2$}
+      \wrongchoice{$1$}
+      \wrongchoice{$0$}
+      \wrongchoice{$3$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-03}
-    Dans un repère, on considère la droite $\mathcal{D}$ d'équation $y = 3x - 4$.\\
-    Le point $M(a\,;\,5)$ appartient à la droite $\mathcal{D}$. Quelle est la valeur de $a$ ?
+  \begin{question}{1re-bo-fonc-13}
+    % skill: Lecture graphique (images et courbes)
+    On donne ci-dessous la courbe représentative $\mathcal{C}_h$ d'une fonction $h$ définie sur $[-2\,;\,4]$ :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-2,-2) grid (4,3);
+      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-2.2) -- (0,3.3) node[above] {\footnotesize $y$};
+      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {-2,-1,1,2} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, blue!75!black] (-2,-2) -- (0,2) -- (2,0) -- (4,-2);
+      \fill[blue!75!black] (-1,0) circle (2.2pt) (2,0) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Sur quel intervalle a-t-on $h(x) \geqslant 0$ ?
     \begin{choices}
-      \correctchoice{$a = 3$}
-      \wrongchoice{$a = 11$}
-      \wrongchoice{$a = \dfrac{1}{3}$}
-      \wrongchoice{$a = -3$}
+      \correctchoice{$[-1\,;\,2]$}
+      \wrongchoice{$[0\,;\,2]$}
+      \wrongchoice{$[-2\,;\,0]$}
+      \wrongchoice{$[2\,;\,4]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-14}
+    % skill: Lecture graphique (images et courbes)
+    D'après la courbe ci-dessous représentant une fonction $f$ définie sur $[-1\,;\,5]$, quelle est l'image de $3$ par $f$ ?
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-1,-1) grid (5,4);
+      \draw[->] (-1.2,0) -- (5.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-1.2) -- (0,4.3) node[above] {\footnotesize $y$};
+      \foreach \x in {1,2,3,4,5} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, blue!75!black] (-1,1) -- (1,3) -- (3,2) -- (5,0);
+      \fill[blue!75!black] (3,2) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$1$}
+      \wrongchoice{$3$}
+      \wrongchoice{$0$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-03}
+    % skill: Lecture graphique (images et courbes)
+    Pour quelle valeur de $k$ le point $M(2\,;\,k)$ appartient-il à la courbe d'équation $y = \dfrac{6}{x + 1}$ ?
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$3$}
+      \wrongchoice{$4$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-06}
+    % skill: Lecture graphique (images et courbes)
+    Le point $B(2\,;\,b)$ appartient à la courbe d'équation $y = x^3 - 5$.\\
+    Quelle est la valeur de $b$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$1$}
+      \wrongchoice{$13$}
+      \wrongchoice{$-3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-09}
+    % skill: Lecture graphique (images et courbes)
+    Soit $f$ une fonction linéaire telle que $f(4) = 10$.\\
+    Quelle est la valeur de $f(6)$ ?
+    \begin{choices}
+      \correctchoice{$15$}
+      \wrongchoice{$12$}
+      \wrongchoice{$14$}
+      \wrongchoice{$24$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-10}
+    % skill: Lecture graphique (images et courbes)
+    Soit $f$ la fonction affine telle que $f(0) = -3$ et $f(2) = 5$.\\
+    Pour tout réel $x$, l'expression de $f(x)$ est :
+    \begin{choices}
+      \correctchoice{$4x - 3$}
+      \wrongchoice{$4x + 3$}
+      \wrongchoice{$x - 3$}
+      \wrongchoice{$-3x + 4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-12}
+    % skill: Lecture graphique (images et courbes)
+    Soit $f$ la fonction linéaire de coefficient $-\dfrac{2}{3}$.\\
+    Quelle est l'image de $9$ par $f$ ?
+    \begin{choices}
+      \correctchoice{$-6$}
+      \wrongchoice{$6$}
+      \wrongchoice{$-\dfrac{27}{2}$}
+      \wrongchoice{$-3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-26}
+    % skill: Lecture graphique (images et courbes)
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-2) grid (4,4);
+      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-1) (0,1) (1,3) (2,2) (3,-1) };
+      \node[blue, above right] at (1,3) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'image de $1$ par la fonction $f$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$0$}
+      \wrongchoice{$1$}
+      \wrongchoice{$-1$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-04}
+    % skill: Lecture graphique (images et courbes)
     On considère la courbe $\mathcal{C}$ d'équation $y = x^3 - 2x$.\\
     Pour quelle valeur de $m$ le point $P(-1\,;\,m)$ appartient-il à la courbe $\mathcal{C}$ ?
     \begin{choices}
@@ -56,22 +199,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-05}
-    On considère la parabole $\mathcal{P}$ d'équation $y = x^2 - 2$.\\
-    Quels sont les points de $\mathcal{P}$ dont l'ordonnée est égale à $7$ ?
-    \begin{choices}
-      \correctchoice{Les points $(-3\,;\,7)$ et $(3\,;\,7)$}
-      \wrongchoice{Uniquement le point $(3\,;\,7)$}
-      \wrongchoice{Uniquement le point $(7\,;\,47)$}
-      \wrongchoice{Les points $(-\sqrt{5}\,;\,7)$ et $(\sqrt{5}\,;\,7)$}
-    \end{choices}
-  \end{question}
-}
-
-
-% --- Questions ajoutées par IA ---
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-06}
+    % skill: Lecture graphique (images et courbes)
     On donne ci-dessous la courbe représentative d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
@@ -96,7 +225,413 @@
 }
 
 \element{fonctions-representations}{
+  \begin{question}{fonctions-representations-10}
+    % skill: Lecture graphique (images et courbes)
+    La courbe ci-dessous donne la température $T$ (en $^\circ$C) relevée dans une serre en fonction du temps $t$ (en heures) écoulé depuis le début d'une expérience.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (0,0) grid (6,6);
+      \draw[->, thick] (-0.2,0) -- (6.5,0) node[right] {$t$ (h)};
+      \draw[->, thick] (0,-0.2) -- (0,6.5) node[above] {$T$ ($^\circ$C)};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {1,2,3,4,5,6} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {1,2,3,4,5,6} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (0,2) (1,4) (2,5) (3,4) (4,2) (5,1) (6,3) };
+\end{tikzpicture}
+    \end{center}
+    À quel(s) instant(s) la température était-elle égale à $4\,^\circ$C ?
+    \begin{choices}
+      \correctchoice{À $1$ h et à $3$ h}
+      \wrongchoice{Uniquement à $1$ h}
+      \wrongchoice{À $2$ h}
+      \wrongchoice{À $4$ h}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-14}
+    % skill: Lecture graphique (images et courbes)
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,4]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-3) grid (5,3);
+      \draw[->, thick] (-4.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-2) (0,-1) (1,0) (2,2) (3,0) (4,-2) };
+      \node[blue, above right] at (2,2) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'inéquation $f(x) \le 0$ sur $[-3\,;\,4]$ ?
+    \begin{choices}
+      \correctchoice{$[-2\,;\,1] \cup [3\,;\,4]$}
+      \wrongchoice{$[-3\,;\,-2] \cup [1\,;\,3]$}
+      \wrongchoice{$[-2\,;\,3]$}
+      \wrongchoice{$[-2\,;\,0]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-25}
+    % skill: Lecture graphique (images et courbes)
+    L'inéquation $(x - 4)(x + 3) < 0$ a pour ensemble solution dans $\mathbb{R}$ :
+    \begin{choices}
+      \correctchoice{$]-3\,;\,4[$}
+      \wrongchoice{$]-\infty\,;\,-3[ \cup ]4\,;\,+\infty[$}
+      \wrongchoice{$[-3\,;\,4]$}
+      \wrongchoice{$]-4\,;\,3[$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-29}
+    % skill: Lecture graphique (images et courbes)
+    La courbe ci-dessous représente la hauteur $h$ (en mètres) d'une balle en fonction du temps $t$ (en secondes) après son lancer.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!30, thin] (0,0) grid (4,11);
+      \draw[->, thick] (-0.2,0) -- (4.5,0) node[right] {$t$ (s)};
+      \draw[->, thick] (0,-0.2) -- (0,11.5) node[above] {$h$ (m)};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {1,2,3,4} { \draw (\x,0.15) -- (\x,-0.15) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {2,4,6,8,10} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=0:4, smooth] plot (\x, {-2*(\x-2)*(\x-2) + 10});
+    \end{tikzpicture}
+    \end{center}
+    Pendant combien de temps la balle reste-t-elle à une hauteur supérieure ou égale à $8\text{ m}$ ?
+    \begin{choices}
+      \correctchoice{$2\text{ s}$}
+      \wrongchoice{$3\text{ s}$}
+      \wrongchoice{$1\text{ s}$}
+      \wrongchoice{$4\text{ s}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-30}
+    % skill: Lecture graphique (images et courbes)
+    On considère la courbe $\mathcal{C}$ d'équation $y = \dfrac{2x - 6}{x + 1}$ pour $x \neq -1$.\\
+    Quelles sont les coordonnées du point d'intersection de $\mathcal{C}$ avec l'axe des abscisses ?
+    \begin{choices}
+      \correctchoice{$(3\,;\,0)$}
+      \wrongchoice{$(0\,;\,-6)$}
+      \wrongchoice{$(-1\,;\,0)$}
+      \wrongchoice{$(0\,;\,3)$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Nombre dérivé et tangente ---
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-21}
+    % skill: Nombre dérivé et tangente
+    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $\mathbb{R}$ et la tangente $\mathcal{T}$ à $\mathcal{C}_f$ au point $A(1\,;\,2)$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-2) grid (4,4);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \begin{scope}
+        \clip (-2,-2) rectangle (4,4);
+        \draw[thick, blue, domain=-1.5:3, smooth] plot (\x, {-\x*\x + \x + 2});
+        \draw[thick, red] (-1,4) -- (4,-1);
+      \end{scope}
+      \fill[black] (1,2) circle (2.5pt) node[above right] {$A$};
+      \node[blue, left] at (-0.8,0.5) {$\mathcal{C}_f$};
+      \node[red, above right] at (2.5,0.5) {$\mathcal{T}$};
+    \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur du nombre dérivé $f'(1)$ ?
+    \begin{choices}
+      \correctchoice{$-1$}
+      \wrongchoice{$2$}
+      \wrongchoice{$3$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-22}
+    % skill: Nombre dérivé et tangente
+    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $[-2\,;\,2]$. Les tangentes à $\mathcal{C}_f$ aux points d'abscisses $-1$ et $1$ sont horizontales.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-3,-3) grid (3,3);
+      \draw[->, thick] (-3.2,0) -- (3.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-2,-1,1,2} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=-2:2, smooth] plot (\x, {\x*\x*\x - 3*\x});
+      \draw[thick, red, <->] (-1.8,2) -- (-0.2,2);
+      \draw[thick, red, <->] (0.2,-2) -- (1.8,-2);
+      \node[blue, right] at (1.9,1.8) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Pour quelles valeurs de $x \in [-2\,;\,2]$ a-t-on $f'(x) = 0$ ?
+    \begin{choices}
+      \correctchoice{$-1$ et $1$}
+      \wrongchoice{$0$ uniquement}
+      \wrongchoice{$-2$ et $2$}
+      \wrongchoice{$-\sqrt{3}$, $0$ et $\sqrt{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-23}
+    % skill: Nombre dérivé et tangente
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^3 - 2x + 1$.\\
+    Quelle est l'équation réduite de la tangente à la courbe $\mathcal{C}_f$ au point d'abscisse $1$ ?
+    \begin{choices}
+      \correctchoice{$y = x - 1$}
+      \wrongchoice{$y = x + 1$}
+      \wrongchoice{$y = 3x - 3$}
+      \wrongchoice{$y = x$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-24}
+    % skill: Nombre dérivé et tangente
+    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $[-1{,}5\,;\,4{,}5]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-2) grid (5,3);
+      \draw[->, thick] (-2.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-2.2) -- (0,3.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=-1.5:4.5, smooth] plot (\x, {0.2222*\x*\x*\x - \x*\x + 2});
+      \fill[blue] (0,2) circle (2pt);
+      \fill[blue] (3,-1) circle (2pt);
+      \node[blue, above right] at (4,1.2) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Sur quel intervalle la fonction dérivée $f'$ vérifie-t-elle $f'(x) \le 0$ ?
+    \begin{choices}
+      \correctchoice{$[0\,;\,3]$}
+      \wrongchoice{$[-1{,}5\,;\,0]$}
+      \wrongchoice{$[-1\,;\,2]$}
+      \wrongchoice{$[2\,;\,4]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-44}
+    % skill: Nombre dérivé et tangente
+    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $\mathbb{R}$ et sa tangente $\mathcal{T}$ au point $A(2\,;\,2)$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-3) grid (4,5);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,5.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \begin{scope}
+        \clip (-2,-3) rectangle (4,5);
+        \draw[thick, blue, domain=-2:3.2, smooth] plot (\x, {0.5*\x*\x});
+        \draw[thick, red] (-0.5,-3) -- (3.5,5);
+      \end{scope}
+      \fill[black] (2,2) circle (2.5pt) node[below right] {$A$};
+      \node[blue, left] at (2.8,4.2) {$\mathcal{C}_f$};
+      \node[red, right] at (0.5,-1) {$\mathcal{T}$};
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'équation réduite de la tangente $\mathcal{T}$ ?
+    \begin{choices}
+      \correctchoice{$y = 2x - 2$}
+      \wrongchoice{$y = 2x + 2$}
+      \wrongchoice{$y = \dfrac{1}{2}x + 1$}
+      \wrongchoice{$y = -2x + 6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-45}
+    % skill: Nombre dérivé et tangente
+    La tangente à la courbe représentative d'une fonction $f$ au point d'abscisse $3$ a pour équation réduite $y = -4x + 7$.\\
+    Que valent $f'(3)$ et $f(3)$ ?
+    \begin{choices}
+      \correctchoice{$f'(3) = -4$ et $f(3) = -5$}
+      \wrongchoice{$f'(3) = 7$ et $f(3) = -4$}
+      \wrongchoice{$f'(3) = -5$ et $f(3) = -4$}
+      \wrongchoice{$f'(3) = -4$ et $f(3) = 7$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-46}
+    % skill: Nombre dérivé et tangente
+    % qcm-only
+    Soit $f$ une fonction dérivable sur $[-3\,;\,5]$ dont la dérivée vérifie $f'(x) \ge 0$ sur $[-3\,;\,1]$, $f'(x) \le 0$ sur $[1\,;\,5]$ et $f'(1) = 0$.\\
+    Quelle affirmation est nécessairement vraie ?
+    \begin{choices}
+      \correctchoice{$f$ admet un maximum sur $[-3\,;\,5]$ atteint en $x = 1$.}
+      \wrongchoice{$f$ admet un minimum sur $[-3\,;\,5]$ atteint en $x = 1$.}
+      \wrongchoice{$f$ est positive sur $[-3\,;\,1]$ et négative sur $[1\,;\,5]$.}
+      \wrongchoice{$f(1) = 0$.}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-47}
+    % skill: Nombre dérivé et tangente
+    Soit $f$ la fonction définie sur $\mathbb{R}^*$ par $f(x) = \dfrac{4}{x}$.\\
+    Quel est le coefficient directeur de la tangente à la courbe de $f$ au point d'abscisse $2$ ?
+    \begin{choices}
+      \correctchoice{$-1$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Résolution graphique et signe ---
+\element{fonctions-representations}{
+  \begin{question}{1re-auto-fonc-07}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2(x + 3)(x - 1)$.\\
+    Quel est l'ensemble des solutions de l'inéquation $f(x) \ge 0$ ?
+    \begin{choices}
+      \correctchoice{$[-3\,;\,1]$}
+      \wrongchoice{$]-\infty\,;\,-3] \cup [1\,;\,+\infty[$}
+      \wrongchoice{$[-1\,;\,3]$}
+      \wrongchoice{$]-3\,;\,1[$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-auto-fonc-10}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = (x - 2)^2 + 1$.\\
+    Quelles sont les solutions de l'équation $f(x) = 10$ ?
+    \begin{choices}
+      \correctchoice{$-1$ et $5$}
+      \wrongchoice{$5$ uniquement}
+      \wrongchoice{$1$ et $5$}
+      \wrongchoice{$-5$ et $1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-07}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = -4x + 12$.\\
+    Pour quelle valeur de $x$ a-t-on $f(x) = 0$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$-3$}
+      \wrongchoice{$12$}
+      \wrongchoice{$\dfrac{1}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-07}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = -4x + 7$.\\
+    Quelle est l'image de $-2$ par $f$ ?
+    \begin{choices}
+      \correctchoice{$15$}
+      \wrongchoice{$-1$}
+      \wrongchoice{$1$}
+      \wrongchoice{$-15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-08}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = 3x - 5$.\\
+    Quel est l'antécédent de $7$ par $f$ ?
+    \begin{choices}
+      \correctchoice{$4$}
+      \wrongchoice{$16$}
+      \wrongchoice{$\dfrac{2}{3}$}
+      \wrongchoice{$-4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-11}
+    % skill: Résolution graphique et signe
+    Pour quelle valeur de $x$ la fonction affine $f(x) = -2x + 9$ s'annule-t-elle ?
+    \begin{choices}
+      \correctchoice{$4{,}5$}
+      \wrongchoice{$-4{,}5$}
+      \wrongchoice{$9$}
+      \wrongchoice{$2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-25}
+    % skill: Résolution graphique et signe
+    Soit $f$ la fonction définie sur $\mathbb{R}\setminus\{3\}$ par $f(x) = \dfrac{2x + 1}{x - 3}$.\\
+    Quel est l'antécédent de $0$ par $f$ ?
+    \begin{choices}
+      \correctchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$-\dfrac{1}{3}$}
+      \wrongchoice{$3$}
+      \wrongchoice{$\dfrac{1}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-27}
+    % skill: Résolution graphique et signe
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-2\,;\,3]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-3,-3) grid (4,4);
+      \draw[->, thick] (-3.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-2,-1) (-1,2) (0,3) (1,1) (2,-2) (3,0) };
+      \node[blue, above right] at (0,3) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est l'unique antécédent de $3$ par la fonction $f$ ?
+    \begin{choices}
+      \correctchoice{$0$}
+      \wrongchoice{$3$}
+      \wrongchoice{$-1$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
   \begin{question}{fonctions-representations-07}
+    % skill: Résolution graphique et signe
     On donne ci-dessous la courbe représentative d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
@@ -121,32 +656,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-08}
-    La droite ci-dessous représente une fonction affine $f$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-3) grid (4,4);
-      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] (-4,-1) -- (4,3);
-      \node[blue, above left] at (3,2.5) {$\mathcal{D}$};
-\end{tikzpicture}
-    \end{center}
-    Quel est l'antécédent de $0$ par la fonction $f$ ?
-    \begin{choices}
-      \correctchoice{$-2$}
-      \wrongchoice{$1$}
-      \wrongchoice{$2$}
-      \wrongchoice{$0$ n'a pas d'antécédent par $f$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-09}
+    % skill: Résolution graphique et signe
     % qcm-only
     On donne ci-dessous la courbe représentative d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
     \begin{center}
@@ -172,31 +683,971 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-10}
-    La courbe ci-dessous donne la température $T$ (en $^\circ$C) relevée dans une serre en fonction du temps $t$ (en heures) écoulé depuis le début d'une expérience.\\
+  \begin{question}{fonctions-representations-15}
+    % skill: Résolution graphique et signe
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-1\,;\,3]$ par $f(x) = -(x - 1)^2 + 4$.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (0,0) grid (6,6);
-      \draw[->, thick] (-0.2,0) -- (6.5,0) node[right] {$t$ (h)};
-      \draw[->, thick] (0,-0.2) -- (0,6.5) node[above] {$T$ ($^\circ$C)};
+      \draw[gray!30, thin] (-2,-1) grid (4,5);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-1.2) -- (0,5.2) node[above] {$y$};
       \node[below left] at (0,0) {$O$};
-      \foreach \x in {1,2,3,4,5,6} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {1,2,3,4,5,6} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (0,2) (1,4) (2,5) (3,4) (4,2) (5,1) (6,3) };
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=-1:3, smooth] plot (\x, {-(\x-1)*(\x-1) + 4});
+      \node[blue, above right] at (1.5,3.8) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'inéquation $f(x) > 3$ ?
+    \begin{choices}
+      \correctchoice{$]0\,;\,2[$}
+      \wrongchoice{$[0\,;\,2]$}
+      \wrongchoice{$]-1\,;\,3[$}
+      \wrongchoice{$]3\,;\,4]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-32}
+    % skill: Résolution graphique et signe
+    Soit $f$ une fonction affine telle que $f(1) = 5$ et $f(4) = -1$.\\
+    Quelle est l'expression de $f(x)$ ?
+    \begin{choices}
+      \correctchoice{$f(x) = -2x + 7$}
+      \wrongchoice{$f(x) = -2x + 3$}
+      \wrongchoice{$f(x) = 2x + 3$}
+      \wrongchoice{$f(x) = -\dfrac{1}{2}x + \dfrac{11}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-33}
+    % skill: Résolution graphique et signe
+    Un artisan facture une prestation $45\text{ €}$ de l'heure. On note $f(x)$ le prix en euros pour $x$ heures de travail.\\
+    Quelle est la nature de la fonction $f$ et son expression ?
+    \begin{choices}
+      \correctchoice{Fonction linéaire : $f(x) = 45x$}
+      \wrongchoice{Fonction affine non linéaire : $f(x) = 45x + 1$}
+      \wrongchoice{Fonction constante : $f(x) = 45$}
+      \wrongchoice{Fonction inverse : $f(x) = \dfrac{45}{x}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-37}
+    % skill: Résolution graphique et signe
+    On donne ci-dessous les courbes $\mathcal{C}_f$ et $\mathcal{C}_g$ de deux fonctions $f$ et $g$ définies sur $[-1\,;\,3]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-2) grid (4,4);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=-1:3, smooth] plot (\x, {-\x*\x + 2*\x + 2});
+      \draw[thick, red] (-1,-1) -- (3,3);
+      \node[blue, above] at (1,3.1) {$\mathcal{C}_f$};
+      \node[red, right] at (3,3) {$\mathcal{C}_g$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'équation $f(x) = g(x)$ sur $[-1\,;\,3]$ ?
+    \begin{choices}
+      \correctchoice{$\{-1\,;\,2\}$}
+      \wrongchoice{$\{2\}$}
+      \wrongchoice{$\{0\,;\,2\}$}
+      \wrongchoice{$[-1\,;\,2]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-38}
+    % skill: Résolution graphique et signe
+    On donne ci-dessous les courbes $\mathcal{C}_f$ et $\mathcal{C}_g$ de deux fonctions $f$ et $g$ définies sur $[-1\,;\,4]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-1) grid (5,5);
+      \draw[->, thick] (-2.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-1.2) -- (0,5.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue, domain=-1:4, smooth] plot (\x, {0.5*\x*\x - \x});
+      \draw[thick, red] (-1,-0.5) -- (4,2);
+      \node[blue, left] at (4,4) {$\mathcal{C}_f$};
+      \node[red, right] at (4,2) {$\mathcal{C}_g$};
+    \end{tikzpicture}
+    \end{center}
+    Sur $[-1\,;\,4]$, quel est l'ensemble des solutions de l'inéquation $f(x) < g(x)$ ?
+    \begin{choices}
+      \correctchoice{$]0\,;\,3[$}
+      \wrongchoice{$[0\,;\,3]$}
+      \wrongchoice{$[-1\,;\,0[ \cup ]3\,;\,4]$}
+      \wrongchoice{$]0\,;\,2[$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-39}
+    % skill: Résolution graphique et signe
+    On donne le tableau de signes d'une fonction $f$ définie sur $\mathbb{R}$ :
+    \begin{center}
+    \begin{tikzpicture}
+      \tkzTabInit[lgt=1.5, espcl=1.6]{$x$/0.7, $f(x)$/0.8}{$-\infty$, $-2$, $1$, $4$, $+\infty$}
+      \tkzTabLine{,+,z,-,z,+,z,-,}
+    \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'inéquation $f(x) \ge 0$ ?
+    \begin{choices}
+      \correctchoice{$]-\infty\,;\,-2] \cup [1\,;\,4]$}
+      \wrongchoice{$[-2\,;\,1] \cup [4\,;\,+\infty[$}
+      \wrongchoice{$]-\infty\,;\,-2[ \cup ]1\,;\,4[$}
+      \wrongchoice{$[1\,;\,4]$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Second degré et parabole ---
+\element{fonctions-representations}{
+  \begin{question}{1re-auto-fonc-04}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = 2(x + 1)(x - 5)$.\\
+    Quelle est l'équation de l'axe de symétrie de la parabole représentant $f$ ?
+    \begin{choices}
+      \correctchoice{$x = 2$}
+      \wrongchoice{$x = -2$}
+      \wrongchoice{$x = 3$}
+      \wrongchoice{$x = 4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-auto-fonc-05}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -3(x - 4)^2 + 5$.\\
+    Quelles sont les coordonnées du sommet de la parabole représentant $f$ ?
+    \begin{choices}
+      \correctchoice{$(4\,;\,5)$}
+      \wrongchoice{$(-4\,;\,5)$}
+      \wrongchoice{$(4\,;\,-5)$}
+      \wrongchoice{$(-3\,;\,5)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-auto-fonc-06}
+    % skill: Second degré et parabole
+    On donne ci-dessous la parabole représentant une fonction polynôme du second degré $f$ :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-2) grid (4,5);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-2.2) -- (0,5.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[domain=-1.45:3.45, samples=50] (\x, {-\x*\x + 2*\x + 3});
+      \fill[blue] (-1,0) circle (2.2pt);
+      \fill[blue] (3,0) circle (2.2pt);
+      \fill[blue] (0,3) circle (2.2pt);
+      \fill[blue] (1,4) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'expression de $f(x)$ ?
+    \begin{choices}
+      \correctchoice{$f(x) = -(x + 1)(x - 3)$}
+      \wrongchoice{$f(x) = (x + 1)(x - 3)$}
+      \wrongchoice{$f(x) = -(x - 1)(x + 3)$}
+      \wrongchoice{$f(x) = -2(x + 1)(x - 3)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-05}
+    % skill: Second degré et parabole
+    Soit la courbe $\mathcal{C}$ d'équation $y = 2x^2 - 3x + 1$.\\
+    Quelle est l'ordonnée du point de $\mathcal{C}$ d'abscisse $2$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$11$}
+      \wrongchoice{$-1$}
+      \wrongchoice{$5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-01}
+    % skill: Second degré et parabole
+    La courbe $\mathcal{C}$ d'équation $y = 2x^2 - 3x + 1$ passe par un point d'abscisse $2$.\\
+    Quelle est l'ordonnée de ce point ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$1$}
+      \wrongchoice{$15$}
+      \wrongchoice{$-1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-02}
+    % skill: Second degré et parabole
+    Le point $A(-3\,;\,y_A)$ appartient à la courbe d'équation $y = -x^2 + 4$.\\
+    Quelle est la valeur de $y_A$ ?
+    \begin{choices}
+      \correctchoice{$-5$}
+      \wrongchoice{$13$}
+      \wrongchoice{$10$}
+      \wrongchoice{$-2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-04}
+    % skill: Second degré et parabole
+    Quelle est l'ordonnée du point d'intersection de la courbe d'équation $y = x^2 - 5x + 6$ avec l'axe des ordonnées ?
+    \begin{choices}
+      \correctchoice{$6$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-5$}
+      \wrongchoice{$0$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-24}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^2 - 4x + 1$.\\
+    Quelle est l'image de $-1$ par $f$ ?
+    \begin{choices}
+      \correctchoice{$6$}
+      \wrongchoice{$-2$}
+      \wrongchoice{$-4$}
+      \wrongchoice{$4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-01}
+    % skill: Second degré et parabole
+    % qcm-only
+    On considère la courbe $\mathcal{C}$ d'équation $y = x^2 - 3x + 1$ dans un repère du plan.\\
+    Parmi les points suivants, lequel appartient à la courbe $\mathcal{C}$ ?
+    \begin{choices}
+      \correctchoice{$A(2\,;\,-1)$}
+      \wrongchoice{$B(1\,;\,1)$}
+      \wrongchoice{$C(-1\,;\,-1)$}
+      \wrongchoice{$D(0\,;\,-1)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-02}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2x^2 + 5$ et $\mathcal{C}_f$ sa courbe représentative.\\
+    Le point $M$ de $\mathcal{C}_f$ d'abscisse $-3$ a pour ordonnée :
+    \begin{choices}
+      \correctchoice{$-13$}
+      \wrongchoice{$41$}
+      \wrongchoice{$23$}
+      \wrongchoice{$17$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-05}
+    % skill: Second degré et parabole
+    On considère la parabole $\mathcal{P}$ d'équation $y = x^2 - 2$.\\
+    Quels sont les points de $\mathcal{P}$ dont l'ordonnée est égale à $7$ ?
+    \begin{choices}
+      \correctchoice{Les points $(-3\,;\,7)$ et $(3\,;\,7)$}
+      \wrongchoice{Uniquement le point $(3\,;\,7)$}
+      \wrongchoice{Uniquement le point $(7\,;\,47)$}
+      \wrongchoice{Les points $(-\sqrt{5}\,;\,7)$ et $(\sqrt{5}\,;\,7)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-18}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = 2x^2 - 8x + 3$.\\
+    Quelles sont les coordonnées du sommet $S$ de la parabole représentant $f$ ?
+    \begin{choices}
+      \correctchoice{$(2\,;\,-5)$}
+      \wrongchoice{$(-2\,;\,27)$}
+      \wrongchoice{$(4\,;\,3)$}
+      \wrongchoice{$(2\,;\,3)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-19}
+    % skill: Second degré et parabole
+    % qcm-only
+    On donne ci-dessous la courbe représentative $\mathcal{P}$ d'une fonction polynôme du second degré $f(x) = ax^2 + bx + c$ ($a \neq 0$), de discriminant $\Delta$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-3,-3) grid (5,3);
+      \draw[->, thick] (-3.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \begin{scope}
+        \clip (-3,-3) rectangle (5,3);
+        \draw[thick, blue, domain=-2.5:4.5, smooth] plot (\x, {-0.5*\x*\x + \x + 1.5});
+      \end{scope}
+      \node[blue, above right] at (1.5,1.8) {$\mathcal{P}$};
+    \end{tikzpicture}
+    \end{center}
+    On peut affirmer que :
+    \begin{choices}
+      \correctchoice{$a < 0$ et $\Delta > 0$}
+      \wrongchoice{$a > 0$ et $\Delta > 0$}
+      \wrongchoice{$a < 0$ et $\Delta < 0$}
+      \wrongchoice{$a < 0$ et $\Delta = 0$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-20}
+    % skill: Second degré et parabole
+    % qcm-only
+    On donne ci-dessous la parabole $\mathcal{P}$ représentant une fonction polynôme du second degré $f$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!30, thin] (-3,-5) grid (5,5);
+      \draw[->, thick] (-3.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-5.2) -- (0,5.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-4,-3,-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \begin{scope}
+        \clip (-3,-5) rectangle (5,5);
+        \draw[thick, blue, domain=-2.2:4.2, smooth] plot (\x, {(\x-1)*(\x-1) - 4});
+      \end{scope}
+      \node[blue, right] at (3.6,3) {$\mathcal{P}$};
+    \end{tikzpicture}
+    \end{center}
+    Parmi les expressions suivantes, laquelle correspond à $f(x)$ ?
+    \begin{choices}
+      \correctchoice{$f(x) = (x - 1)^2 - 4$}
+      \wrongchoice{$f(x) = (x + 1)^2 - 4$}
+      \wrongchoice{$f(x) = -(x - 1)^2 - 4$}
+      \wrongchoice{$f(x) = (x - 1)^2 + 4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-41}
+    % skill: Second degré et parabole
+    Soit $f$ une fonction polynôme du second degré dont la courbe représentative est une parabole de sommet $S(3\,;\,-2)$.\\
+    Sachant que $f(1) = 6$, quelle est la valeur de $f(5)$ ?
+    \begin{choices}
+      \correctchoice{$6$}
+      \wrongchoice{$-6$}
+      \wrongchoice{$10$}
+      \wrongchoice{$2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-42}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2(x + 1)(x - 5)$.\\
+    Quelle est l'abscisse du sommet de la parabole représentant $f$ ?
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$3$}
+      \wrongchoice{$-2$}
+      \wrongchoice{$4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-43}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^2 - 4x + 5$.\\
+    Pour tout réel $x$, quel est le signe de $f(x)$ ?
+    \begin{choices}
+      \correctchoice{$f(x) > 0$ pour tout $x \in \mathbb{R}$}
+      \wrongchoice{$f(x) < 0$ pour tout $x \in \mathbb{R}$}
+      \wrongchoice{$f(x)$ s'annule en $x = -1$ et $x = 5$}
+      \wrongchoice{$f(x) \ge 0$ uniquement pour $x \ge 2$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Variations et extremums ---
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-11}
+    % skill: Variations et extremums
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-2\,;\,4]$ :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-2,-2) grid (4,4);
+      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-2.2) -- (0,4.3) node[above] {\footnotesize $y$};
+      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {-2,-1,1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, blue!75!black] plot[smooth] coordinates {(-2,-1) (-1,2) (1,3) (3,0) (4,-2)};
+      \fill[blue!75!black] (-1,2) circle (2.2pt) (1,3) circle (2.2pt) (3,0) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Quel est le maximum de la fonction $f$ sur $[-2\,;\,4]$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$1$}
+      \wrongchoice{$4$}
+      \wrongchoice{$2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-15}
+    % skill: Variations et extremums
+    On considère la fonction $f$ dont le tableau de variations sur $[-3\,;\,5]$ est :
+    \begin{center}
+    \begin{tikzpicture}
+      \tkzTabInit[lgt=1.4,espcl=1.8]{$x$/0.7,$f(x)$/1.3}{$-3$,$1$,$5$}
+      \tkzTabVar{-/$-2$,+/$6$,-/$1$}
+    \end{tikzpicture}
+    \end{center}
+    Quel est le minimum de $f$ sur l'intervalle $[-3\,;\,5]$ ?
+    \begin{choices}
+      \correctchoice{$-2$}
+      \wrongchoice{$1$}
+      \wrongchoice{$-3$}
+      \wrongchoice{$6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-30}
+    % skill: Variations et extremums
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-3) grid (4,4);
+      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-3,1) (-2,3) (-1,2) (0,0) (1,-2) (2,-1) (3,2) };
+      \node[blue, above right] at (-2,3) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est le maximum de la fonction $f$ sur $[-3\,;\,3]$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$-2$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-16}
+    % skill: Variations et extremums
+    % qcm-only
+    On donne le tableau de variations d'une fonction $f$ définie sur $[-4\,;\,5]$ :
+    \begin{center}
+    \begin{tikzpicture}
+      \tkzTabInit[lgt=1.5, espcl=2]{$x$/0.7, $f(x)$/1.6}{$-4$, $-1$, $3$, $5$}
+      \tkzTabVar{-/$-2$, +/$4$, -/$-1$, +/$3$}
+    \end{tikzpicture}
+    \end{center}
+    Parmi les affirmations suivantes, laquelle est vraie ?
+    \begin{choices}
+      \correctchoice{$f(0) > f(2)$}
+      \wrongchoice{$f(-3) > f(-2)$}
+      \wrongchoice{Le minimum de $f$ sur $[-4\,;\,5]$ est $-1$.}
+      \wrongchoice{$f(1) < f(4)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-17}
+    % skill: Variations et extremums
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,4]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-3) grid (5,4);
+      \draw[->, thick] (-4.2,0) -- (5.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-3,-1) (-2,3) (-1,2) (0,0) (1,-2) (2,-1) (3,1) (4,2) };
+      \node[blue, above right] at (-2,3) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Quel est le maximum de $f$ sur $[-3\,;\,4]$ et en quelle valeur est-il atteint ?
+    \begin{choices}
+      \correctchoice{Le maximum est $3$, atteint en $x = -2$.}
+      \wrongchoice{Le maximum est $-2$, atteint en $x = 3$.}
+      \wrongchoice{Le maximum est $4$, atteint en $x = 2$.}
+      \wrongchoice{Le maximum est $2$, atteint en $x = 4$.}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-28}
+    % skill: Variations et extremums
+    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-3) grid (4,4);
+      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-2) (0,0) (1,2) (2,3) (3,1) };
+      \fill[blue] (-1,-2) circle (2pt);
+      \fill[blue] (2,3) circle (2pt);
+      \node[blue, above right] at (2,3) {$\mathcal{C}_f$};
+    \end{tikzpicture}
+    \end{center}
+    Sur quel intervalle la fonction $f$ est-elle croissante ?
+    \begin{choices}
+      \correctchoice{$[-1\,;\,2]$}
+      \wrongchoice{$[-2\,;\,3]$}
+      \wrongchoice{$[-3\,;\,-1]$}
+      \wrongchoice{$[0\,;\,3]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-40}
+    % skill: Variations et extremums
+    On donne le tableau de variations d'une fonction $f$ continue sur $[-5\,;\,6]$ :
+    \begin{center}
+    \begin{tikzpicture}
+      \tkzTabInit[lgt=1.5, espcl=1.8]{$x$/0.7, $f(x)$/1.6}{$-5$, $-1$, $3$, $6$}
+      \tkzTabVar{-/$-3$, +/$4$, -/$-2$, +/$5$}
+    \end{tikzpicture}
+    \end{center}
+    Combien de solutions l'équation $f(x) = 1$ admet-elle sur $[-5\,;\,6]$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$1$}
+      \wrongchoice{$2$}
+      \wrongchoice{$0$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Équation réduite de droite ---
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-01}
+    % skill: Équation réduite de droite
+    On considère la droite passant par les points $A(1\,;\,3)$ et $B(3\,;\,11)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$4$}
+      \wrongchoice{$8$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$-4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-02}
+    % skill: Équation réduite de droite
+    On considère la droite passant par les points $C(-2\,;\,7)$ et $D(2\,;\,-1)$.\\
+    Quel est le coefficient directeur de la droite $(CD)$ ?
+    \begin{choices}
+      \correctchoice{$-2$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$-4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-03}
+    % skill: Équation réduite de droite
+    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère orthonormé :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-2,-2) grid (4,5);
+      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-2.2) -- (0,5.3) node[above] {\footnotesize $y$};
+      \foreach \x in {-1,1,2,3} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {-1,1,2,3,4} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, blue!75!black] (-1.5,-2) -- (2,5);
+      \fill[blue!75!black] (0,1) circle (2.2pt) (1,3) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'équation réduite de la droite $\mathcal{D}$ ?
+    \begin{choices}
+      \correctchoice{$y = 2x + 1$}
+      \wrongchoice{$y = x + 2$}
+      \wrongchoice{$y = 2x - 1$}
+      \wrongchoice{$y = -2x + 1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-04}
+    % skill: Équation réduite de droite
+    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}'$ :
+    \begin{center}
+    \begin{tikzpicture}[scale=0.55]
+      \draw[gray!35, step=1] (-2,-1) grid (5,5);
+      \draw[->] (-2.2,0) -- (5.3,0) node[right] {\footnotesize $x$};
+      \draw[->] (0,-1.2) -- (0,5.3) node[above] {\footnotesize $y$};
+      \foreach \x in {-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
+      \foreach \y in {1,2,3,4} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
+      \draw[thick, red!75!black] (-1,5) -- (5,-1);
+      \fill[red!75!black] (0,4) circle (2.2pt) (4,0) circle (2.2pt);
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'équation réduite de la droite $\mathcal{D}'$ ?
+    \begin{choices}
+      \correctchoice{$y = -x + 4$}
+      \wrongchoice{$y = x + 4$}
+      \wrongchoice{$y = 4x - 1$}
+      \wrongchoice{$y = -x - 4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-06}
+    % skill: Équation réduite de droite
+    Le point $M(a\,;\,10)$ appartient à la droite d'équation $y = 3x - 2$.\\
+    Quelle est la valeur de $a$ ?
+    \begin{choices}
+      \correctchoice{$4$}
+      \wrongchoice{$28$}
+      \wrongchoice{$\dfrac{8}{3}$}
+      \wrongchoice{$3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-09}
+    % skill: Équation réduite de droite
+    La droite $\Delta$ a pour coefficient directeur $-3$ et passe par le point $A(0\,;\,5)$.\\
+    Quelle est son équation réduite ?
+    \begin{choices}
+      \correctchoice{$y = -3x + 5$}
+      \wrongchoice{$y = 5x - 3$}
+      \wrongchoice{$y = 3x + 5$}
+      \wrongchoice{$y = -3x - 5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo-fonc-10}
+    % skill: Équation réduite de droite
+    La droite $\mathcal{D}$ a pour coefficient directeur $2$ et passe par le point $A(3\,;\,5)$.\\
+    Quelle est son ordonnée à l'origine ?
+    \begin{choices}
+      \correctchoice{$-1$}
+      \wrongchoice{$1$}
+      \wrongchoice{$11$}
+      \wrongchoice{$5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-05}
+    % skill: Équation réduite de droite
+    Le point $A(a\,;\,7)$ appartient à la droite d'équation $y = 3x - 2$.\\
+    Quelle est la valeur de $a$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$19$}
+      \wrongchoice{$\dfrac{5}{3}$}
+      \wrongchoice{$2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-13}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère les points $A(1\,;\,3)$ et $B(4\,;\,9)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$6$}
+      \wrongchoice{$3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-14}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère les points $A(-2\,;\,5)$ et $B(1\,;\,-1)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$-2$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$-6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-15}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère les points $A(0\,;\,-4)$ et $B(6\,;\,-1)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-16}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère les points $A(-1\,;\,2)$ et $B(3\,;\,2)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$0$}
+      \wrongchoice{$2$}
+      \wrongchoice{$4$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-17}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère les points $A(2\,;\,-3)$ et $B(5\,;\,9)$.\\
+    Quel est le coefficient directeur de la droite $(AB)$ ?
+    \begin{choices}
+      \correctchoice{$4$}
+      \wrongchoice{$2$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$12$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-18}
+    % skill: Équation réduite de droite
+    Dans un repère, quelle est l'équation réduite de la droite de coefficient directeur $3$ passant par le point $A(0\,;\,-2)$ ?
+    \begin{choices}
+      \correctchoice{$y = 3x - 2$}
+      \wrongchoice{$y = -2x + 3$}
+      \wrongchoice{$y = 3x + 2$}
+      \wrongchoice{$y = 3x - 6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-19}
+    % skill: Équation réduite de droite
+    Dans un repère, une droite a pour coefficient directeur $-2$ et passe par le point $A(3\,;\,1)$.\\
+    Quelle est son ordonnée à l'origine ?
+    \begin{choices}
+      \correctchoice{$7$}
+      \wrongchoice{$-5$}
+      \wrongchoice{$1$}
+      \wrongchoice{$-7$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-20}
+    % skill: Équation réduite de droite
+    Dans un repère, quelle est l'équation réduite de la droite passant par les points $A(1\,;\,4)$ et $B(3\,;\,10)$ ?
+    \begin{choices}
+      \correctchoice{$y = 3x + 1$}
+      \wrongchoice{$y = 3x + 4$}
+      \wrongchoice{$y = 2x + 2$}
+      \wrongchoice{$y = 3x - 1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-21}
+    % skill: Équation réduite de droite
+    Une droite a pour équation $2x + y - 5 = 0$.\\
+    Quelle est son équation réduite ?
+    \begin{choices}
+      \correctchoice{$y = -2x + 5$}
+      \wrongchoice{$y = 2x - 5$}
+      \wrongchoice{$y = -2x - 5$}
+      \wrongchoice{$y = 2x + 5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-22}
+    % skill: Équation réduite de droite
+    Une droite a pour équation $3x - 2y + 4 = 0$.\\
+    Quel est son coefficient directeur ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{2}$}
+      \wrongchoice{$-\dfrac{3}{2}$}
+      \wrongchoice{$3$}
+      \wrongchoice{$2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-23}
+    % skill: Équation réduite de droite
+    Dans un repère, quelle est l'ordonnée à l'origine de la droite passant par $A(-1\,;\,5)$ et $B(2\,;\,-1)$ ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$-2$}
+      \wrongchoice{$5$}
+      \wrongchoice{$1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-28}
+    % skill: Équation réduite de droite
+    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-2,-3) grid (4,5);
+      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,5.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] (-1.2,4.4) -- (2.5,-3);
+      \fill[blue] (-1,4) circle (2.5pt);
+      \fill[blue] (2,-2) circle (2.5pt);
+    \end{tikzpicture}
+    \end{center}
+    Quel est le coefficient directeur de la droite $\mathcal{D}$ ?
+    \begin{choices}
+      \correctchoice{$-2$}
+      \wrongchoice{$2$}
+      \wrongchoice{$-\dfrac{1}{2}$}
+      \wrongchoice{$-1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-bo25-fonc-29}
+    % skill: Équation réduite de droite
+    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-3,-4) grid (4,3);
+      \draw[->, thick] (-3.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-4.2) -- (0,3.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-3,-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] (-3,-3) -- (3,1);
+      \fill[blue] (0,-1) circle (2.5pt);
+      \fill[blue] (3,1) circle (2.5pt);
+    \end{tikzpicture}
+    \end{center}
+    Quelle est l'ordonnée à l'origine de la droite $\mathcal{D}$ ?
+    \begin{choices}
+      \correctchoice{$-1$}
+      \wrongchoice{$1$}
+      \wrongchoice{$\dfrac{3}{2}$}
+      \wrongchoice{$-2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-03}
+    % skill: Équation réduite de droite
+    Dans un repère, on considère la droite $\mathcal{D}$ d'équation $y = 3x - 4$.\\
+    Le point $M(a\,;\,5)$ appartient à la droite $\mathcal{D}$. Quelle est la valeur de $a$ ?
+    \begin{choices}
+      \correctchoice{$a = 3$}
+      \wrongchoice{$a = 11$}
+      \wrongchoice{$a = \dfrac{1}{3}$}
+      \wrongchoice{$a = -3$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{fonctions-representations-08}
+    % skill: Équation réduite de droite
+    La droite ci-dessous représente une fonction affine $f$.\\
+    \begin{center}
+    \begin{tikzpicture}[scale=0.6]
+      \draw[gray!30, thin] (-4,-3) grid (4,4);
+      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
+      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
+      \node[below left] at (0,0) {$O$};
+      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
+      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
+      \draw[thick, blue] (-4,-1) -- (4,3);
+      \node[blue, above left] at (3,2.5) {$\mathcal{D}$};
 \end{tikzpicture}
     \end{center}
-    À quel(s) instant(s) la température était-elle égale à $4\,^\circ$C ?
+    Quel est l'antécédent de $0$ par la fonction $f$ ?
     \begin{choices}
-      \correctchoice{À $1$ h et à $3$ h}
-      \wrongchoice{Uniquement à $1$ h}
-      \wrongchoice{À $2$ h}
-      \wrongchoice{À $4$ h}
+      \correctchoice{$-2$}
+      \wrongchoice{$1$}
+      \wrongchoice{$2$}
+      \wrongchoice{$0$ n'a pas d'antécédent par $f$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-11}
+    % skill: Équation réduite de droite
     Dans un repère, on considère les points $A(-1\,;\,5)$ et $B(3\,;\,-3)$.\\
     Quel est le coefficient directeur de la droite $(AB)$ ?
     \begin{choices}
@@ -210,6 +1661,7 @@
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-12}
+    % skill: Équation réduite de droite
     On donne ci-dessous la droite $\mathcal{D}$ dans un repère orthonormé.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
@@ -238,6 +1690,7 @@
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-13}
+    % skill: Équation réduite de droite
     On a tracé ci-dessous quatre droites $\mathcal{D}_1$, $\mathcal{D}_2$, $\mathcal{D}_3$ et $\mathcal{D}_4$ dans un repère.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.65]
@@ -271,283 +1724,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-14}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,4]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-3) grid (5,3);
-      \draw[->, thick] (-4.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-2) (0,-1) (1,0) (2,2) (3,0) (4,-2) };
-      \node[blue, above right] at (2,2) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est l'ensemble des solutions de l'inéquation $f(x) \le 0$ sur $[-3\,;\,4]$ ?
-    \begin{choices}
-      \correctchoice{$[-2\,;\,1] \cup [3\,;\,4]$}
-      \wrongchoice{$[-3\,;\,-2] \cup [1\,;\,3]$}
-      \wrongchoice{$[-2\,;\,3]$}
-      \wrongchoice{$[-2\,;\,0]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-15}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-1\,;\,3]$ par $f(x) = -(x - 1)^2 + 4$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-1) grid (4,5);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-1.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=-1:3, smooth] plot (\x, {-(\x-1)*(\x-1) + 4});
-      \node[blue, above right] at (1.5,3.8) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est l'ensemble des solutions de l'inéquation $f(x) > 3$ ?
-    \begin{choices}
-      \correctchoice{$]0\,;\,2[$}
-      \wrongchoice{$[0\,;\,2]$}
-      \wrongchoice{$]-1\,;\,3[$}
-      \wrongchoice{$]3\,;\,4]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-16}
-    % qcm-only
-    On donne le tableau de variations d'une fonction $f$ définie sur $[-4\,;\,5]$ :
-    \begin{center}
-    \begin{tikzpicture}
-      \tkzTabInit[lgt=1.5, espcl=2]{$x$/0.7, $f(x)$/1.6}{$-4$, $-1$, $3$, $5$}
-      \tkzTabVar{-/$-2$, +/$4$, -/$-1$, +/$3$}
-    \end{tikzpicture}
-    \end{center}
-    Parmi les affirmations suivantes, laquelle est vraie ?
-    \begin{choices}
-      \correctchoice{$f(0) > f(2)$}
-      \wrongchoice{$f(-3) > f(-2)$}
-      \wrongchoice{Le minimum de $f$ sur $[-4\,;\,5]$ est $-1$.}
-      \wrongchoice{$f(1) < f(4)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-17}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,4]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-3) grid (5,4);
-      \draw[->, thick] (-4.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-3,-1) (-2,3) (-1,2) (0,0) (1,-2) (2,-1) (3,1) (4,2) };
-      \node[blue, above right] at (-2,3) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est le maximum de $f$ sur $[-3\,;\,4]$ et en quelle valeur est-il atteint ?
-    \begin{choices}
-      \correctchoice{Le maximum est $3$, atteint en $x = -2$.}
-      \wrongchoice{Le maximum est $-2$, atteint en $x = 3$.}
-      \wrongchoice{Le maximum est $4$, atteint en $x = 2$.}
-      \wrongchoice{Le maximum est $2$, atteint en $x = 4$.}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-18}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = 2x^2 - 8x + 3$.\\
-    Quelles sont les coordonnées du sommet $S$ de la parabole représentant $f$ ?
-    \begin{choices}
-      \correctchoice{$(2\,;\,-5)$}
-      \wrongchoice{$(-2\,;\,27)$}
-      \wrongchoice{$(4\,;\,3)$}
-      \wrongchoice{$(2\,;\,3)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-19}
-    % qcm-only
-    On donne ci-dessous la courbe représentative $\mathcal{P}$ d'une fonction polynôme du second degré $f(x) = ax^2 + bx + c$ ($a \neq 0$), de discriminant $\Delta$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-3,-3) grid (5,3);
-      \draw[->, thick] (-3.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \begin{scope}
-        \clip (-3,-3) rectangle (5,3);
-        \draw[thick, blue, domain=-2.5:4.5, smooth] plot (\x, {-0.5*\x*\x + \x + 1.5});
-      \end{scope}
-      \node[blue, above right] at (1.5,1.8) {$\mathcal{P}$};
-    \end{tikzpicture}
-    \end{center}
-    On peut affirmer que :
-    \begin{choices}
-      \correctchoice{$a < 0$ et $\Delta > 0$}
-      \wrongchoice{$a > 0$ et $\Delta > 0$}
-      \wrongchoice{$a < 0$ et $\Delta < 0$}
-      \wrongchoice{$a < 0$ et $\Delta = 0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-20}
-    % qcm-only
-    On donne ci-dessous la parabole $\mathcal{P}$ représentant une fonction polynôme du second degré $f$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!30, thin] (-3,-5) grid (5,5);
-      \draw[->, thick] (-3.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-5.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-2,-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-4,-3,-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \begin{scope}
-        \clip (-3,-5) rectangle (5,5);
-        \draw[thick, blue, domain=-2.2:4.2, smooth] plot (\x, {(\x-1)*(\x-1) - 4});
-      \end{scope}
-      \node[blue, right] at (3.6,3) {$\mathcal{P}$};
-    \end{tikzpicture}
-    \end{center}
-    Parmi les expressions suivantes, laquelle correspond à $f(x)$ ?
-    \begin{choices}
-      \correctchoice{$f(x) = (x - 1)^2 - 4$}
-      \wrongchoice{$f(x) = (x + 1)^2 - 4$}
-      \wrongchoice{$f(x) = -(x - 1)^2 - 4$}
-      \wrongchoice{$f(x) = (x - 1)^2 + 4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-21}
-    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $\mathbb{R}$ et la tangente $\mathcal{T}$ à $\mathcal{C}_f$ au point $A(1\,;\,2)$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-2) grid (4,4);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \begin{scope}
-        \clip (-2,-2) rectangle (4,4);
-        \draw[thick, blue, domain=-1.5:3, smooth] plot (\x, {-\x*\x + \x + 2});
-        \draw[thick, red] (-1,4) -- (4,-1);
-      \end{scope}
-      \fill[black] (1,2) circle (2.5pt) node[above right] {$A$};
-      \node[blue, left] at (-0.8,0.5) {$\mathcal{C}_f$};
-      \node[red, above right] at (2.5,0.5) {$\mathcal{T}$};
-    \end{tikzpicture}
-    \end{center}
-    Quelle est la valeur du nombre dérivé $f'(1)$ ?
-    \begin{choices}
-      \correctchoice{$-1$}
-      \wrongchoice{$2$}
-      \wrongchoice{$3$}
-      \wrongchoice{$1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-22}
-    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $[-2\,;\,2]$. Les tangentes à $\mathcal{C}_f$ aux points d'abscisses $-1$ et $1$ sont horizontales.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-3,-3) grid (3,3);
-      \draw[->, thick] (-3.2,0) -- (3.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,3.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-2,-1,1,2} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=-2:2, smooth] plot (\x, {\x*\x*\x - 3*\x});
-      \draw[thick, red, <->] (-1.8,2) -- (-0.2,2);
-      \draw[thick, red, <->] (0.2,-2) -- (1.8,-2);
-      \node[blue, right] at (1.9,1.8) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Pour quelles valeurs de $x \in [-2\,;\,2]$ a-t-on $f'(x) = 0$ ?
-    \begin{choices}
-      \correctchoice{$-1$ et $1$}
-      \wrongchoice{$0$ uniquement}
-      \wrongchoice{$-2$ et $2$}
-      \wrongchoice{$-\sqrt{3}$, $0$ et $\sqrt{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-23}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^3 - 2x + 1$.\\
-    Quelle est l'équation réduite de la tangente à la courbe $\mathcal{C}_f$ au point d'abscisse $1$ ?
-    \begin{choices}
-      \correctchoice{$y = x - 1$}
-      \wrongchoice{$y = x + 1$}
-      \wrongchoice{$y = 3x - 3$}
-      \wrongchoice{$y = x$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-24}
-    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $[-1{,}5\,;\,4{,}5]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-2) grid (5,3);
-      \draw[->, thick] (-2.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-2.2) -- (0,3.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=-1.5:4.5, smooth] plot (\x, {0.2222*\x*\x*\x - \x*\x + 2});
-      \fill[blue] (0,2) circle (2pt);
-      \fill[blue] (3,-1) circle (2pt);
-      \node[blue, above right] at (4,1.2) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Sur quel intervalle la fonction dérivée $f'$ vérifie-t-elle $f'(x) \le 0$ ?
-    \begin{choices}
-      \correctchoice{$[0\,;\,3]$}
-      \wrongchoice{$[-1{,}5\,;\,0]$}
-      \wrongchoice{$[-1\,;\,2]$}
-      \wrongchoice{$[2\,;\,4]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-25}
-    L'inéquation $(x - 4)(x + 3) < 0$ a pour ensemble solution dans $\mathbb{R}$ :
-    \begin{choices}
-      \correctchoice{$]-3\,;\,4[$}
-      \wrongchoice{$]-\infty\,;\,-3[ \cup ]4\,;\,+\infty[$}
-      \wrongchoice{$[-3\,;\,4]$}
-      \wrongchoice{$]-4\,;\,3[$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-26}
+    % skill: Équation réduite de droite
     % qcm-only
     Parmi les fonctions suivantes définies sur $\mathbb{R}$, laquelle est une fonction linéaire (représentée par une droite passant par l'origine du repère) ?
     \begin{choices}
@@ -561,6 +1739,7 @@
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-27}
+    % skill: Équation réduite de droite
     On a tracé ci-dessous quatre droites $\mathcal{D}_1$, $\mathcal{D}_2$, $\mathcal{D}_3$ et $\mathcal{D}_4$ passant toutes par le point $A(1\,;\,2)$.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
@@ -595,71 +1774,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-28}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-3) grid (4,4);
-      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-2) (0,0) (1,2) (2,3) (3,1) };
-      \fill[blue] (-1,-2) circle (2pt);
-      \fill[blue] (2,3) circle (2pt);
-      \node[blue, above right] at (2,3) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Sur quel intervalle la fonction $f$ est-elle croissante ?
-    \begin{choices}
-      \correctchoice{$[-1\,;\,2]$}
-      \wrongchoice{$[-2\,;\,3]$}
-      \wrongchoice{$[-3\,;\,-1]$}
-      \wrongchoice{$[0\,;\,3]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-29}
-    La courbe ci-dessous représente la hauteur $h$ (en mètres) d'une balle en fonction du temps $t$ (en secondes) après son lancer.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!30, thin] (0,0) grid (4,11);
-      \draw[->, thick] (-0.2,0) -- (4.5,0) node[right] {$t$ (s)};
-      \draw[->, thick] (0,-0.2) -- (0,11.5) node[above] {$h$ (m)};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {1,2,3,4} { \draw (\x,0.15) -- (\x,-0.15) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {2,4,6,8,10} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=0:4, smooth] plot (\x, {-2*(\x-2)*(\x-2) + 10});
-    \end{tikzpicture}
-    \end{center}
-    Pendant combien de temps la balle reste-t-elle à une hauteur supérieure ou égale à $8\text{ m}$ ?
-    \begin{choices}
-      \correctchoice{$2\text{ s}$}
-      \wrongchoice{$3\text{ s}$}
-      \wrongchoice{$1\text{ s}$}
-      \wrongchoice{$4\text{ s}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-30}
-    On considère la courbe $\mathcal{C}$ d'équation $y = \dfrac{2x - 6}{x + 1}$ pour $x \neq -1$.\\
-    Quelles sont les coordonnées du point d'intersection de $\mathcal{C}$ avec l'axe des abscisses ?
-    \begin{choices}
-      \correctchoice{$(3\,;\,0)$}
-      \wrongchoice{$(0\,;\,-6)$}
-      \wrongchoice{$(-1\,;\,0)$}
-      \wrongchoice{$(0\,;\,3)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-31}
+    % skill: Équation réduite de droite
     Dans un repère, on considère les droites $\mathcal{D} : y = 2x - 3$ et $\mathcal{D}' : y = -x + 6$.\\
     Quelles sont les coordonnées du point d'intersection de $\mathcal{D}$ et $\mathcal{D}'$ ?
     \begin{choices}
@@ -672,33 +1788,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-32}
-    Soit $f$ une fonction affine telle que $f(1) = 5$ et $f(4) = -1$.\\
-    Quelle est l'expression de $f(x)$ ?
-    \begin{choices}
-      \correctchoice{$f(x) = -2x + 7$}
-      \wrongchoice{$f(x) = -2x + 3$}
-      \wrongchoice{$f(x) = 2x + 3$}
-      \wrongchoice{$f(x) = -\dfrac{1}{2}x + \dfrac{11}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-33}
-    Un artisan facture une prestation $45\text{ €}$ de l'heure. On note $f(x)$ le prix en euros pour $x$ heures de travail.\\
-    Quelle est la nature de la fonction $f$ et son expression ?
-    \begin{choices}
-      \correctchoice{Fonction linéaire : $f(x) = 45x$}
-      \wrongchoice{Fonction affine non linéaire : $f(x) = 45x + 1$}
-      \wrongchoice{Fonction constante : $f(x) = 45$}
-      \wrongchoice{Fonction inverse : $f(x) = \dfrac{45}{x}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-34}
+    % skill: Équation réduite de droite
     % qcm-only
     Dans un repère, la droite $\mathcal{D}$ a pour équation réduite $y = -\dfrac{3}{4}x + 2$.\\
     Parmi les droites suivantes, laquelle est parallèle à $\mathcal{D}$ ?
@@ -713,6 +1804,7 @@
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-35}
+    % skill: Équation réduite de droite
     Dans un repère, une droite $\mathcal{D}$ a pour équation cartésienne $6x + 2y - 10 = 0$.\\
     Quelle est l'équation réduite de $\mathcal{D}$ ?
     \begin{choices}
@@ -726,6 +1818,7 @@
 
 \element{fonctions-representations}{
   \begin{question}{fonctions-representations-36}
+    % skill: Équation réduite de droite
     On donne ci-dessous la droite $\mathcal{D}$ dans un repère orthonormé.\\
     \begin{center}
     \begin{tikzpicture}[scale=0.6]
@@ -755,209 +1848,8 @@
 }
 
 \element{fonctions-representations}{
-  \begin{question}{fonctions-representations-37}
-    On donne ci-dessous les courbes $\mathcal{C}_f$ et $\mathcal{C}_g$ de deux fonctions $f$ et $g$ définies sur $[-1\,;\,3]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-2) grid (4,4);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=-1:3, smooth] plot (\x, {-\x*\x + 2*\x + 2});
-      \draw[thick, red] (-1,-1) -- (3,3);
-      \node[blue, above] at (1,3.1) {$\mathcal{C}_f$};
-      \node[red, right] at (3,3) {$\mathcal{C}_g$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est l'ensemble des solutions de l'équation $f(x) = g(x)$ sur $[-1\,;\,3]$ ?
-    \begin{choices}
-      \correctchoice{$\{-1\,;\,2\}$}
-      \wrongchoice{$\{2\}$}
-      \wrongchoice{$\{0\,;\,2\}$}
-      \wrongchoice{$[-1\,;\,2]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-38}
-    On donne ci-dessous les courbes $\mathcal{C}_f$ et $\mathcal{C}_g$ de deux fonctions $f$ et $g$ définies sur $[-1\,;\,4]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-1) grid (5,5);
-      \draw[->, thick] (-2.2,0) -- (5.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-1.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3,4} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue, domain=-1:4, smooth] plot (\x, {0.5*\x*\x - \x});
-      \draw[thick, red] (-1,-0.5) -- (4,2);
-      \node[blue, left] at (4,4) {$\mathcal{C}_f$};
-      \node[red, right] at (4,2) {$\mathcal{C}_g$};
-    \end{tikzpicture}
-    \end{center}
-    Sur $[-1\,;\,4]$, quel est l'ensemble des solutions de l'inéquation $f(x) < g(x)$ ?
-    \begin{choices}
-      \correctchoice{$]0\,;\,3[$}
-      \wrongchoice{$[0\,;\,3]$}
-      \wrongchoice{$[-1\,;\,0[ \cup ]3\,;\,4]$}
-      \wrongchoice{$]0\,;\,2[$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-39}
-    On donne le tableau de signes d'une fonction $f$ définie sur $\mathbb{R}$ :
-    \begin{center}
-    \begin{tikzpicture}
-      \tkzTabInit[lgt=1.5, espcl=1.6]{$x$/0.7, $f(x)$/0.8}{$-\infty$, $-2$, $1$, $4$, $+\infty$}
-      \tkzTabLine{,+,z,-,z,+,z,-,}
-    \end{tikzpicture}
-    \end{center}
-    Quel est l'ensemble des solutions de l'inéquation $f(x) \ge 0$ ?
-    \begin{choices}
-      \correctchoice{$]-\infty\,;\,-2] \cup [1\,;\,4]$}
-      \wrongchoice{$[-2\,;\,1] \cup [4\,;\,+\infty[$}
-      \wrongchoice{$]-\infty\,;\,-2[ \cup ]1\,;\,4[$}
-      \wrongchoice{$[1\,;\,4]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-40}
-    On donne le tableau de variations d'une fonction $f$ continue sur $[-5\,;\,6]$ :
-    \begin{center}
-    \begin{tikzpicture}
-      \tkzTabInit[lgt=1.5, espcl=1.8]{$x$/0.7, $f(x)$/1.6}{$-5$, $-1$, $3$, $6$}
-      \tkzTabVar{-/$-3$, +/$4$, -/$-2$, +/$5$}
-    \end{tikzpicture}
-    \end{center}
-    Combien de solutions l'équation $f(x) = 1$ admet-elle sur $[-5\,;\,6]$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$1$}
-      \wrongchoice{$2$}
-      \wrongchoice{$0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-41}
-    Soit $f$ une fonction polynôme du second degré dont la courbe représentative est une parabole de sommet $S(3\,;\,-2)$.\\
-    Sachant que $f(1) = 6$, quelle est la valeur de $f(5)$ ?
-    \begin{choices}
-      \correctchoice{$6$}
-      \wrongchoice{$-6$}
-      \wrongchoice{$10$}
-      \wrongchoice{$2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-42}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2(x + 1)(x - 5)$.\\
-    Quelle est l'abscisse du sommet de la parabole représentant $f$ ?
-    \begin{choices}
-      \correctchoice{$2$}
-      \wrongchoice{$3$}
-      \wrongchoice{$-2$}
-      \wrongchoice{$4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-43}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^2 - 4x + 5$.\\
-    Pour tout réel $x$, quel est le signe de $f(x)$ ?
-    \begin{choices}
-      \correctchoice{$f(x) > 0$ pour tout $x \in \mathbb{R}$}
-      \wrongchoice{$f(x) < 0$ pour tout $x \in \mathbb{R}$}
-      \wrongchoice{$f(x)$ s'annule en $x = -1$ et $x = 5$}
-      \wrongchoice{$f(x) \ge 0$ uniquement pour $x \ge 2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-44}
-    On donne ci-dessous la courbe $\mathcal{C}_f$ d'une fonction $f$ dérivable sur $\mathbb{R}$ et sa tangente $\mathcal{T}$ au point $A(2\,;\,2)$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-3) grid (4,5);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \begin{scope}
-        \clip (-2,-3) rectangle (4,5);
-        \draw[thick, blue, domain=-2:3.2, smooth] plot (\x, {0.5*\x*\x});
-        \draw[thick, red] (-0.5,-3) -- (3.5,5);
-      \end{scope}
-      \fill[black] (2,2) circle (2.5pt) node[below right] {$A$};
-      \node[blue, left] at (2.8,4.2) {$\mathcal{C}_f$};
-      \node[red, right] at (0.5,-1) {$\mathcal{T}$};
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'équation réduite de la tangente $\mathcal{T}$ ?
-    \begin{choices}
-      \correctchoice{$y = 2x - 2$}
-      \wrongchoice{$y = 2x + 2$}
-      \wrongchoice{$y = \dfrac{1}{2}x + 1$}
-      \wrongchoice{$y = -2x + 6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-45}
-    La tangente à la courbe représentative d'une fonction $f$ au point d'abscisse $3$ a pour équation réduite $y = -4x + 7$.\\
-    Que valent $f'(3)$ et $f(3)$ ?
-    \begin{choices}
-      \correctchoice{$f'(3) = -4$ et $f(3) = -5$}
-      \wrongchoice{$f'(3) = 7$ et $f(3) = -4$}
-      \wrongchoice{$f'(3) = -5$ et $f(3) = -4$}
-      \wrongchoice{$f'(3) = -4$ et $f(3) = 7$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-46}
-    % qcm-only
-    Soit $f$ une fonction dérivable sur $[-3\,;\,5]$ dont la dérivée vérifie $f'(x) \ge 0$ sur $[-3\,;\,1]$, $f'(x) \le 0$ sur $[1\,;\,5]$ et $f'(1) = 0$.\\
-    Quelle affirmation est nécessairement vraie ?
-    \begin{choices}
-      \correctchoice{$f$ admet un maximum sur $[-3\,;\,5]$ atteint en $x = 1$.}
-      \wrongchoice{$f$ admet un minimum sur $[-3\,;\,5]$ atteint en $x = 1$.}
-      \wrongchoice{$f$ est positive sur $[-3\,;\,1]$ et négative sur $[1\,;\,5]$.}
-      \wrongchoice{$f(1) = 0$.}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{fonctions-representations-47}
-    Soit $f$ la fonction définie sur $\mathbb{R}^*$ par $f(x) = \dfrac{4}{x}$.\\
-    Quel est le coefficient directeur de la tangente à la courbe de $f$ au point d'abscisse $2$ ?
-    \begin{choices}
-      \correctchoice{$-1$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
   \begin{question}{fonctions-representations-48}
+    % skill: Équation réduite de droite
     % qcm-only
     Dans un repère, on considère la droite $\mathcal{D}$ passant par $A(0\,;\,-3)$ et de coefficient directeur $\dfrac{1}{2}$.\\
     Parmi les points suivants, lequel appartient à $\mathcal{D}$ ?
@@ -969,797 +1861,95 @@
     \end{choices}
   \end{question}
 }
-
+% --- Bac anticipé 1ère : Fonctions, droites et dérivation ---
 \element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-01}
-    La courbe $\mathcal{C}$ d'équation $y = 2x^2 - 3x + 1$ passe par un point d'abscisse $2$.\\
-    Quelle est l'ordonnée de ce point ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$1$}
-      \wrongchoice{$15$}
-      \wrongchoice{$-1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-02}
-    Le point $A(-3\,;\,y_A)$ appartient à la courbe d'équation $y = -x^2 + 4$.\\
-    Quelle est la valeur de $y_A$ ?
-    \begin{choices}
-      \correctchoice{$-5$}
-      \wrongchoice{$13$}
-      \wrongchoice{$10$}
-      \wrongchoice{$-2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-03}
-    Pour quelle valeur de $k$ le point $M(2\,;\,k)$ appartient-il à la courbe d'équation $y = \dfrac{6}{x + 1}$ ?
+  \begin{question}{1re-bac26-fonc-01}
+    % skill: Nombre dérivé et tangente
+    On donne la courbe $\mathcal{C}_f$ d'une fonction $f$ et sa tangente $T$ au point $A(1\,;\,2)$, passant par $B(3\,;\,6)$ :
+    \begin{center}
+      \begin{tikzpicture}[scale=0.55]
+        \draw[gray!30, thin] (-1,-1) grid (4,7);
+        \draw[->, thick] (-1.2,0) -- (4.3,0) node[right] {$x$};
+        \draw[->, thick] (0,-1.2) -- (0,7.2) node[above] {$y$};
+        \foreach \x in {1,2,3} { \draw (\x,0.12) -- (\x,-0.12) node[below] {\footnotesize $\x$}; }
+        \foreach \y in {2,4,6} { \draw (0.12,\y) -- (-0.12,\y) node[left] {\footnotesize $\y$}; }
+        \draw[thick, blue] plot[smooth] coordinates {(-0.5,0.5) (0,1) (1,2) (2,3.5) (3,4.2)};
+        \draw[thick, red, dashed] (-0.2,-0.4) -- (3.3,6.6);
+        \fill (1,2) circle (2.5pt) node[above left] {$A$};
+        \fill (3,6) circle (2.5pt) node[above left] {$B$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur du nombre dérivé $f'(1)$ ?
     \begin{choices}
       \correctchoice{$2$}
-      \wrongchoice{$3$}
-      \wrongchoice{$4$}
       \wrongchoice{$1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-04}
-    Quelle est l'ordonnée du point d'intersection de la courbe d'équation $y = x^2 - 5x + 6$ avec l'axe des ordonnées ?
-    \begin{choices}
-      \correctchoice{$6$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-5$}
-      \wrongchoice{$0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-05}
-    Le point $A(a\,;\,7)$ appartient à la droite d'équation $y = 3x - 2$.\\
-    Quelle est la valeur de $a$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$19$}
-      \wrongchoice{$\dfrac{5}{3}$}
-      \wrongchoice{$2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-06}
-    Le point $B(2\,;\,b)$ appartient à la courbe d'équation $y = x^3 - 5$.\\
-    Quelle est la valeur de $b$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$1$}
-      \wrongchoice{$13$}
-      \wrongchoice{$-3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-07}
-    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = -4x + 7$.\\
-    Quelle est l'image de $-2$ par $f$ ?
-    \begin{choices}
-      \correctchoice{$15$}
-      \wrongchoice{$-1$}
-      \wrongchoice{$1$}
-      \wrongchoice{$-15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-08}
-    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = 3x - 5$.\\
-    Quel est l'antécédent de $7$ par $f$ ?
-    \begin{choices}
-      \correctchoice{$4$}
-      \wrongchoice{$16$}
-      \wrongchoice{$\dfrac{2}{3}$}
-      \wrongchoice{$-4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-09}
-    Soit $f$ une fonction linéaire telle que $f(4) = 10$.\\
-    Quelle est la valeur de $f(6)$ ?
-    \begin{choices}
-      \correctchoice{$15$}
-      \wrongchoice{$12$}
-      \wrongchoice{$14$}
-      \wrongchoice{$24$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-10}
-    Soit $f$ la fonction affine telle que $f(0) = -3$ et $f(2) = 5$.\\
-    Pour tout réel $x$, l'expression de $f(x)$ est :
-    \begin{choices}
-      \correctchoice{$4x - 3$}
-      \wrongchoice{$4x + 3$}
-      \wrongchoice{$x - 3$}
-      \wrongchoice{$-3x + 4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-11}
-    Pour quelle valeur de $x$ la fonction affine $f(x) = -2x + 9$ s'annule-t-elle ?
-    \begin{choices}
-      \correctchoice{$4{,}5$}
-      \wrongchoice{$-4{,}5$}
-      \wrongchoice{$9$}
-      \wrongchoice{$2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-12}
-    Soit $f$ la fonction linéaire de coefficient $-\dfrac{2}{3}$.\\
-    Quelle est l'image de $9$ par $f$ ?
-    \begin{choices}
-      \correctchoice{$-6$}
-      \wrongchoice{$6$}
-      \wrongchoice{$-\dfrac{27}{2}$}
-      \wrongchoice{$-3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-13}
-    Dans un repère, on considère les points $A(1\,;\,3)$ et $B(4\,;\,9)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
-    \begin{choices}
-      \correctchoice{$2$}
       \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$6$}
-      \wrongchoice{$3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-14}
-    Dans un repère, on considère les points $A(-2\,;\,5)$ et $B(1\,;\,-1)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
-    \begin{choices}
-      \correctchoice{$-2$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$-6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-15}
-    Dans un repère, on considère les points $A(0\,;\,-4)$ et $B(6\,;\,-1)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-16}
-    Dans un repère, on considère les points $A(-1\,;\,2)$ et $B(3\,;\,2)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
-    \begin{choices}
-      \correctchoice{$0$}
-      \wrongchoice{$2$}
       \wrongchoice{$4$}
-      \wrongchoice{$1$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-17}
-    Dans un repère, on considère les points $A(2\,;\,-3)$ et $B(5\,;\,9)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
+  \begin{question}{1re-bac26-fonc-02}
+    % skill: Nombre dérivé et tangente
+    Soit $f$ une fonction dérivable en $2$ telle que $f(2) = -1$ et $f'(2) = 3$. Quelle est l'équation réduite de la tangente à $\mathcal{C}_f$ au point d'abscisse $2$ ?
     \begin{choices}
-      \correctchoice{$4$}
-      \wrongchoice{$2$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$12$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-18}
-    Dans un repère, quelle est l'équation réduite de la droite de coefficient directeur $3$ passant par le point $A(0\,;\,-2)$ ?
-    \begin{choices}
-      \correctchoice{$y = 3x - 2$}
-      \wrongchoice{$y = -2x + 3$}
-      \wrongchoice{$y = 3x + 2$}
-      \wrongchoice{$y = 3x - 6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-19}
-    Dans un repère, une droite a pour coefficient directeur $-2$ et passe par le point $A(3\,;\,1)$.\\
-    Quelle est son ordonnée à l'origine ?
-    \begin{choices}
-      \correctchoice{$7$}
-      \wrongchoice{$-5$}
-      \wrongchoice{$1$}
-      \wrongchoice{$-7$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-20}
-    Dans un repère, quelle est l'équation réduite de la droite passant par les points $A(1\,;\,4)$ et $B(3\,;\,10)$ ?
-    \begin{choices}
-      \correctchoice{$y = 3x + 1$}
-      \wrongchoice{$y = 3x + 4$}
-      \wrongchoice{$y = 2x + 2$}
+      \correctchoice{$y = 3x - 7$}
       \wrongchoice{$y = 3x - 1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-21}
-    Une droite a pour équation $2x + y - 5 = 0$.\\
-    Quelle est son équation réduite ?
-    \begin{choices}
-      \correctchoice{$y = -2x + 5$}
-      \wrongchoice{$y = 2x - 5$}
-      \wrongchoice{$y = -2x - 5$}
-      \wrongchoice{$y = 2x + 5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-22}
-    Une droite a pour équation $3x - 2y + 4 = 0$.\\
-    Quel est son coefficient directeur ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{2}$}
-      \wrongchoice{$-\dfrac{3}{2}$}
-      \wrongchoice{$3$}
-      \wrongchoice{$2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-23}
-    Dans un repère, quelle est l'ordonnée à l'origine de la droite passant par $A(-1\,;\,5)$ et $B(2\,;\,-1)$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$-2$}
-      \wrongchoice{$5$}
-      \wrongchoice{$1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-24}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = x^2 - 4x + 1$.\\
-    Quelle est l'image de $-1$ par $f$ ?
-    \begin{choices}
-      \correctchoice{$6$}
-      \wrongchoice{$-2$}
-      \wrongchoice{$-4$}
-      \wrongchoice{$4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-25}
-    Soit $f$ la fonction définie sur $\mathbb{R}\setminus\{3\}$ par $f(x) = \dfrac{2x + 1}{x - 3}$.\\
-    Quel est l'antécédent de $0$ par $f$ ?
-    \begin{choices}
-      \correctchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$-\dfrac{1}{3}$}
-      \wrongchoice{$3$}
-      \wrongchoice{$\dfrac{1}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-26}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-2) grid (4,4);
-      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-2.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-3,2) (-2,0) (-1,-1) (0,1) (1,3) (2,2) (3,-1) };
-      \node[blue, above right] at (1,3) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'image de $1$ par la fonction $f$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$0$}
-      \wrongchoice{$1$}
-      \wrongchoice{$-1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-27}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-2\,;\,3]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-3,-3) grid (4,4);
-      \draw[->, thick] (-3.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-2,-1) (-1,2) (0,3) (1,1) (2,-2) (3,0) };
-      \node[blue, above right] at (0,3) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est l'unique antécédent de $3$ par la fonction $f$ ?
-    \begin{choices}
-      \correctchoice{$0$}
-      \wrongchoice{$3$}
-      \wrongchoice{$-1$}
-      \wrongchoice{$1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-28}
-    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-3) grid (4,5);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] (-1.2,4.4) -- (2.5,-3);
-      \fill[blue] (-1,4) circle (2.5pt);
-      \fill[blue] (2,-2) circle (2.5pt);
-    \end{tikzpicture}
-    \end{center}
-    Quel est le coefficient directeur de la droite $\mathcal{D}$ ?
-    \begin{choices}
-      \correctchoice{$-2$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$-1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-29}
-    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-3,-4) grid (4,3);
-      \draw[->, thick] (-3.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-4.2) -- (0,3.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-3,-2,-1,1,2} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] (-3,-3) -- (3,1);
-      \fill[blue] (0,-1) circle (2.5pt);
-      \fill[blue] (3,1) circle (2.5pt);
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'ordonnée à l'origine de la droite $\mathcal{D}$ ?
-    \begin{choices}
-      \correctchoice{$-1$}
-      \wrongchoice{$1$}
-      \wrongchoice{$\dfrac{3}{2}$}
-      \wrongchoice{$-2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo25-fonc-30}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-3\,;\,3]$.\\
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-4,-3) grid (4,4);
-      \draw[->, thick] (-4.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-3.2) -- (0,4.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-3,-2,-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-2,-1,1,2,3} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[smooth] coordinates { (-3,1) (-2,3) (-1,2) (0,0) (1,-2) (2,-1) (3,2) };
-      \node[blue, above right] at (-2,3) {$\mathcal{C}_f$};
-    \end{tikzpicture}
-    \end{center}
-    Quel est le maximum de la fonction $f$ sur $[-3\,;\,3]$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$-2$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-auto-fonc-04}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = 2(x + 1)(x - 5)$.\\
-    Quelle est l'équation de l'axe de symétrie de la parabole représentant $f$ ?
-    \begin{choices}
-      \correctchoice{$x = 2$}
-      \wrongchoice{$x = -2$}
-      \wrongchoice{$x = 3$}
-      \wrongchoice{$x = 4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-auto-fonc-05}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -3(x - 4)^2 + 5$.\\
-    Quelles sont les coordonnées du sommet de la parabole représentant $f$ ?
-    \begin{choices}
-      \correctchoice{$(4\,;\,5)$}
-      \wrongchoice{$(-4\,;\,5)$}
-      \wrongchoice{$(4\,;\,-5)$}
-      \wrongchoice{$(-3\,;\,5)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-auto-fonc-06}
-    On donne ci-dessous la parabole représentant une fonction polynôme du second degré $f$ :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.6]
-      \draw[gray!30, thin] (-2,-2) grid (4,5);
-      \draw[->, thick] (-2.2,0) -- (4.2,0) node[right] {$x$};
-      \draw[->, thick] (0,-2.2) -- (0,5.2) node[above] {$y$};
-      \node[below left] at (0,0) {$O$};
-      \foreach \x in {-1,1,2,3} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\footnotesize $\x$}; }
-      \foreach \y in {-1,1,2,3,4} { \draw (0.1,\y) -- (-0.1,\y) node[left] {\footnotesize $\y$}; }
-      \draw[thick, blue] plot[domain=-1.45:3.45, samples=50] (\x, {-\x*\x + 2*\x + 3});
-      \fill[blue] (-1,0) circle (2.2pt);
-      \fill[blue] (3,0) circle (2.2pt);
-      \fill[blue] (0,3) circle (2.2pt);
-      \fill[blue] (1,4) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'expression de $f(x)$ ?
-    \begin{choices}
-      \correctchoice{$f(x) = -(x + 1)(x - 3)$}
-      \wrongchoice{$f(x) = (x + 1)(x - 3)$}
-      \wrongchoice{$f(x) = -(x - 1)(x + 3)$}
-      \wrongchoice{$f(x) = -2(x + 1)(x - 3)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-auto-fonc-07}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = -2(x + 3)(x - 1)$.\\
-    Quel est l'ensemble des solutions de l'inéquation $f(x) \ge 0$ ?
-    \begin{choices}
-      \correctchoice{$[-3\,;\,1]$}
-      \wrongchoice{$]-\infty\,;\,-3] \cup [1\,;\,+\infty[$}
-      \wrongchoice{$[-1\,;\,3]$}
-      \wrongchoice{$]-3\,;\,1[$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-auto-fonc-10}
-    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = (x - 2)^2 + 1$.\\
-    Quelles sont les solutions de l'équation $f(x) = 10$ ?
-    \begin{choices}
-      \correctchoice{$-1$ et $5$}
-      \wrongchoice{$5$ uniquement}
-      \wrongchoice{$1$ et $5$}
-      \wrongchoice{$-5$ et $1$}
-    \end{choices}
-  \end{question}
-}
-
-% === Enrichissement strict BO n°24 du 12 juin 2025 (1re-bo-fonc-01..15) ===
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-01}
-    On considère la droite passant par les points $A(1\,;\,3)$ et $B(3\,;\,11)$.\\
-    Quel est le coefficient directeur de la droite $(AB)$ ?
-    \begin{choices}
-      \correctchoice{$4$}
-      \wrongchoice{$8$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$-4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-02}
-    On considère la droite passant par les points $C(-2\,;\,7)$ et $D(2\,;\,-1)$.\\
-    Quel est le coefficient directeur de la droite $(CD)$ ?
-    \begin{choices}
-      \correctchoice{$-2$}
-      \wrongchoice{$2$}
-      \wrongchoice{$-\dfrac{1}{2}$}
-      \wrongchoice{$-4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-03}
-    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}$ dans un repère orthonormé :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-2,-2) grid (4,5);
-      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-2.2) -- (0,5.3) node[above] {\footnotesize $y$};
-      \foreach \x in {-1,1,2,3} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {-1,1,2,3,4} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, blue!75!black] (-1.5,-2) -- (2,5);
-      \fill[blue!75!black] (0,1) circle (2.2pt) (1,3) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'équation réduite de la droite $\mathcal{D}$ ?
-    \begin{choices}
-      \correctchoice{$y = 2x + 1$}
-      \wrongchoice{$y = x + 2$}
-      \wrongchoice{$y = 2x - 1$}
-      \wrongchoice{$y = -2x + 1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-04}
-    On donne ci-dessous la représentation graphique d'une droite $\mathcal{D}'$ :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-2,-1) grid (5,5);
-      \draw[->] (-2.2,0) -- (5.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-1.2) -- (0,5.3) node[above] {\footnotesize $y$};
-      \foreach \x in {-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {1,2,3,4} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, red!75!black] (-1,5) -- (5,-1);
-      \fill[red!75!black] (0,4) circle (2.2pt) (4,0) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Quelle est l'équation réduite de la droite $\mathcal{D}'$ ?
-    \begin{choices}
-      \correctchoice{$y = -x + 4$}
-      \wrongchoice{$y = x + 4$}
-      \wrongchoice{$y = 4x - 1$}
-      \wrongchoice{$y = -x - 4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-05}
-    Soit la courbe $\mathcal{C}$ d'équation $y = 2x^2 - 3x + 1$.\\
-    Quelle est l'ordonnée du point de $\mathcal{C}$ d'abscisse $2$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$11$}
-      \wrongchoice{$-1$}
-      \wrongchoice{$5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-06}
-    Le point $M(a\,;\,10)$ appartient à la droite d'équation $y = 3x - 2$.\\
-    Quelle est la valeur de $a$ ?
-    \begin{choices}
-      \correctchoice{$4$}
-      \wrongchoice{$28$}
-      \wrongchoice{$\dfrac{8}{3}$}
-      \wrongchoice{$3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-07}
-    Soit $f$ la fonction affine définie sur $\mathbb{R}$ par $f(x) = -4x + 12$.\\
-    Pour quelle valeur de $x$ a-t-on $f(x) = 0$ ?
-    \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$-3$}
-      \wrongchoice{$12$}
-      \wrongchoice{$\dfrac{1}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-08}
-    Soit $g$ la fonction linéaire telle que $g(4) = -10$.\\
-    Quelle est l'expression de $g(x)$ ?
-    \begin{choices}
-      \correctchoice{$-2{,}5x$}
-      \wrongchoice{$-0{,}4x$}
-      \wrongchoice{$x - 14$}
-      \wrongchoice{$2{,}5x$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-09}
-    La droite $\Delta$ a pour coefficient directeur $-3$ et passe par le point $A(0\,;\,5)$.\\
-    Quelle est son équation réduite ?
-    \begin{choices}
-      \correctchoice{$y = -3x + 5$}
-      \wrongchoice{$y = 5x - 3$}
       \wrongchoice{$y = 3x + 5$}
-      \wrongchoice{$y = -3x - 5$}
+      \wrongchoice{$y = -x + 3$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-10}
-    La droite $\mathcal{D}$ a pour coefficient directeur $2$ et passe par le point $A(3\,;\,5)$.\\
-    Quelle est son ordonnée à l'origine ?
+  \begin{question}{1re-bac26-fonc-03}
+    % skill: Équation réduite de droite
+    La droite $\mathcal{D}$ est parallèle à la droite d'équation $y = -2x + 5$ et passe par le point $A(1\,;\,4)$. Quelle est l'équation réduite de $\mathcal{D}$ ?
     \begin{choices}
-      \correctchoice{$-1$}
-      \wrongchoice{$1$}
-      \wrongchoice{$11$}
-      \wrongchoice{$5$}
+      \correctchoice{$y = -2x + 6$}
+      \wrongchoice{$y = -2x + 4$}
+      \wrongchoice{$y = \dfrac{1}{2}x + \dfrac{7}{2}$}
+      \wrongchoice{$y = -2x + 2$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-11}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_f$ d'une fonction $f$ définie sur $[-2\,;\,4]$ :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-2,-2) grid (4,4);
-      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-2.2) -- (0,4.3) node[above] {\footnotesize $y$};
-      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {-2,-1,1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, blue!75!black] plot[smooth] coordinates {(-2,-1) (-1,2) (1,3) (3,0) (4,-2)};
-      \fill[blue!75!black] (-1,2) circle (2.2pt) (1,3) circle (2.2pt) (3,0) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Quel est le maximum de la fonction $f$ sur $[-2\,;\,4]$ ?
+  \begin{question}{1re-bac26-fonc-04}
+    % skill: Second degré et parabole
+    Soit $f$ la fonction définie sur $\mathbb{R}$ par $f(x) = 2(x - 3)^2 - 8$. Quelles sont les coordonnées du sommet de sa parabole représentative ?
     \begin{choices}
-      \correctchoice{$3$}
-      \wrongchoice{$1$}
-      \wrongchoice{$4$}
-      \wrongchoice{$2$}
+      \correctchoice{$(3\,;\,-8)$}
+      \wrongchoice{$(-3\,;\,-8)$}
+      \wrongchoice{$(3\,;\,8)$}
+      \wrongchoice{$(2\,;\,-8)$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-12}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_g$ d'une fonction $g$ définie sur $[-2\,;\,4]$ :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-2,-2) grid (4,4);
-      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-2.2) -- (0,4.3) node[above] {\footnotesize $y$};
-      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {-2,-1,1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, blue!75!black] (-2,3) -- (0,-1) -- (2,-1) -- (4,3);
-      \fill[blue!75!black] (-1,1) circle (2.2pt) (3,1) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Combien de solutions l'équation $g(x) = 1$ possède-t-elle sur $[-2\,;\,4]$ ?
+  \begin{question}{1re-bac26-fonc-05}
+    % skill: Résolution graphique et signe
+    L'ensemble des solutions dans $\mathbb{R}$ de l'inéquation $(x - 3)(-2x + 4) > 0$ est :
     \begin{choices}
-      \correctchoice{$2$}
-      \wrongchoice{$1$}
-      \wrongchoice{$0$}
-      \wrongchoice{$3$}
+      \correctchoice{$]2\,;\,3[$}
+      \wrongchoice{$]-\infty\,;\,2[ \cup ]3\,;\,+\infty[$}
+      \wrongchoice{$[2\,;\,3]$}
+      \wrongchoice{$]-2\,;\,3[$}
     \end{choices}
   \end{question}
 }
 
 \element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-13}
-    On donne ci-dessous la courbe représentative $\mathcal{C}_h$ d'une fonction $h$ définie sur $[-2\,;\,4]$ :
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-2,-2) grid (4,3);
-      \draw[->] (-2.2,0) -- (4.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-2.2) -- (0,3.3) node[above] {\footnotesize $y$};
-      \foreach \x in {-2,-1,1,2,3,4} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {-2,-1,1,2} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, blue!75!black] (-2,-2) -- (0,2) -- (2,0) -- (4,-2);
-      \fill[blue!75!black] (-1,0) circle (2.2pt) (2,0) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    Sur quel intervalle a-t-on $h(x) \geqslant 0$ ?
+  \begin{question}{1re-bac26-fonc-06}
+    % skill: Nombre dérivé et tangente
+    Si la tangente à la courbe $\mathcal{C}_f$ au point d'abscisse $a$ est horizontale, alors nécessairement :
     \begin{choices}
-      \correctchoice{$[-1\,;\,2]$}
-      \wrongchoice{$[0\,;\,2]$}
-      \wrongchoice{$[-2\,;\,0]$}
-      \wrongchoice{$[2\,;\,4]$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-14}
-    D'après la courbe ci-dessous représentant une fonction $f$ définie sur $[-1\,;\,5]$, quelle est l'image de $3$ par $f$ ?
-    \begin{center}
-    \begin{tikzpicture}[scale=0.55]
-      \draw[gray!35, step=1] (-1,-1) grid (5,4);
-      \draw[->] (-1.2,0) -- (5.3,0) node[right] {\footnotesize $x$};
-      \draw[->] (0,-1.2) -- (0,4.3) node[above] {\footnotesize $y$};
-      \foreach \x in {1,2,3,4,5} {\draw (\x,0.1)--(\x,-0.1) node[below] {\tiny $\x$};}
-      \foreach \y in {1,2,3} {\draw (0.1,\y)--(-0.1,\y) node[left] {\tiny $\y$};}
-      \draw[thick, blue!75!black] (-1,1) -- (1,3) -- (3,2) -- (5,0);
-      \fill[blue!75!black] (3,2) circle (2.2pt);
-    \end{tikzpicture}
-    \end{center}
-    \begin{choices}
-      \correctchoice{$2$}
-      \wrongchoice{$1$}
-      \wrongchoice{$3$}
-      \wrongchoice{$0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{fonctions-representations}{
-  \begin{question}{1re-bo-fonc-15}
-    On considère la fonction $f$ dont le tableau de variations sur $[-3\,;\,5]$ est :
-    \begin{center}
-    \begin{tikzpicture}
-      \tkzTabInit[lgt=1.4,espcl=1.8]{$x$/0.7,$f(x)$/1.3}{$-3$,$1$,$5$}
-      \tkzTabVar{-/$-2$,+/$6$,-/$1$}
-    \end{tikzpicture}
-    \end{center}
-    Quel est le minimum de $f$ sur l'intervalle $[-3\,;\,5]$ ?
-    \begin{choices}
-      \correctchoice{$-2$}
-      \wrongchoice{$1$}
-      \wrongchoice{$-3$}
-      \wrongchoice{$6$}
+      \correctchoice{$f'(a) = 0$}
+      \wrongchoice{$f(a) = 0$}
+      \wrongchoice{$f'(a) = 1$}
+      \wrongchoice{$f(0) = a$}
     \end{choices}
   \end{question}
 }

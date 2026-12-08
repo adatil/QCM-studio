@@ -1,2151 +1,9 @@
-% Banque de questions — 1ère Automatismes — Probabilités (BO du 12 juin 2025)
+% Banque de questions — Automatismes 1ère — Probabilités et arbres
 
-\element{probabilites}{
-  \begin{question}{auto-proba-01}
-    On lance un dé truqué à $4$ faces numérotées de $1$ à $4$. Les probabilités d'obtenir les faces $1$, $2$ et $3$ sont respectivement $0{,}15$, $0{,}35$ et $\dfrac{1}{4}$.\\
-    Quelle est la probabilité $p$ d'obtenir la face $4$ ?
-    \begin{choices}
-      \correctchoice{$0{,}25$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}50$}
-      \wrongchoice{$0{,}15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-02}
-    Une urne contient $3$ boules rouges, $4$ boules vertes et $5$ boules bleues, indiscernables au toucher. On tire une boule au hasard.\\
-    Quelle est la probabilité de ne pas obtenir une boule rouge ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-03}
-    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs, $8$ hauteurs par couleur : $7$, $8$, $9$, $10$, Valet, Dame, Roi, As).\\
-    Quelle est la probabilité d'obtenir une figure (Valet, Dame ou Roi) ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{8}$}
-      \wrongchoice{$\dfrac{3}{32}$}
-      \wrongchoice{$\dfrac{1}{8}$}
-      \wrongchoice{$\dfrac{1}{4}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-04}
-    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique ; $8$ hauteurs par couleur).\\
-    Quelle est la probabilité d'obtenir un As ou un Pique ?
-    \begin{choices}
-      \correctchoice{$\dfrac{11}{32}$}
-      \wrongchoice{$\dfrac{12}{32}$}
-      \wrongchoice{$\dfrac{1}{32}$}
-      \wrongchoice{$\dfrac{9}{32}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-05}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}45$, $P(B) = 0{,}30$ et $P(A \cap B) = 0{,}15$.\\
-    Quelle est la probabilité de l'événement $A \cup B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}60$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}90$}
-      \wrongchoice{$0{,}15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-06}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}7$, $P(B) = 0{,}4$ et $P(A \cup B) = 0{,}9$.\\
-    Quelle est la valeur de $P(A \cap B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}2$}
-      \wrongchoice{$0{,}28$}
-      \wrongchoice{$0{,}1$}
-      \wrongchoice{$0{,}3$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-07}
-    On considère deux événements incompatibles $A$ et $B$ d'un même univers tels que $P(A) = 0{,}35$ et $P(B) = 0{,}40$.\\
-    Quelle est la valeur de $P(A \cup B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}75$}
-      \wrongchoice{$0{,}14$}
-      \wrongchoice{$0{,}61$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-08}
-    Un lycée compte $200$ élèves de Première. On note $F$ l'événement « l'élève est une fille » et $D$ l'événement « l'élève est demi-pensionnaire ».
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $D$ & $\overline{D}$ & Total \\
-        \hline
-        $F$ & $60$ & $50$ & $110$ \\
-        \hline
-        $\overline{F}$ & $54$ & $36$ & $90$ \\
-        \hline
-        Total & $114$ & $86$ & $200$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité $P(F \cap D)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{60}{200}$}
-      \wrongchoice{$\dfrac{60}{110}$}
-      \wrongchoice{$\dfrac{60}{114}$}
-      \wrongchoice{$\dfrac{110}{200}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-09}
-    Dans une entreprise de $150$ salariés, on note $V$ l'événement « le salarié vient en vélo » et $S$ l'événement « le salarié pratique un sport ».
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $S$ & $\overline{S}$ & Total \\
-        \hline
-        $V$ & $24$ & $6$ & $30$ \\
-        \hline
-        $\overline{V}$ & $76$ & $44$ & $120$ \\
-        \hline
-        Total & $100$ & $50$ & $150$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit au hasard un salarié parmi ceux qui viennent en vélo. Quelle est la probabilité qu'il pratique un sport, c'est-à-dire $P_V(S)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}8$}
-      \wrongchoice{$0{,}16$}
-      \wrongchoice{$0{,}24$}
-      \wrongchoice{$0{,}2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-10}
-    On étudie la répartition des $120$ clients d'une librairie selon qu'ils achètent un roman (événement $R$) et qu'ils paient par carte (événement $P$).
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $P$ & $\overline{P}$ & Total \\
-        \hline
-        $R$ & $45$ & $15$ & $60$ \\
-        \hline
-        $\overline{R}$ & $30$ & $30$ & $60$ \\
-        \hline
-        Total & $75$ & $45$ & $120$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un client au hasard. Sachant qu'il paie par carte, quelle est la probabilité qu'il achète un roman, soit $P_P(R)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{5}$}
-      \wrongchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{3}{8}$}
-      \wrongchoice{$\dfrac{5}{8}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-11}
-    Un sondage porte sur la possession d'un animal de compagnie (événement $A$) et le logement en maison (événement $M$). Le tableau ci-dessous donne les fréquences correspondantes :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $M$ & $\overline{M}$ & Total \\
-        \hline
-        $A$ & $0{,}28$ & $0{,}12$ & $0{,}40$ \\
-        \hline
-        $\overline{A}$ & $0{,}22$ & ? & $0{,}60$ \\
-        \hline
-        Total & $0{,}50$ & $0{,}50$ & $1$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité $P(\overline{A} \cap \overline{M})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}38$}
-      \wrongchoice{$0{,}48$}
-      \wrongchoice{$0{,}30$}
-      \wrongchoice{$0{,}28$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-12}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small ?};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_{\overline{A}}(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}28$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-13}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}7$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}3$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité de l'événement $A \cap B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}28$}
-      \wrongchoice{$0{,}7$}
-      \wrongchoice{$1{,}1$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-14}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité de l'événement $B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}32$}
-      \wrongchoice{$0{,}80$}
-      \wrongchoice{$0{,}18$}
-      \wrongchoice{$0{,}14$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-15}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}5$ et $P(A \cap B) = 0{,}2$.\\
-    Quelle est la probabilité conditionnelle $P_A(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}1$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$2{,}5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-16}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = \dfrac{3}{5}$ et $P_A(B) = \dfrac{2}{3}$.\\
-    Quelle est la valeur de $P(A \cap B)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{2}{5}$}
-      \wrongchoice{$\dfrac{9}{10}$}
-      \wrongchoice{$\dfrac{5}{8}$}
-      \wrongchoice{$\dfrac{19}{15}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-17}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}3$, $P(B) = 0{,}5$ et $P(A \cap B) = 0{,}12$.\\
-    \qcmoucourt{Les événements $A$ et $B$ sont-ils indépendants ?}{Les événements $A$ et $B$ sont-ils indépendants ? Justifier par un calcul.}
-    \begin{choices}
-      \correctchoice{Non, car $P(A) \times P(B) = 0{,}15 \neq P(A \cap B)$}
-      \wrongchoice{Oui, car $P(A \cap B) \neq 0$}
-      \wrongchoice{Oui, car $P(A) + P(B) = 0{,}8 \neq P(A \cap B)$}
-      \wrongchoice{Non, car $P(A \cap B) \neq 0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-18}
-    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}6$ et $P(B) = 0{,}25$.\\
-    Quelle est la probabilité de l'événement $A \cup B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}70$}
-      \wrongchoice{$0{,}85$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}35$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-19}
-    Dans une classe de Première comptant $30$ élèves, on a relevé le nombre d'élèves suivant l'option Musique ($M$) et étant internes ($I$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|}
-        \hline
-        & $I$ & $\overline{I}$ \\
-        \hline
-        $M$ & $6$ & \\
-        \hline
-        $\overline{M}$ & $9$ & $11$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On interroge un élève de cette classe au hasard. Sachant qu'il suit l'option Musique, quelle est la probabilité qu'il soit interne, soit $P_M(I)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{5}$}
-      \wrongchoice{$\dfrac{2}{5}$}
-      \wrongchoice{$\dfrac{1}{5}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-20}
-    Dans un lycée, $60\,\%$ des élèves sont des filles et $40\,\%$ sont des garçons. Parmi les filles, $25\,\%$ étudient le latin. Parmi les garçons, $10\,\%$ étudient le latin.\\
-    On choisit un élève au hasard dans ce lycée. Quelle est la probabilité qu'il étudie le latin ?
-    \begin{choices}
-      \correctchoice{$0{,}19$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}175$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-21}
-    Dans une usine, deux machines $A$ et $B$ produisent respectivement $40\,\%$ et $60\,\%$ des pièces. On sait que $5\,\%$ des pièces produites par $A$ sont défectueuses (événement $D$) et que $2\,\%$ des pièces produites par $B$ sont défectueuses.\\
-    On prélève une pièce au hasard et on constate qu'elle est défectueuse. Quelle est la probabilité qu'elle provienne de la machine $A$, soit $P_D(A)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{5}{8}$}
-      \wrongchoice{$\dfrac{5}{7}$}
-      \wrongchoice{$\dfrac{2}{5}$}
-      \wrongchoice{$\dfrac{1}{50}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-22}
-    Soient $A$ et $B$ deux événements. On donne l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}8$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}7$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}3$};
-      \end{tikzpicture}
-    \end{center}
-    On peut alors affirmer que $P(\overline{A} \cap B)$ est égale à :
-    \begin{choices}
-      \correctchoice{$0{,}42$}
-      \wrongchoice{$0{,}7$}
-      \wrongchoice{$0{,}08$}
-      \wrongchoice{$0{,}50$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-23}
-    On considère l'arbre pondéré ci-dessous, sachant que $P(A \cap B) = 0{,}12$ :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small ?};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\dots$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la valeur de la probabilité conditionnelle $P_A(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}048$}
-      \wrongchoice{$0{,}12$}
-      \wrongchoice{$0{,}5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-24}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}25$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}75$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_B(A)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{1}{10}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-25}
-    Dans une entreprise de $100$ salariés, on note $C$ l'événement « être cadre » et $T$ l'événement « pratiquer le télétravail » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $T$ & $\overline{T}$ & Total \\
-        \hline
-        $C$ & $12$ & $18$ & $30$ \\
-        \hline
-        $\overline{C}$ & $28$ & $42$ & $70$ \\
-        \hline
-        Total & $40$ & $60$ & $100$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    \qcmoucourt{Les événements $C$ et $T$ sont-ils indépendants ?}{Les événements $C$ et $T$ sont-ils indépendants ? Justifier par un calcul.}
-    \begin{choices}
-      \correctchoice{Oui, car $P(C) \times P(T) = 0{,}12 = P(C \cap T)$}
-      \wrongchoice{Non, car $P(C \cap T) = 0{,}12 \neq 0$}
-      \wrongchoice{Non, car $P(C) = 0{,}30 \neq P(T) = 0{,}40$}
-      \wrongchoice{Oui, car $P(C) + P(T) = 0{,}70$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-26}
-    Soient $A$ et $B$ deux événements de probabilités non nulles tels que $P(A) = 0{,}35$ et $P(B) = 0{,}6$.\\
-    On suppose que $A$ et $B$ sont indépendants. Quelle est la valeur de $P_A(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}21$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}74$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-27}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}4$, $P(B) = 0{,}5$ et $P(A \cap B) = 0{,}15$.\\
-    Quelle est la probabilité de l'événement $\overline{A \cup B}$ (ni $A$, ni $B$ ne se réalise) ?
-    \begin{choices}
-      \correctchoice{$0{,}25$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}85$}
-      \wrongchoice{$0{,}30$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-28}
-    On lance une pièce truquée de telle sorte qu'on ait $3$ fois plus de chances d'obtenir « Pile » que d'obtenir « Face ».\\
-    Quelle est la probabilité d'obtenir « Face » ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-29}
-    % qcm-only
-    Parmi les valeurs suivantes, laquelle ne peut \textbf{pas} être la probabilité d'un événement ?
-    \begin{choices}
-      \correctchoice{$\dfrac{5}{4}$}
-      \wrongchoice{$\dfrac{4}{5}$}
-      \wrongchoice{$0{,}99$}
-      \wrongchoice{$0$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-30}
-    On lance un dé truqué à $6$ faces dont la loi de probabilité est donnée par le tableau ci-dessous :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|c|c|}
-        \hline
-        Face & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ \\
-        \hline
-        Probabilité & $0{,}1$ & $0{,}25$ & $0{,}15$ & $0{,}2$ & $0{,}2$ & $0{,}1$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité d'obtenir un numéro pair ?
-    \begin{choices}
-      \correctchoice{$0{,}55$}
-      \wrongchoice{$0{,}50$}
-      \wrongchoice{$0{,}45$}
-      \wrongchoice{$0{,}35$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-31}
-    On choisit au hasard un élève d'un lycée. On note $E$ l'événement « l'élève est externe » et $S$ l'événement « l'élève pratique un sport ».\\
-    La probabilité qu'un élève qui pratique un sport soit externe se note :
-    \begin{choices}
-      \correctchoice{$P_S(E)$}
-      \wrongchoice{$P_E(S)$}
-      \wrongchoice{$P(E \cap S)$}
-      \wrongchoice{$P(E \cup S)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-32}
-    Dans un club sportif de $100$ adhérents, on note $F$ l'événement « l'adhérent est une femme » et $C$ l'événement « l'adhérent participe aux compétitions » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $C$ & $\overline{C}$ & Total \\
-        \hline
-        $F$ & $18$ & $42$ & $60$ \\
-        \hline
-        $\overline{F}$ & $12$ & $28$ & $40$ \\
-        \hline
-        Total & $30$ & $70$ & $100$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    À quelle probabilité correspond le quotient $\dfrac{18}{30}$ ?
-    \begin{choices}
-      \correctchoice{$P_C(F)$}
-      \wrongchoice{$P_F(C)$}
-      \wrongchoice{$P(F \cap C)$}
-      \wrongchoice{$P(C)$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-33}
-    On lance deux fois de suite une pièce équilibrée.\\
-    Quelle est la probabilité d'obtenir au moins une fois « Face » ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-34}
-    Une urne contient $20$ jetons numérotés de $1$ à $20$, indiscernables au toucher. On tire un jeton au hasard.\\
-    Quelle est la probabilité d'obtenir un multiple de $5$ ?
-    \begin{choices}
-      \correctchoice{$0{,}2$}
-      \wrongchoice{$0{,}25$}
-      \wrongchoice{$0{,}05$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-35}
-    On tire au hasard une carte dans un jeu bien battu de $52$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique ; $13$ hauteurs par couleur : du $2$ au $10$, Valet, Dame, Roi, As).\\
-    Quelle est la probabilité d'obtenir un Cœur ou un Roi ?
-    \begin{choices}
-      \correctchoice{$\dfrac{4}{13}$}
-      \wrongchoice{$\dfrac{17}{52}$}
-      \wrongchoice{$\dfrac{1}{52}$}
-      \wrongchoice{$\dfrac{15}{52}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-36}
-    Une roue de loterie équilibrée est partagée en $4$ secteurs colorés : Rouge ($180^\circ$), Bleu ($90^\circ$), Vert ($60^\circ$) et Jaune ($30^\circ$). On fait tourner la roue et on note la couleur obtenue.\\
-    Quelle est la probabilité d'obtenir le secteur Vert ou le secteur Jaune ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{1}{6}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-37}
-    Un dé truqué à $4$ faces numérotées de $1$ à $4$ a pour loi de probabilité : $P(\{1\}) = 0{,}1$, $P(\{2\}) = 0{,}3$, $P(\{3\}) = p$ et $P(\{4\}) = 2p$.\\
-    Quelle est la valeur de $p$ ?
-    \begin{choices}
-      \correctchoice{$0{,}2$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-38}
-    Pour quelle valeur de $x$ le tableau ci-dessous définit-il une loi de probabilité ?
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|}
-        \hline
-        Issue & $a$ & $b$ & $c$ & $d$ \\
-        \hline
-        Probabilité & $\dfrac{1}{3}$ & $\dfrac{1}{6}$ & $\dfrac{1}{4}$ & $x$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{1}{12}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-39}
-    La probabilité qu'un bus arrive en retard un matin est égale à $\dfrac{2}{15}$.\\
-    Quelle est la probabilité qu'il ne soit pas en retard ?
-    \begin{choices}
-      \correctchoice{$\dfrac{13}{15}$}
-      \wrongchoice{$\dfrac{2}{15}$}
-      \wrongchoice{$\dfrac{11}{15}$}
-      \wrongchoice{$\dfrac{15}{13}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-40}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = \dfrac{1}{2}$, $P(B) = \dfrac{1}{3}$ et $P(A \cap B) = \dfrac{1}{6}$.\\
-    Quelle est la valeur de $P(A \cup B)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{2}{3}$}
-      \wrongchoice{$\dfrac{5}{6}$}
-      \wrongchoice{$\dfrac{1}{6}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-41}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}65$ et $P(A \cap B) = 0{,}25$.\\
-    Quelle est la probabilité de l'événement $A \cap \overline{B}$ ?
-    \begin{choices}
-      \correctchoice{$0{,}40$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}90$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-42}
-    Dans un lycée, on interroge $100$ élèves de Première sur leur régime (externe : événement $E$) et leur inscription à l'option théâtre (événement $T$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $T$ & $\overline{T}$ & Total \\
-        \hline
-        $E$ & $15$ & $45$ & $60$ \\
-        \hline
-        $\overline{E}$ & $10$ & $30$ & $40$ \\
-        \hline
-        Total & $25$ & $75$ & $100$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité $P(E \cup T)$ qu'il soit externe ou suive l'option théâtre ?
-    \begin{choices}
-      \correctchoice{$0{,}70$}
-      \wrongchoice{$0{,}85$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}30$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-43}
-    Lors d'un contrôle technique portant sur $80$ véhicules, on relève la motorisation ($E$ : essence, $\overline{E}$ : diesel) et la conformité ($C$ : conforme) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $C$ & $\overline{C}$ & Total \\
-        \hline
-        $E$ & $27$ & $3$ & $30$ \\
-        \hline
-        $\overline{E}$ & $35$ & $15$ & $50$ \\
-        \hline
-        Total & $62$ & $18$ & $80$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit au hasard un véhicule diesel. Quelle est la probabilité qu'il soit non conforme, soit $P_{\overline{E}}(\overline{C})$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{10}$}
-      \wrongchoice{$\dfrac{3}{16}$}
-      \wrongchoice{$\dfrac{5}{6}$}
-      \wrongchoice{$\dfrac{7}{10}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-44}
-    Le tableau ci-dessous donne la répartition (en fréquences) des abonnés d'une salle de sport selon l'abonnement Premium ($P$) et l'accès Piscine ($N$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $N$ & $\overline{N}$ & Total \\
-        \hline
-        $P$ & $0{,}18$ & $0{,}12$ & $0{,}30$ \\
-        \hline
-        $\overline{P}$ & $0{,}22$ & $0{,}48$ & $0{,}70$ \\
-        \hline
-        Total & $0{,}40$ & $0{,}60$ & $1$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_P(N)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}18$}
-      \wrongchoice{$0{,}45$}
-      \wrongchoice{$0{,}30$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-45}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}25$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}75$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(\overline{A} \cap \overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}45$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}30$}
-      \wrongchoice{$0{,}05$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-46}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}9$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}1$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité de l'événement $\overline{B}$ ?
-    \begin{choices}
-      \correctchoice{$0{,}26$}
-      \wrongchoice{$0{,}74$}
-      \wrongchoice{$0{,}60$}
-      \wrongchoice{$0{,}06$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-47}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $\frac{1}{3}$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $\frac{2}{3}$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $\frac{1}{2}$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\frac{1}{2}$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $\frac{1}{4}$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $\frac{3}{4}$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la valeur de $P(B)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{6}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-48}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A \cap B) = 0{,}18$ et $P_A(B) = 0{,}3$.\\
-    Quelle est la valeur de $P(A)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}054$}
-      \wrongchoice{$0{,}12$}
-      \wrongchoice{$0{,}48$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-49}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}5$ et $P(A \cap B) = 0{,}15$.\\
-    Quelle est la probabilité conditionnelle $P_A(\overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}7$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}85$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-50}
-    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}4$ et $P(A \cap B) = 0{,}24$.\\
-    Quelle est la valeur de $P(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}096$}
-      \wrongchoice{$0{,}16$}
-      \wrongchoice{$0{,}64$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-51}
-    % qcm-only
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
-      \end{tikzpicture}
-    \end{center}
-    Que peut-on affirmer à propos des événements $A$ et $B$ ?
-    \begin{choices}
-      \correctchoice{$A$ et $B$ sont indépendants car $P_A(B) = P_{\overline{A}}(B) = P(B)$}
-      \wrongchoice{$A$ et $B$ sont incompatibles car $P_A(B) = P_{\overline{A}}(B)$}
-      \wrongchoice{$A$ et $B$ ne sont pas indépendants car $P(A) \neq P(B)$}
-      \wrongchoice{$A$ et $B$ sont contraires car $0{,}4 + 0{,}6 = 1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{auto-proba-52}
-    Dans une population, $10\,\%$ des personnes sont atteintes d'une allergie. Un test de dépistage est positif pour $80\,\%$ des personnes allergiques et pour $10\,\%$ des personnes non allergiques.\\
-    On choisit une personne au hasard. Quelle est la probabilité que son test soit positif ?
-    \begin{choices}
-      \correctchoice{$0{,}17$}
-      \wrongchoice{$0{,}90$}
-      \wrongchoice{$0{,}08$}
-      \wrongchoice{$0{,}45$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-01}
-    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = 0{,}5$ et $P(F \cap E) = 0{,}2$.\\
-    Quelle est la probabilité conditionnelle $P_F(E)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}1$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}7$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-02}
-    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}8$ et $P_A(B) = 0{,}25$.\\
-    Quelle est la probabilité $P(A \cap B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}2$}
-      \wrongchoice{$0{,}55$}
-      \wrongchoice{$0{,}3125$}
-      \wrongchoice{$0{,}02$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-03}
-    Soient $E$ et $F$ deux événements d'un même univers tels que $P(E \cap F) = 0{,}12$ et $P_F(E) = 0{,}4$.\\
-    Quelle est la valeur de $P(F)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}048$}
-      \wrongchoice{$0{,}28$}
-      \wrongchoice{$0{,}52$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-04}
-    Soient $A$ et $B$ deux événements d'un même univers (avec $P(A) \neq 0$) tels que $P_A(B) = 0{,}35$.\\
-    Quelle est la probabilité conditionnelle $P_A(\overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}65$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$1{,}35$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-05}
-    Dans un lycée, $40\,\%$ des élèves pratiquent un sport en club, et parmi eux, $30\,\%$ font de la natation.\\
-    On choisit un élève au hasard. Quelle est la probabilité qu'il pratique la natation en club ?
-    \begin{choices}
-      \correctchoice{$0{,}12$}
-      \wrongchoice{$0{,}70$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}10$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-06}
-    Un lycée étudie la répartition de $100$ élèves selon leur sexe ($F$ : « l'élève est une fille ») et leur option ($A$ : « l'élève suit l'option arts ») :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $A$ & $\overline{A}$ & Total \\
-        \hline
-        $F$ & $35$ & $25$ & $60$ \\
-        \hline
-        $\overline{F}$ & $15$ & $25$ & $40$ \\
-        \hline
-        Total & $50$ & $50$ & $100$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité $P_F(A)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{35}{60}$}
-      \wrongchoice{$\dfrac{35}{100}$}
-      \wrongchoice{$\dfrac{35}{50}$}
-      \wrongchoice{$\dfrac{60}{100}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-07}
-    Dans une entreprise de $120$ salariés, on note $C$ l'événement « le salarié est cadre » et $T$ l'événement « le salarié pratique le télétravail » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $T$ & $\overline{T}$ & Total \\
-        \hline
-        $C$ & $24$ & $16$ & $40$ \\
-        \hline
-        $\overline{C}$ & $36$ & $44$ & $80$ \\
-        \hline
-        Total & $60$ & $60$ & $120$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un salarié au hasard. Quelle est la probabilité $P_T(C)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-08}
-    Une entreprise contrôle $200$ pièces produites dans deux usines $U_1$ et $U_2$. On note $D$ l'événement « la pièce est défectueuse » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $D$ & $\overline{D}$ & Total \\
-        \hline
-        $U_1$ & $6$ & $114$ & $120$ \\
-        \hline
-        $U_2$ & $4$ & $76$ & $80$ \\
-        \hline
-        Total & $10$ & $190$ & $200$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On prélève une pièce au hasard. Quelle est la probabilité $P_{\overline{D}}(U_2)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{76}{190}$}
-      \wrongchoice{$\dfrac{76}{80}$}
-      \wrongchoice{$\dfrac{76}{200}$}
-      \wrongchoice{$\dfrac{80}{200}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-09}
-    Un club sportif de $150$ adhérents propose du tennis ($T$) ou du badminton ($B$). Chaque adhérent pratique une seule activité. On note $A$ l'événement « l'adhérent est un adulte » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $T$ & $B$ & Total \\
-        \hline
-        $A$ & $55$ & $35$ & $90$ \\
-        \hline
-        $\overline{A}$ & $25$ & \dots & $60$ \\
-        \hline
-        Total & $80$ & $70$ & $150$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un jeune adhérent ($\overline{A}$) au hasard. Quelle est la probabilité qu'il pratique le badminton ?
-    \begin{choices}
-      \correctchoice{$\dfrac{35}{60}$}
-      \wrongchoice{$\dfrac{35}{70}$}
-      \wrongchoice{$\dfrac{35}{150}$}
-      \wrongchoice{$\dfrac{25}{60}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-10}
-    Dans un groupe de $80$ élèves, $50$ étudient l'espagnol et les autres étudient l'italien. Parmi ceux qui étudient l'espagnol, $20\,\%$ font aussi du latin. Au total, $19$ élèves font du latin.\\
-    On choisit au hasard un élève étudiant l'italien. Quelle est la probabilité qu'il fasse du latin ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}19$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}45$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-11}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}7$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}3$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(A \cap B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}28$}
-      \wrongchoice{$0{,}7$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$1{,}1$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-12}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la valeur de $P(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}29$}
-      \wrongchoice{$0{,}70$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}35$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-13}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $?$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}35$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la valeur manquante sur la branche menant de $A$ à $B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}65$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$0{,}5$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-14}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $\frac{1}{3}$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $\frac{2}{3}$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $\frac{3}{4}$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\frac{1}{4}$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $\frac{1}{2}$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $\frac{1}{2}$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(\overline{A} \cap \overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{1}{6}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{7}{6}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-15}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}1$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}9$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_B(A)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}12$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-16}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(\overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}38$}
-      \wrongchoice{$0{,}70$}
-      \wrongchoice{$0{,}62$}
-      \wrongchoice{$0{,}30$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-17}
-    On répète $3$ fois de manière indépendante une épreuve de Bernoulli de paramètre $p = 0{,}6$. On note $X$ le nombre de succès obtenus.\\
-    Quelle est la probabilité $P(X = 2)$ ?
-    \begin{choices}
-      \correctchoice{$3 \times 0{,}6^2 \times 0{,}4$}
-      \wrongchoice{$0{,}6^2 \times 0{,}4$}
-      \wrongchoice{$3 \times 0{,}6 \times 0{,}4^2$}
-      \wrongchoice{$2 \times 0{,}6^2 \times 0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-18}
-    On lance $3$ fois de suite une pièce équilibrée.\\
-    Quelle est la probabilité d'obtenir au moins une fois « Pile » ?
-    \begin{choices}
-      \correctchoice{$\dfrac{7}{8}$}
-      \wrongchoice{$\dfrac{1}{8}$}
-      \wrongchoice{$\dfrac{3}{8}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-19}
-    Un QCM comporte $4$ questions indépendantes. À chaque question, la probabilité de répondre juste est $0{,}25$.\\
-    Quelle est la probabilité de ne donner aucune bonne réponse ?
-    \begin{choices}
-      \correctchoice{$0{,}75^4$}
-      \wrongchoice{$0{,}25^4$}
-      \wrongchoice{$4 \times 0{,}75$}
-      \wrongchoice{$1 - 0{,}25^4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-20}
-    Une variable aléatoire $X$ suit la loi binomiale $\mathcal{B}(20\,; 0{,}3)$.\\
-    Quelle est son espérance $E(X)$ ?
-    \begin{choices}
-      \correctchoice{$6$}
-      \wrongchoice{$14$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$20$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-21}
-    Une urne contient $3$ boules rouges et $7$ boules bleues. On tire successivement et avec remise $2$ boules.\\
-    Quelle est la probabilité d'obtenir $2$ boules rouges ?
-    \begin{choices}
-      \correctchoice{$0{,}09$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}21$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-22}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        $x_i$ & $-2$ & $0$ & $5$ \\
-        \hline
-        $P(X = x_i)$ & $0{,}3$ & $0{,}5$ & $0{,}2$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est l'espérance $E(X)$ de cette variable aléatoire ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$1{,}6$}
-      \wrongchoice{$1$}
-      \wrongchoice{$0{,}6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-23}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        $x_i$ & $1$ & $2$ & $4$ \\
-        \hline
-        $P(X = x_i)$ & $0{,}4$ & $p$ & $0{,}35$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la valeur de $p$ ?
-    \begin{choices}
-      \correctchoice{$0{,}25$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-24}
-    Un jeu rapporte $10$ euros avec une probabilité de $0{,}2$, fait perdre $5$ euros avec une probabilité de $0{,}3$, et rapporte $0$ euro sinon.\\
-    Quelle est l'espérance mathématique du gain algébrique (en euros) à ce jeu ?
-    \begin{choices}
-      \correctchoice{$0{,}5$}
-      \wrongchoice{$3{,}5$}
-      \wrongchoice{$5$}
-      \wrongchoice{$-0{,}5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-proba-25}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        $x_i$ & $0$ & $3$ & $6$ \\
-        \hline
-        $P(X = x_i)$ & $\dfrac{1}{2}$ & $\dfrac{1}{3}$ & $\dfrac{1}{6}$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est l'espérance $E(X)$ de cette variable aléatoire ?
-    \begin{choices}
-      \correctchoice{$2$}
-      \wrongchoice{$3$}
-      \wrongchoice{$1$}
-      \wrongchoice{$\dfrac{3}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-01}
-    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = 0{,}4$ et $P(E \cap F) = 0{,}16$.\\
-    Quelle est la probabilité conditionnelle $P_F(E)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}064$}
-      \wrongchoice{$0{,}24$}
-      \wrongchoice{$0{,}56$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-02}
-    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = \dfrac{3}{4}$ et $P_F(E) = \dfrac{2}{5}$.\\
-    Quelle est la valeur de $P(E \cap F)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{10}$}
-      \wrongchoice{$\dfrac{8}{15}$}
-      \wrongchoice{$\dfrac{5}{9}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-03}
-    Soient $E$ et $F$ deux événements d'un même univers tels que $P(E \cap F) = 0{,}18$ et $P_F(E) = 0{,}6$.\\
-    Quelle est la valeur de $P(F)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}108$}
-      \wrongchoice{$0{,}42$}
-      \wrongchoice{$0{,}78$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-04}
-    Dans un lycée de $200$ élèves, on note $F$ l'événement « l'élève est une fille » et $D$ l'événement « l'élève est demi-pensionnaire » :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $D$ & $\overline{D}$ & Total \\
-        \hline
-        $F$ & $75$ & $35$ & $110$ \\
-        \hline
-        $\overline{F}$ & $45$ & $45$ & $90$ \\
-        \hline
-        Total & $120$ & $80$ & $200$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité conditionnelle $P_D(F)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{5}{8}$}
-      \wrongchoice{$\dfrac{15}{22}$}
-      \wrongchoice{$\dfrac{3}{8}$}
-      \wrongchoice{$\dfrac{11}{20}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-05}
-    Un sondage auprès de $100$ jeunes porte sur la pratique d'un sport ($S$) et d'un instrument de musique ($M$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $S$ & $\overline{S}$ & Total \\
-        \hline
-        $M$ & $18$ & \dots & $45$ \\
-        \hline
-        $\overline{M}$ & \dots & $33$ & \dots \\
-        \hline
-        Total & $40$ & $60$ & $100$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit une personne au hasard. Quelle est la probabilité conditionnelle $P_{\overline{M}}(S)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}22$}
-      \wrongchoice{$0{,}55$}
-      \wrongchoice{$0{,}6$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-06}
-    Le tableau ci-dessous donne les fréquences associées à deux événements $A$ et $B$ :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $B$ & $\overline{B}$ & Total \\
-        \hline
-        $A$ & $0{,}15$ & $0{,}35$ & $0{,}50$ \\
-        \hline
-        $\overline{A}$ & $0{,}25$ & $0{,}25$ & $0{,}50$ \\
-        \hline
-        Total & $0{,}40$ & $0{,}60$ & $1$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_B(A)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}375$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-07}
-    Dans un lycée, $35\,\%$ des élèves de Terminale et Première réunis sont en Terminale. Parmi les élèves de Terminale, $80\,\%$ obtiennent le baccalauréat dès le premier groupe d'épreuves.\\
-    On choisit un élève au hasard dans cet ensemble. Quelle est la probabilité qu'il soit en Terminale et obtienne le baccalauréat dès le premier groupe ?
-    \begin{choices}
-      \correctchoice{$0{,}28$}
-      \wrongchoice{$0{,}45$}
-      \wrongchoice{$0{,}55$}
-      \wrongchoice{$0{,}35$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-08}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}38$}
-      \wrongchoice{$0{,}70$}
-      \wrongchoice{$0{,}30$}
-      \wrongchoice{$0{,}62$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-09}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}25$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}75$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_B(A)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}4$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}8$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-10}
-    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}4$ et $P(B) = 0{,}7$.\\
-    Quelle est la probabilité de l'événement $A \cup B$ ?
-    \begin{choices}
-      \correctchoice{$0{,}82$}
-      \wrongchoice{$0{,}28$}
-      \wrongchoice{$0{,}90$}
-      \wrongchoice{$0{,}72$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-11}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|}
-        \hline
-        $x_i$ & $0$ & $1$ & $2$ & $3$ \\
-        \hline
-        $P(X = x_i)$ & $0{,}15$ & $0{,}35$ & $0{,}30$ & $0{,}20$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité $P(X \leqslant 2)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}8$}
-      \wrongchoice{$0{,}5$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}2$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-12}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|}
-        \hline
-        $x_i$ & $-1$ & $0$ & $1$ & $2$ \\
-        \hline
-        $P(X = x_i)$ & $0{,}2$ & $0{,}3$ & $0{,}4$ & $0{,}1$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité $P(X \geqslant 1)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}5$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$0{,}1$}
-      \wrongchoice{$0{,}9$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-13}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|}
-        \hline
-        $x_i$ & $1$ & $2$ & $3$ & $4$ \\
-        \hline
-        $P(X = x_i)$ & $0{,}1$ & $0{,}25$ & $0{,}4$ & $0{,}25$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité $P(X \leqslant 3)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}75$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$0{,}65$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-14}
-    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|c|}
-        \hline
-        $x_i$ & $0$ & $1$ & $2$ & $3$ \\
-        \hline
-        $P(X = x_i)$ & $\dfrac{1}{8}$ & $\dfrac{3}{8}$ & $\dfrac{3}{8}$ & $\dfrac{1}{8}$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    Quelle est la probabilité $P(X \leqslant 1)$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{3}{8}$}
-      \wrongchoice{$\dfrac{1}{8}$}
-      \wrongchoice{$\dfrac{7}{8}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-15}
-    On lance un dé truqué à $4$ faces numérotées de $1$ à $4$. Les probabilités d'obtenir les faces $1$, $2$ et $3$ sont respectivement $0{,}15$, $0{,}25$ et $0{,}35$.\\
-    Quelle est la probabilité d'obtenir la face $4$ ?
-    \begin{choices}
-      \correctchoice{$0{,}25$}
-      \wrongchoice{$0{,}75$}
-      \wrongchoice{$0{,}35$}
-      \wrongchoice{$0{,}15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-16}
-    Une expérience aléatoire admet quatre issues $a$, $b$, $c$ et $d$ de probabilités respectives $\dfrac{1}{2}$, $\dfrac{1}{5}$, $\dfrac{1}{10}$ et $p$.\\
-    Quelle est la valeur de $p$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{5}$}
-      \wrongchoice{$\dfrac{4}{5}$}
-      \wrongchoice{$\dfrac{1}{10}$}
-      \wrongchoice{$\dfrac{3}{10}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-17}
-    La probabilité qu'un candidat réussisse un examen est égale à $0{,}82$.\\
-    Quelle est la probabilité qu'il échoue à cet examen ?
-    \begin{choices}
-      \correctchoice{$0{,}18$}
-      \wrongchoice{$0{,}28$}
-      \wrongchoice{$0{,}82$}
-      \wrongchoice{$0{,}08$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-18}
-    Une urne contient $5$ boules rouges, $3$ boules vertes et $4$ boules bleues, indiscernables au toucher. On tire une boule au hasard.\\
-    Quelle est la probabilité d'obtenir une boule verte ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{5}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-19}
-    On tire au hasard un jeton parmi $15$ jetons numérotés de $1$ à $15$, indiscernables au toucher.\\
-    Quelle est la probabilité d'obtenir un multiple de $3$ ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{1}{5}$}
-      \wrongchoice{$\dfrac{4}{15}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-20}
-    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique).\\
-    Quelle est la probabilité de ne pas obtenir un Cœur ?
-    \begin{choices}
-      \correctchoice{$\dfrac{3}{4}$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{8}$}
-      \wrongchoice{$\dfrac{7}{8}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-21}
-    Une enquête auprès de $160$ personnes porte sur la possession d'une voiture ($V$) et la souscription à un abonnement de transport ($A$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $A$ & $\overline{A}$ & Total \\
-        \hline
-        $V$ & $48$ & $32$ & $80$ \\
-        \hline
-        $\overline{V}$ & $52$ & $28$ & $80$ \\
-        \hline
-        Total & $100$ & $60$ & $160$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit une personne au hasard. Quelle est la probabilité conditionnelle $P_A(V)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}48$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}52$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-22}
-    Dans un lycée, $120$ élèves choisissent entre l'espagnol ($E$) et l'allemand ($\overline{E}$) en LV2. Certains suivent la section européenne ($S$) :
-    \begin{center}
-      \begin{tabular}{|c|c|c|c|}
-        \hline
-        & $S$ & $\overline{S}$ & Total \\
-        \hline
-        $E$ & $27$ & $63$ & $90$ \\
-        \hline
-        $\overline{E}$ & $13$ & $17$ & $30$ \\
-        \hline
-        Total & $40$ & $80$ & $120$ \\
-        \hline
-      \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité conditionnelle $P_E(S)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}225$}
-      \wrongchoice{$0{,}675$}
-      \wrongchoice{$0{,}75$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-23}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}7$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}3$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(A \cap \overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}28$}
-      \wrongchoice{$0{,}42$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$0{,}15$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-24}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}75$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}25$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité $P(B)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}4$}
-      \wrongchoice{$0{,}75$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-eduscol-prob-25}
-    On considère l'arbre pondéré ci-dessous :
-    \begin{center}
-      \begin{tikzpicture}[scale=1]
-        \node (R) at (0,0) {};
-        \node (A) at (2.2,0.9) {$A$};
-        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
-        \node (AB) at (4.8,1.5) {$B$};
-        \node (ABb) at (4.8,0.3) {$\overline{B}$};
-        \node (AbB) at (4.8,-0.3) {$B$};
-        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
-        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
-        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
-        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}9$};
-        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}1$};
-        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}15$};
-        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}85$};
-      \end{tikzpicture}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_B(A)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}18$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}9$}
-    \end{choices}
-  \end{question}
-}
-
-% === Enrichissement strict BO n°24 du 12 juin 2025 (1re-bo-prob-01..15) ===
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-01}
-    On considère un événement $A$ tel que $P(A) = 0{,}37$.\\
-    Quelle est la probabilité de l'événement contraire $\overline{A}$ ?
-    \begin{choices}
-      \correctchoice{$0{,}63$}
-      \wrongchoice{$0{,}73$}
-      \wrongchoice{$-0{,}37$}
-      \wrongchoice{$0{,}37$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-02}
-    Une expérience aléatoire a quatre issues $e_1, e_2, e_3, e_4$ de probabilités respectives $0{,}2$, $0{,}35$, $0{,}15$ et $p$.\\
-    Quelle est la valeur de $p$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}7$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-03}
-    On tire au hasard une carte dans un jeu de $32$ cartes.\\
-    Quelle est la probabilité d'obtenir un roi (sous forme de fraction irréductible) ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{8}$}
-      \wrongchoice{$\dfrac{1}{4}$}
-      \wrongchoice{$\dfrac{1}{32}$}
-      \wrongchoice{$\dfrac{4}{28}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-04}
-    On lance un dé équilibré à $6$ faces numérotées de $1$ à $6$.\\
-    Quelle est la probabilité d'obtenir un nombre strictement supérieur à $4$ (fraction irréductible) ?
-    \begin{choices}
-      \correctchoice{$\dfrac{1}{3}$}
-      \wrongchoice{$\dfrac{1}{2}$}
-      \wrongchoice{$\dfrac{2}{3}$}
-      \wrongchoice{$\dfrac{1}{6}$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-05}
-    Un lycée compte $200$ élèves répartis selon le tableau ci-dessous :
-    \begin{center}
-    \small
-    \begin{tabular}{|l|c|c|c|}
-      \hline
-      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
-      \hline
-      Fille ($F$) & $30$ & $70$ & $100$ \\
-      \hline
-      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
-      \hline
-      Total & $50$ & $150$ & $200$ \\
-      \hline
-    \end{tabular}
-    \end{center}
-    On choisit un élève au hasard. Quelle est la probabilité $P(F \cap E)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}15$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-06}
-    Dans le tableau d'effectifs suivant (total $200$ élèves) :
-    \begin{center}
-    \small
-    \begin{tabular}{|l|c|c|c|}
-      \hline
-      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
-      \hline
-      Fille ($F$) & $30$ & $70$ & $100$ \\
-      \hline
-      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
-      \hline
-      Total & $50$ & $150$ & $200$ \\
-      \hline
-    \end{tabular}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_F(E)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}3$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}6$}
-      \wrongchoice{$0{,}5$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
-  \begin{question}{1re-bo-prob-07}
-    Dans le tableau d'effectifs suivant (total $200$ élèves) :
-    \begin{center}
-    \small
-    \begin{tabular}{|l|c|c|c|}
-      \hline
-      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
-      \hline
-      Fille ($F$) & $30$ & $70$ & $100$ \\
-      \hline
-      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
-      \hline
-      Total & $50$ & $150$ & $200$ \\
-      \hline
-    \end{tabular}
-    \end{center}
-    Quelle est la probabilité conditionnelle $P_E(F)$ ?
-    \begin{choices}
-      \correctchoice{$0{,}6$}
-      \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}15$}
-      \wrongchoice{$0{,}4$}
-    \end{choices}
-  \end{question}
-}
-
+% --- Arbres pondérés et probabilités totales ---
 \element{probabilites}{
   \begin{question}{1re-bo-prob-08}
+    % skill: Arbres pondérés et probabilités totales
     On considère l'arbre pondéré ci-dessous :
     \begin{center}
     \begin{tikzpicture}[scale=0.8]
@@ -2176,6 +34,7 @@
 
 \element{probabilites}{
   \begin{question}{1re-bo-prob-09}
+    % skill: Arbres pondérés et probabilités totales
     On donne un arbre pondéré avec $P(A) = 0{,}4$, $P_A(B) = 0{,}7$ et $P_{\overline{A}}(B) = 0{,}2$.\\
     Quelle est la probabilité $P(B)$ ?
     \begin{choices}
@@ -2188,7 +47,1306 @@
 }
 
 \element{probabilites}{
+  \begin{question}{1re-bo-prob-12}
+    % skill: Arbres pondérés et probabilités totales
+    Dans un arbre pondéré, on lit $P_A(B) = 0{,}65$.\\
+    Quelle est la valeur de $P_A(\overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}35$}
+      \wrongchoice{$0{,}65$}
+      \wrongchoice{$0{,}45$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-08}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}38$}
+      \wrongchoice{$0{,}70$}
+      \wrongchoice{$0{,}30$}
+      \wrongchoice{$0{,}62$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-09}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}25$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}75$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_B(A)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}8$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-23}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}7$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}3$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(A \cap \overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}28$}
+      \wrongchoice{$0{,}42$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-24}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}75$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}25$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}75$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-25}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}9$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}1$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}15$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}85$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_B(A)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}18$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}9$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-11}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}7$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}3$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(A \cap B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}28$}
+      \wrongchoice{$0{,}7$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$1{,}1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-12}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur de $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}29$}
+      \wrongchoice{$0{,}70$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-13}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $?$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}35$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur manquante sur la branche menant de $A$ à $B$ ?
+    \begin{choices}
+      \correctchoice{$0{,}65$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}5$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-14}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $\frac{1}{3}$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $\frac{2}{3}$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $\frac{3}{4}$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\frac{1}{4}$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $\frac{1}{2}$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $\frac{1}{2}$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(\overline{A} \cap \overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{1}{6}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{7}{6}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-15}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}1$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}9$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_B(A)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}12$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-16}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(\overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}38$}
+      \wrongchoice{$0{,}70$}
+      \wrongchoice{$0{,}62$}
+      \wrongchoice{$0{,}30$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-12}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small ?};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_{\overline{A}}(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}28$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-13}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}7$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}3$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité de l'événement $A \cap B$ ?
+    \begin{choices}
+      \correctchoice{$0{,}28$}
+      \wrongchoice{$0{,}7$}
+      \wrongchoice{$1{,}1$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-14}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}8$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité de l'événement $B$ ?
+    \begin{choices}
+      \correctchoice{$0{,}32$}
+      \wrongchoice{$0{,}80$}
+      \wrongchoice{$0{,}18$}
+      \wrongchoice{$0{,}14$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-22}
+    % skill: Arbres pondérés et probabilités totales
+    Soient $A$ et $B$ deux événements. On donne l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}8$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}7$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}3$};
+      \end{tikzpicture}
+    \end{center}
+    On peut alors affirmer que $P(\overline{A} \cap B)$ est égale à :
+    \begin{choices}
+      \correctchoice{$0{,}42$}
+      \wrongchoice{$0{,}7$}
+      \wrongchoice{$0{,}08$}
+      \wrongchoice{$0{,}50$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-23}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous, sachant que $P(A \cap B) = 0{,}12$ :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small ?};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\dots$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur de la probabilité conditionnelle $P_A(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}048$}
+      \wrongchoice{$0{,}12$}
+      \wrongchoice{$0{,}5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-24}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}2$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}8$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}25$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}75$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_B(A)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{1}{10}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-45}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}25$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}75$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}8$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}2$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité $P(\overline{A} \cap \overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}45$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}30$}
+      \wrongchoice{$0{,}05$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-46}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}6$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}4$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}9$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}1$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}5$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}5$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la probabilité de l'événement $\overline{B}$ ?
+    \begin{choices}
+      \correctchoice{$0{,}26$}
+      \wrongchoice{$0{,}74$}
+      \wrongchoice{$0{,}60$}
+      \wrongchoice{$0{,}06$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-47}
+    % skill: Arbres pondérés et probabilités totales
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $\frac{1}{3}$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $\frac{2}{3}$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $\frac{1}{2}$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $\frac{1}{2}$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $\frac{1}{4}$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $\frac{3}{4}$};
+      \end{tikzpicture}
+    \end{center}
+    Quelle est la valeur de $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{6}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Calcul de probabilités ---
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-02}
+    % skill: Calcul de probabilités
+    Une expérience aléatoire a quatre issues $e_1, e_2, e_3, e_4$ de probabilités respectives $0{,}2$, $0{,}35$, $0{,}15$ et $p$.\\
+    Quelle est la valeur de $p$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}7$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-03}
+    % skill: Calcul de probabilités
+    On tire au hasard une carte dans un jeu de $32$ cartes.\\
+    Quelle est la probabilité d'obtenir un roi (sous forme de fraction irréductible) ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{8}$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{32}$}
+      \wrongchoice{$\dfrac{4}{28}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-04}
+    % skill: Calcul de probabilités
+    On lance un dé équilibré à $6$ faces numérotées de $1$ à $6$.\\
+    Quelle est la probabilité d'obtenir un nombre strictement supérieur à $4$ (fraction irréductible) ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+      \wrongchoice{$\dfrac{1}{6}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-15}
+    % skill: Calcul de probabilités
+    Un sac contient $5$ jetons rouges, $3$ jetons verts et $2$ jetons bleus, indiscernables au toucher.\\
+    On tire un jeton au hasard. Quelle est la probabilité qu'il ne soit pas rouge ?
+    \begin{choices}
+      \correctchoice{$0{,}5$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}8$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-07}
+    % skill: Calcul de probabilités
+    Dans un lycée, $35\,\%$ des élèves de Terminale et Première réunis sont en Terminale. Parmi les élèves de Terminale, $80\,\%$ obtiennent le baccalauréat dès le premier groupe d'épreuves.\\
+    On choisit un élève au hasard dans cet ensemble. Quelle est la probabilité qu'il soit en Terminale et obtienne le baccalauréat dès le premier groupe ?
+    \begin{choices}
+      \correctchoice{$0{,}28$}
+      \wrongchoice{$0{,}45$}
+      \wrongchoice{$0{,}55$}
+      \wrongchoice{$0{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-15}
+    % skill: Calcul de probabilités
+    On lance un dé truqué à $4$ faces numérotées de $1$ à $4$. Les probabilités d'obtenir les faces $1$, $2$ et $3$ sont respectivement $0{,}15$, $0{,}25$ et $0{,}35$.\\
+    Quelle est la probabilité d'obtenir la face $4$ ?
+    \begin{choices}
+      \correctchoice{$0{,}25$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-16}
+    % skill: Calcul de probabilités
+    Une expérience aléatoire admet quatre issues $a$, $b$, $c$ et $d$ de probabilités respectives $\dfrac{1}{2}$, $\dfrac{1}{5}$, $\dfrac{1}{10}$ et $p$.\\
+    Quelle est la valeur de $p$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{5}$}
+      \wrongchoice{$\dfrac{4}{5}$}
+      \wrongchoice{$\dfrac{1}{10}$}
+      \wrongchoice{$\dfrac{3}{10}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-17}
+    % skill: Calcul de probabilités
+    La probabilité qu'un candidat réussisse un examen est égale à $0{,}82$.\\
+    Quelle est la probabilité qu'il échoue à cet examen ?
+    \begin{choices}
+      \correctchoice{$0{,}18$}
+      \wrongchoice{$0{,}28$}
+      \wrongchoice{$0{,}82$}
+      \wrongchoice{$0{,}08$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-18}
+    % skill: Calcul de probabilités
+    Une urne contient $5$ boules rouges, $3$ boules vertes et $4$ boules bleues, indiscernables au toucher. On tire une boule au hasard.\\
+    Quelle est la probabilité d'obtenir une boule verte ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{5}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-19}
+    % skill: Calcul de probabilités
+    On tire au hasard un jeton parmi $15$ jetons numérotés de $1$ à $15$, indiscernables au toucher.\\
+    Quelle est la probabilité d'obtenir un multiple de $3$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{1}{5}$}
+      \wrongchoice{$\dfrac{4}{15}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-20}
+    % skill: Calcul de probabilités
+    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique).\\
+    Quelle est la probabilité de ne pas obtenir un Cœur ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{8}$}
+      \wrongchoice{$\dfrac{7}{8}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-05}
+    % skill: Calcul de probabilités
+    Dans un lycée, $40\,\%$ des élèves pratiquent un sport en club, et parmi eux, $30\,\%$ font de la natation.\\
+    On choisit un élève au hasard. Quelle est la probabilité qu'il pratique la natation en club ?
+    \begin{choices}
+      \correctchoice{$0{,}12$}
+      \wrongchoice{$0{,}70$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}10$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-10}
+    % skill: Calcul de probabilités
+    Dans un groupe de $80$ élèves, $50$ étudient l'espagnol et les autres étudient l'italien. Parmi ceux qui étudient l'espagnol, $20\,\%$ font aussi du latin. Au total, $19$ élèves font du latin.\\
+    On choisit au hasard un élève étudiant l'italien. Quelle est la probabilité qu'il fasse du latin ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}19$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}45$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-18}
+    % skill: Calcul de probabilités
+    On lance $3$ fois de suite une pièce équilibrée.\\
+    Quelle est la probabilité d'obtenir au moins une fois « Pile » ?
+    \begin{choices}
+      \correctchoice{$\dfrac{7}{8}$}
+      \wrongchoice{$\dfrac{1}{8}$}
+      \wrongchoice{$\dfrac{3}{8}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-20}
+    % skill: Calcul de probabilités
+    Une variable aléatoire $X$ suit la loi binomiale $\mathcal{B}(20\,; 0{,}3)$.\\
+    Quelle est son espérance $E(X)$ ?
+    \begin{choices}
+      \correctchoice{$6$}
+      \wrongchoice{$14$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$20$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-21}
+    % skill: Calcul de probabilités
+    Une urne contient $3$ boules rouges et $7$ boules bleues. On tire successivement et avec remise $2$ boules.\\
+    Quelle est la probabilité d'obtenir $2$ boules rouges ?
+    \begin{choices}
+      \correctchoice{$0{,}09$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}21$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-24}
+    % skill: Calcul de probabilités
+    Un jeu rapporte $10$ euros avec une probabilité de $0{,}2$, fait perdre $5$ euros avec une probabilité de $0{,}3$, et rapporte $0$ euro sinon.\\
+    Quelle est l'espérance mathématique du gain algébrique (en euros) à ce jeu ?
+    \begin{choices}
+      \correctchoice{$0{,}5$}
+      \wrongchoice{$3{,}5$}
+      \wrongchoice{$5$}
+      \wrongchoice{$-0{,}5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-01}
+    % skill: Calcul de probabilités
+    On lance un dé truqué à $4$ faces numérotées de $1$ à $4$. Les probabilités d'obtenir les faces $1$, $2$ et $3$ sont respectivement $0{,}15$, $0{,}35$ et $\dfrac{1}{4}$.\\
+    Quelle est la probabilité $p$ d'obtenir la face $4$ ?
+    \begin{choices}
+      \correctchoice{$0{,}25$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}50$}
+      \wrongchoice{$0{,}15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-02}
+    % skill: Calcul de probabilités
+    Une urne contient $3$ boules rouges, $4$ boules vertes et $5$ boules bleues, indiscernables au toucher. On tire une boule au hasard.\\
+    Quelle est la probabilité de ne pas obtenir une boule rouge ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-03}
+    % skill: Calcul de probabilités
+    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs, $8$ hauteurs par couleur : $7$, $8$, $9$, $10$, Valet, Dame, Roi, As).\\
+    Quelle est la probabilité d'obtenir une figure (Valet, Dame ou Roi) ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{8}$}
+      \wrongchoice{$\dfrac{3}{32}$}
+      \wrongchoice{$\dfrac{1}{8}$}
+      \wrongchoice{$\dfrac{1}{4}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-04}
+    % skill: Calcul de probabilités
+    On tire au hasard une carte dans un jeu bien battu de $32$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique ; $8$ hauteurs par couleur).\\
+    Quelle est la probabilité d'obtenir un As ou un Pique ?
+    \begin{choices}
+      \correctchoice{$\dfrac{11}{32}$}
+      \wrongchoice{$\dfrac{12}{32}$}
+      \wrongchoice{$\dfrac{1}{32}$}
+      \wrongchoice{$\dfrac{9}{32}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-20}
+    % skill: Calcul de probabilités
+    Dans un lycée, $60\,\%$ des élèves sont des filles et $40\,\%$ sont des garçons. Parmi les filles, $25\,\%$ étudient le latin. Parmi les garçons, $10\,\%$ étudient le latin.\\
+    On choisit un élève au hasard dans ce lycée. Quelle est la probabilité qu'il étudie le latin ?
+    \begin{choices}
+      \correctchoice{$0{,}19$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}175$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-21}
+    % skill: Calcul de probabilités
+    Dans une usine, deux machines $A$ et $B$ produisent respectivement $40\,\%$ et $60\,\%$ des pièces. On sait que $5\,\%$ des pièces produites par $A$ sont défectueuses (événement $D$) et que $2\,\%$ des pièces produites par $B$ sont défectueuses.\\
+    On prélève une pièce au hasard et on constate qu'elle est défectueuse. Quelle est la probabilité qu'elle provienne de la machine $A$, soit $P_D(A)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{5}{8}$}
+      \wrongchoice{$\dfrac{5}{7}$}
+      \wrongchoice{$\dfrac{2}{5}$}
+      \wrongchoice{$\dfrac{1}{50}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-28}
+    % skill: Calcul de probabilités
+    On lance une pièce truquée de telle sorte qu'on ait $3$ fois plus de chances d'obtenir « Pile » que d'obtenir « Face ».\\
+    Quelle est la probabilité d'obtenir « Face » ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-29}
+    % skill: Calcul de probabilités
+    % qcm-only
+    Parmi les valeurs suivantes, laquelle ne peut \textbf{pas} être la probabilité d'un événement ?
+    \begin{choices}
+      \correctchoice{$\dfrac{5}{4}$}
+      \wrongchoice{$\dfrac{4}{5}$}
+      \wrongchoice{$0{,}99$}
+      \wrongchoice{$0$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-33}
+    % skill: Calcul de probabilités
+    On lance deux fois de suite une pièce équilibrée.\\
+    Quelle est la probabilité d'obtenir au moins une fois « Face » ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{2}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-34}
+    % skill: Calcul de probabilités
+    Une urne contient $20$ jetons numérotés de $1$ à $20$, indiscernables au toucher. On tire un jeton au hasard.\\
+    Quelle est la probabilité d'obtenir un multiple de $5$ ?
+    \begin{choices}
+      \correctchoice{$0{,}2$}
+      \wrongchoice{$0{,}25$}
+      \wrongchoice{$0{,}05$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-35}
+    % skill: Calcul de probabilités
+    On tire au hasard une carte dans un jeu bien battu de $52$ cartes ($4$ couleurs : Trèfle, Carreau, Cœur, Pique ; $13$ hauteurs par couleur : du $2$ au $10$, Valet, Dame, Roi, As).\\
+    Quelle est la probabilité d'obtenir un Cœur ou un Roi ?
+    \begin{choices}
+      \correctchoice{$\dfrac{4}{13}$}
+      \wrongchoice{$\dfrac{17}{52}$}
+      \wrongchoice{$\dfrac{1}{52}$}
+      \wrongchoice{$\dfrac{15}{52}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-36}
+    % skill: Calcul de probabilités
+    Une roue de loterie équilibrée est partagée en $4$ secteurs colorés : Rouge ($180^\circ$), Bleu ($90^\circ$), Vert ($60^\circ$) et Jaune ($30^\circ$). On fait tourner la roue et on note la couleur obtenue.\\
+    Quelle est la probabilité d'obtenir le secteur Vert ou le secteur Jaune ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{1}{6}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-37}
+    % skill: Calcul de probabilités
+    Un dé truqué à $4$ faces numérotées de $1$ à $4$ a pour loi de probabilité : $P(\{1\}) = 0{,}1$, $P(\{2\}) = 0{,}3$, $P(\{3\}) = p$ et $P(\{4\}) = 2p$.\\
+    Quelle est la valeur de $p$ ?
+    \begin{choices}
+      \correctchoice{$0{,}2$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-39}
+    % skill: Calcul de probabilités
+    La probabilité qu'un bus arrive en retard un matin est égale à $\dfrac{2}{15}$.\\
+    Quelle est la probabilité qu'il ne soit pas en retard ?
+    \begin{choices}
+      \correctchoice{$\dfrac{13}{15}$}
+      \wrongchoice{$\dfrac{2}{15}$}
+      \wrongchoice{$\dfrac{11}{15}$}
+      \wrongchoice{$\dfrac{15}{13}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-52}
+    % skill: Calcul de probabilités
+    Dans une population, $10\,\%$ des personnes sont atteintes d'une allergie. Un test de dépistage est positif pour $80\,\%$ des personnes allergiques et pour $10\,\%$ des personnes non allergiques.\\
+    On choisit une personne au hasard. Quelle est la probabilité que son test soit positif ?
+    \begin{choices}
+      \correctchoice{$0{,}17$}
+      \wrongchoice{$0{,}90$}
+      \wrongchoice{$0{,}08$}
+      \wrongchoice{$0{,}45$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Indépendance d'événements ---
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-10}
+    % skill: Indépendance d'événements
+    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}4$ et $P(B) = 0{,}7$.\\
+    Quelle est la probabilité de l'événement $A \cup B$ ?
+    \begin{choices}
+      \correctchoice{$0{,}82$}
+      \wrongchoice{$0{,}28$}
+      \wrongchoice{$0{,}90$}
+      \wrongchoice{$0{,}72$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-17}
+    % skill: Indépendance d'événements
+    On répète $3$ fois de manière indépendante une épreuve de Bernoulli de paramètre $p = 0{,}6$. On note $X$ le nombre de succès obtenus.\\
+    Quelle est la probabilité $P(X = 2)$ ?
+    \begin{choices}
+      \correctchoice{$3 \times 0{,}6^2 \times 0{,}4$}
+      \wrongchoice{$0{,}6^2 \times 0{,}4$}
+      \wrongchoice{$3 \times 0{,}6 \times 0{,}4^2$}
+      \wrongchoice{$2 \times 0{,}6^2 \times 0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-19}
+    % skill: Indépendance d'événements
+    Un QCM comporte $4$ questions indépendantes. À chaque question, la probabilité de répondre juste est $0{,}25$.\\
+    Quelle est la probabilité de ne donner aucune bonne réponse ?
+    \begin{choices}
+      \correctchoice{$0{,}75^4$}
+      \wrongchoice{$0{,}25^4$}
+      \wrongchoice{$4 \times 0{,}75$}
+      \wrongchoice{$1 - 0{,}25^4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-17}
+    % skill: Indépendance d'événements
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}3$, $P(B) = 0{,}5$ et $P(A \cap B) = 0{,}12$.\\
+    \qcmoucourt{Les événements $A$ et $B$ sont-ils indépendants ?}{Les événements $A$ et $B$ sont-ils indépendants ? Justifier par un calcul.}
+    \begin{choices}
+      \correctchoice{Non, car $P(A) \times P(B) = 0{,}15 \neq P(A \cap B)$}
+      \wrongchoice{Oui, car $P(A \cap B) \neq 0$}
+      \wrongchoice{Oui, car $P(A) + P(B) = 0{,}8 \neq P(A \cap B)$}
+      \wrongchoice{Non, car $P(A \cap B) \neq 0$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-18}
+    % skill: Indépendance d'événements
+    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}6$ et $P(B) = 0{,}25$.\\
+    Quelle est la probabilité de l'événement $A \cup B$ ?
+    \begin{choices}
+      \correctchoice{$0{,}70$}
+      \wrongchoice{$0{,}85$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-25}
+    % skill: Indépendance d'événements
+    Dans une entreprise de $100$ salariés, on note $C$ l'événement « être cadre » et $T$ l'événement « pratiquer le télétravail » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $T$ & $\overline{T}$ & Total \\
+        \hline
+        $C$ & $12$ & $18$ & $30$ \\
+        \hline
+        $\overline{C}$ & $28$ & $42$ & $70$ \\
+        \hline
+        Total & $40$ & $60$ & $100$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    \qcmoucourt{Les événements $C$ et $T$ sont-ils indépendants ?}{Les événements $C$ et $T$ sont-ils indépendants ? Justifier par un calcul.}
+    \begin{choices}
+      \correctchoice{Oui, car $P(C) \times P(T) = 0{,}12 = P(C \cap T)$}
+      \wrongchoice{Non, car $P(C \cap T) = 0{,}12 \neq 0$}
+      \wrongchoice{Non, car $P(C) = 0{,}30 \neq P(T) = 0{,}40$}
+      \wrongchoice{Oui, car $P(C) + P(T) = 0{,}70$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-26}
+    % skill: Indépendance d'événements
+    Soient $A$ et $B$ deux événements de probabilités non nulles tels que $P(A) = 0{,}35$ et $P(B) = 0{,}6$.\\
+    On suppose que $A$ et $B$ sont indépendants. Quelle est la valeur de $P_A(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}21$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}74$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-50}
+    % skill: Indépendance d'événements
+    Soient $A$ et $B$ deux événements indépendants d'un même univers tels que $P(A) = 0{,}4$ et $P(A \cap B) = 0{,}24$.\\
+    Quelle est la valeur de $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}096$}
+      \wrongchoice{$0{,}16$}
+      \wrongchoice{$0{,}64$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-51}
+    % skill: Indépendance d'événements
+    % qcm-only
+    On considère l'arbre pondéré ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=1]
+        \node (R) at (0,0) {};
+        \node (A) at (2.2,0.9) {$A$};
+        \node (Ab) at (2.2,-0.9) {$\overline{A}$};
+        \node (AB) at (4.8,1.5) {$B$};
+        \node (ABb) at (4.8,0.3) {$\overline{B}$};
+        \node (AbB) at (4.8,-0.3) {$B$};
+        \node (AbBb) at (4.8,-1.5) {$\overline{B}$};
+        \draw (R.center) -- (A) node[midway, above, sloped] {\small $0{,}3$};
+        \draw (R.center) -- (Ab) node[midway, below, sloped] {\small $0{,}7$};
+        \draw (A) -- (AB) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (A) -- (ABb) node[midway, below, sloped] {\small $0{,}6$};
+        \draw (Ab) -- (AbB) node[midway, above, sloped] {\small $0{,}4$};
+        \draw (Ab) -- (AbBb) node[midway, below, sloped] {\small $0{,}6$};
+      \end{tikzpicture}
+    \end{center}
+    Que peut-on affirmer à propos des événements $A$ et $B$ ?
+    \begin{choices}
+      \correctchoice{$A$ et $B$ sont indépendants car $P_A(B) = P_{\overline{A}}(B) = P(B)$}
+      \wrongchoice{$A$ et $B$ sont incompatibles car $P_A(B) = P_{\overline{A}}(B)$}
+      \wrongchoice{$A$ et $B$ ne sont pas indépendants car $P(A) \neq P(B)$}
+      \wrongchoice{$A$ et $B$ sont contraires car $0{,}4 + 0{,}6 = 1$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Probabilités conditionnelles ---
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-06}
+    % skill: Probabilités conditionnelles
+    Dans le tableau d'effectifs suivant (total $200$ élèves) :
+    \begin{center}
+    \small
+    \begin{tabular}{|l|c|c|c|}
+      \hline
+      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
+      \hline
+      Fille ($F$) & $30$ & $70$ & $100$ \\
+      \hline
+      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
+      \hline
+      Total & $50$ & $150$ & $200$ \\
+      \hline
+    \end{tabular}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_F(E)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-07}
+    % skill: Probabilités conditionnelles
+    Dans le tableau d'effectifs suivant (total $200$ élèves) :
+    \begin{center}
+    \small
+    \begin{tabular}{|l|c|c|c|}
+      \hline
+      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
+      \hline
+      Fille ($F$) & $30$ & $70$ & $100$ \\
+      \hline
+      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
+      \hline
+      Total & $50$ & $150$ & $200$ \\
+      \hline
+    \end{tabular}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_E(F)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
   \begin{question}{1re-bo-prob-10}
+    % skill: Probabilités conditionnelles
     On sait que $P(A) = 0{,}5$ et $P(A \cap B) = 0{,}15$.\\
     Quelle est la probabilité conditionnelle $P_A(B)$ ?
     \begin{choices}
@@ -2202,6 +1360,7 @@
 
 \element{probabilites}{
   \begin{question}{1re-bo-prob-11}
+    % skill: Probabilités conditionnelles
     On sait que $P(B) = 0{,}4$ et $P_B(A) = 0{,}25$.\\
     Quelle est la probabilité $P(A \cap B)$ ?
     \begin{choices}
@@ -2214,20 +1373,8 @@
 }
 
 \element{probabilites}{
-  \begin{question}{1re-bo-prob-12}
-    Dans un arbre pondéré, on lit $P_A(B) = 0{,}65$.\\
-    Quelle est la valeur de $P_A(\overline{B})$ ?
-    \begin{choices}
-      \correctchoice{$0{,}35$}
-      \wrongchoice{$0{,}65$}
-      \wrongchoice{$0{,}45$}
-      \wrongchoice{$0{,}25$}
-    \end{choices}
-  \end{question}
-}
-
-\element{probabilites}{
   \begin{question}{1re-bo-prob-13}
+    % skill: Probabilités conditionnelles
     Dans un club de $100$ membres : $60$ font du tennis ($T$), $40$ de la natation ($N$), et $15$ pratiquent les deux sports.\\
     On choisit un membre au hasard. Quelle est la probabilité conditionnelle $P_T(N)$ ?
     \begin{choices}
@@ -2240,7 +1387,910 @@
 }
 
 \element{probabilites}{
+  \begin{question}{1re-eduscol-prob-01}
+    % skill: Probabilités conditionnelles
+    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = 0{,}4$ et $P(E \cap F) = 0{,}16$.\\
+    Quelle est la probabilité conditionnelle $P_F(E)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}064$}
+      \wrongchoice{$0{,}24$}
+      \wrongchoice{$0{,}56$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-02}
+    % skill: Probabilités conditionnelles
+    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = \dfrac{3}{4}$ et $P_F(E) = \dfrac{2}{5}$.\\
+    Quelle est la valeur de $P(E \cap F)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{10}$}
+      \wrongchoice{$\dfrac{8}{15}$}
+      \wrongchoice{$\dfrac{5}{9}$}
+      \wrongchoice{$\dfrac{1}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-03}
+    % skill: Probabilités conditionnelles
+    Soient $E$ et $F$ deux événements d'un même univers tels que $P(E \cap F) = 0{,}18$ et $P_F(E) = 0{,}6$.\\
+    Quelle est la valeur de $P(F)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}108$}
+      \wrongchoice{$0{,}42$}
+      \wrongchoice{$0{,}78$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-04}
+    % skill: Probabilités conditionnelles
+    Dans un lycée de $200$ élèves, on note $F$ l'événement « l'élève est une fille » et $D$ l'événement « l'élève est demi-pensionnaire » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $D$ & $\overline{D}$ & Total \\
+        \hline
+        $F$ & $75$ & $35$ & $110$ \\
+        \hline
+        $\overline{F}$ & $45$ & $45$ & $90$ \\
+        \hline
+        Total & $120$ & $80$ & $200$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité conditionnelle $P_D(F)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{5}{8}$}
+      \wrongchoice{$\dfrac{15}{22}$}
+      \wrongchoice{$\dfrac{3}{8}$}
+      \wrongchoice{$\dfrac{11}{20}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-05}
+    % skill: Probabilités conditionnelles
+    Un sondage auprès de $100$ jeunes porte sur la pratique d'un sport ($S$) et d'un instrument de musique ($M$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $S$ & $\overline{S}$ & Total \\
+        \hline
+        $M$ & $18$ & \dots & $45$ \\
+        \hline
+        $\overline{M}$ & \dots & $33$ & \dots \\
+        \hline
+        Total & $40$ & $60$ & $100$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit une personne au hasard. Quelle est la probabilité conditionnelle $P_{\overline{M}}(S)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}22$}
+      \wrongchoice{$0{,}55$}
+      \wrongchoice{$0{,}6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-06}
+    % skill: Probabilités conditionnelles
+    Le tableau ci-dessous donne les fréquences associées à deux événements $A$ et $B$ :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $B$ & $\overline{B}$ & Total \\
+        \hline
+        $A$ & $0{,}15$ & $0{,}35$ & $0{,}50$ \\
+        \hline
+        $\overline{A}$ & $0{,}25$ & $0{,}25$ & $0{,}50$ \\
+        \hline
+        Total & $0{,}40$ & $0{,}60$ & $1$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_B(A)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}375$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}4$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-21}
+    % skill: Probabilités conditionnelles
+    Une enquête auprès de $160$ personnes porte sur la possession d'une voiture ($V$) et la souscription à un abonnement de transport ($A$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $A$ & $\overline{A}$ & Total \\
+        \hline
+        $V$ & $48$ & $32$ & $80$ \\
+        \hline
+        $\overline{V}$ & $52$ & $28$ & $80$ \\
+        \hline
+        Total & $100$ & $60$ & $160$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit une personne au hasard. Quelle est la probabilité conditionnelle $P_A(V)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}48$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}52$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-22}
+    % skill: Probabilités conditionnelles
+    Dans un lycée, $120$ élèves choisissent entre l'espagnol ($E$) et l'allemand ($\overline{E}$) en LV2. Certains suivent la section européenne ($S$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $S$ & $\overline{S}$ & Total \\
+        \hline
+        $E$ & $27$ & $63$ & $90$ \\
+        \hline
+        $\overline{E}$ & $13$ & $17$ & $30$ \\
+        \hline
+        Total & $40$ & $80$ & $120$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité conditionnelle $P_E(S)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}225$}
+      \wrongchoice{$0{,}675$}
+      \wrongchoice{$0{,}75$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-01}
+    % skill: Probabilités conditionnelles
+    Soient $E$ et $F$ deux événements d'un même univers tels que $P(F) = 0{,}5$ et $P(F \cap E) = 0{,}2$.\\
+    Quelle est la probabilité conditionnelle $P_F(E)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}1$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}7$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-02}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}8$ et $P_A(B) = 0{,}25$.\\
+    Quelle est la probabilité $P(A \cap B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}2$}
+      \wrongchoice{$0{,}55$}
+      \wrongchoice{$0{,}3125$}
+      \wrongchoice{$0{,}02$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-03}
+    % skill: Probabilités conditionnelles
+    Soient $E$ et $F$ deux événements d'un même univers tels que $P(E \cap F) = 0{,}12$ et $P_F(E) = 0{,}4$.\\
+    Quelle est la valeur de $P(F)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}3$}
+      \wrongchoice{$0{,}048$}
+      \wrongchoice{$0{,}28$}
+      \wrongchoice{$0{,}52$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-04}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers (avec $P(A) \neq 0$) tels que $P_A(B) = 0{,}35$.\\
+    Quelle est la probabilité conditionnelle $P_A(\overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}65$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$1{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-06}
+    % skill: Probabilités conditionnelles
+    Un lycée étudie la répartition de $100$ élèves selon leur sexe ($F$ : « l'élève est une fille ») et leur option ($A$ : « l'élève suit l'option arts ») :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $A$ & $\overline{A}$ & Total \\
+        \hline
+        $F$ & $35$ & $25$ & $60$ \\
+        \hline
+        $\overline{F}$ & $15$ & $25$ & $40$ \\
+        \hline
+        Total & $50$ & $50$ & $100$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité $P_F(A)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{35}{60}$}
+      \wrongchoice{$\dfrac{35}{100}$}
+      \wrongchoice{$\dfrac{35}{50}$}
+      \wrongchoice{$\dfrac{60}{100}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-10}
+    % skill: Probabilités conditionnelles
+    On étudie la répartition des $120$ clients d'une librairie selon qu'ils achètent un roman (événement $R$) et qu'ils paient par carte (événement $P$).
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $P$ & $\overline{P}$ & Total \\
+        \hline
+        $R$ & $45$ & $15$ & $60$ \\
+        \hline
+        $\overline{R}$ & $30$ & $30$ & $60$ \\
+        \hline
+        Total & $75$ & $45$ & $120$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un client au hasard. Sachant qu'il paie par carte, quelle est la probabilité qu'il achète un roman, soit $P_P(R)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{5}$}
+      \wrongchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{3}{8}$}
+      \wrongchoice{$\dfrac{5}{8}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-15}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}5$ et $P(A \cap B) = 0{,}2$.\\
+    Quelle est la probabilité conditionnelle $P_A(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}1$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$2{,}5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-16}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = \dfrac{3}{5}$ et $P_A(B) = \dfrac{2}{3}$.\\
+    Quelle est la valeur de $P(A \cap B)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{2}{5}$}
+      \wrongchoice{$\dfrac{9}{10}$}
+      \wrongchoice{$\dfrac{5}{8}$}
+      \wrongchoice{$\dfrac{19}{15}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-19}
+    % skill: Probabilités conditionnelles
+    Dans une classe de Première comptant $30$ élèves, on a relevé le nombre d'élèves suivant l'option Musique ($M$) et étant internes ($I$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|}
+        \hline
+        & $I$ & $\overline{I}$ \\
+        \hline
+        $M$ & $6$ & \\
+        \hline
+        $\overline{M}$ & $9$ & $11$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On interroge un élève de cette classe au hasard. Sachant qu'il suit l'option Musique, quelle est la probabilité qu'il soit interne, soit $P_M(I)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{5}$}
+      \wrongchoice{$\dfrac{2}{5}$}
+      \wrongchoice{$\dfrac{1}{5}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-31}
+    % skill: Probabilités conditionnelles
+    On choisit au hasard un élève d'un lycée. On note $E$ l'événement « l'élève est externe » et $S$ l'événement « l'élève pratique un sport ».\\
+    La probabilité qu'un élève qui pratique un sport soit externe se note :
+    \begin{choices}
+      \correctchoice{$P_S(E)$}
+      \wrongchoice{$P_E(S)$}
+      \wrongchoice{$P(E \cap S)$}
+      \wrongchoice{$P(E \cup S)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-32}
+    % skill: Probabilités conditionnelles
+    Dans un club sportif de $100$ adhérents, on note $F$ l'événement « l'adhérent est une femme » et $C$ l'événement « l'adhérent participe aux compétitions » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $C$ & $\overline{C}$ & Total \\
+        \hline
+        $F$ & $18$ & $42$ & $60$ \\
+        \hline
+        $\overline{F}$ & $12$ & $28$ & $40$ \\
+        \hline
+        Total & $30$ & $70$ & $100$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    À quelle probabilité correspond le quotient $\dfrac{18}{30}$ ?
+    \begin{choices}
+      \correctchoice{$P_C(F)$}
+      \wrongchoice{$P_F(C)$}
+      \wrongchoice{$P(F \cap C)$}
+      \wrongchoice{$P(C)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-44}
+    % skill: Probabilités conditionnelles
+    Le tableau ci-dessous donne la répartition (en fréquences) des abonnés d'une salle de sport selon l'abonnement Premium ($P$) et l'accès Piscine ($N$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $N$ & $\overline{N}$ & Total \\
+        \hline
+        $P$ & $0{,}18$ & $0{,}12$ & $0{,}30$ \\
+        \hline
+        $\overline{P}$ & $0{,}22$ & $0{,}48$ & $0{,}70$ \\
+        \hline
+        Total & $0{,}40$ & $0{,}60$ & $1$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité conditionnelle $P_P(N)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}18$}
+      \wrongchoice{$0{,}45$}
+      \wrongchoice{$0{,}30$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-48}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A \cap B) = 0{,}18$ et $P_A(B) = 0{,}3$.\\
+    Quelle est la valeur de $P(A)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}054$}
+      \wrongchoice{$0{,}12$}
+      \wrongchoice{$0{,}48$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-49}
+    % skill: Probabilités conditionnelles
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}5$ et $P(A \cap B) = 0{,}15$.\\
+    Quelle est la probabilité conditionnelle $P_A(\overline{B})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}7$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}85$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Probabilités et tableaux croisés ---
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-05}
+    % skill: Probabilités et tableaux croisés
+    Un lycée compte $200$ élèves répartis selon le tableau ci-dessous :
+    \begin{center}
+    \small
+    \begin{tabular}{|l|c|c|c|}
+      \hline
+      & Externe ($E$) & Demi-pensionnaire ($\overline{E}$) & Total \\
+      \hline
+      Fille ($F$) & $30$ & $70$ & $100$ \\
+      \hline
+      Garçon ($\overline{F}$) & $20$ & $80$ & $100$ \\
+      \hline
+      Total & $50$ & $150$ & $200$ \\
+      \hline
+    \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité $P(F \cap E)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}15$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-11}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        $x_i$ & $0$ & $1$ & $2$ & $3$ \\
+        \hline
+        $P(X = x_i)$ & $0{,}15$ & $0{,}35$ & $0{,}30$ & $0{,}20$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité $P(X \leqslant 2)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}8$}
+      \wrongchoice{$0{,}5$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-12}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        $x_i$ & $-1$ & $0$ & $1$ & $2$ \\
+        \hline
+        $P(X = x_i)$ & $0{,}2$ & $0{,}3$ & $0{,}4$ & $0{,}1$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité $P(X \geqslant 1)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}5$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}1$}
+      \wrongchoice{$0{,}9$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-13}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        $x_i$ & $1$ & $2$ & $3$ & $4$ \\
+        \hline
+        $P(X = x_i)$ & $0{,}1$ & $0{,}25$ & $0{,}4$ & $0{,}25$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité $P(X \leqslant 3)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}75$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}65$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-prob-14}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        $x_i$ & $0$ & $1$ & $2$ & $3$ \\
+        \hline
+        $P(X = x_i)$ & $\dfrac{1}{8}$ & $\dfrac{3}{8}$ & $\dfrac{3}{8}$ & $\dfrac{1}{8}$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité $P(X \leqslant 1)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{2}$}
+      \wrongchoice{$\dfrac{3}{8}$}
+      \wrongchoice{$\dfrac{1}{8}$}
+      \wrongchoice{$\dfrac{7}{8}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-07}
+    % skill: Probabilités et tableaux croisés
+    Dans une entreprise de $120$ salariés, on note $C$ l'événement « le salarié est cadre » et $T$ l'événement « le salarié pratique le télétravail » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $T$ & $\overline{T}$ & Total \\
+        \hline
+        $C$ & $24$ & $16$ & $40$ \\
+        \hline
+        $\overline{C}$ & $36$ & $44$ & $80$ \\
+        \hline
+        Total & $60$ & $60$ & $120$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un salarié au hasard. Quelle est la probabilité $P_T(C)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$0{,}6$}
+      \wrongchoice{$0{,}2$}
+      \wrongchoice{$0{,}5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-08}
+    % skill: Probabilités et tableaux croisés
+    Une entreprise contrôle $200$ pièces produites dans deux usines $U_1$ et $U_2$. On note $D$ l'événement « la pièce est défectueuse » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $D$ & $\overline{D}$ & Total \\
+        \hline
+        $U_1$ & $6$ & $114$ & $120$ \\
+        \hline
+        $U_2$ & $4$ & $76$ & $80$ \\
+        \hline
+        Total & $10$ & $190$ & $200$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On prélève une pièce au hasard. Quelle est la probabilité $P_{\overline{D}}(U_2)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{76}{190}$}
+      \wrongchoice{$\dfrac{76}{80}$}
+      \wrongchoice{$\dfrac{76}{200}$}
+      \wrongchoice{$\dfrac{80}{200}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-09}
+    % skill: Probabilités et tableaux croisés
+    Un club sportif de $150$ adhérents propose du tennis ($T$) ou du badminton ($B$). Chaque adhérent pratique une seule activité. On note $A$ l'événement « l'adhérent est un adulte » :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $T$ & $B$ & Total \\
+        \hline
+        $A$ & $55$ & $35$ & $90$ \\
+        \hline
+        $\overline{A}$ & $25$ & \dots & $60$ \\
+        \hline
+        Total & $80$ & $70$ & $150$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un jeune adhérent ($\overline{A}$) au hasard. Quelle est la probabilité qu'il pratique le badminton ?
+    \begin{choices}
+      \correctchoice{$\dfrac{35}{60}$}
+      \wrongchoice{$\dfrac{35}{70}$}
+      \wrongchoice{$\dfrac{35}{150}$}
+      \wrongchoice{$\dfrac{25}{60}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-22}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        $x_i$ & $-2$ & $0$ & $5$ \\
+        \hline
+        $P(X = x_i)$ & $0{,}3$ & $0{,}5$ & $0{,}2$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est l'espérance $E(X)$ de cette variable aléatoire ?
+    \begin{choices}
+      \correctchoice{$0{,}4$}
+      \wrongchoice{$1{,}6$}
+      \wrongchoice{$1$}
+      \wrongchoice{$0{,}6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-23}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        $x_i$ & $1$ & $2$ & $4$ \\
+        \hline
+        $P(X = x_i)$ & $0{,}4$ & $p$ & $0{,}35$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la valeur de $p$ ?
+    \begin{choices}
+      \correctchoice{$0{,}25$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-eduscol-proba-25}
+    % skill: Probabilités et tableaux croisés
+    Soit $X$ une variable aléatoire dont la loi de probabilité est donnée par le tableau suivant :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        $x_i$ & $0$ & $3$ & $6$ \\
+        \hline
+        $P(X = x_i)$ & $\dfrac{1}{2}$ & $\dfrac{1}{3}$ & $\dfrac{1}{6}$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est l'espérance $E(X)$ de cette variable aléatoire ?
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$3$}
+      \wrongchoice{$1$}
+      \wrongchoice{$\dfrac{3}{2}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-08}
+    % skill: Probabilités et tableaux croisés
+    Un lycée compte $200$ élèves de Première. On note $F$ l'événement « l'élève est une fille » et $D$ l'événement « l'élève est demi-pensionnaire ».
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $D$ & $\overline{D}$ & Total \\
+        \hline
+        $F$ & $60$ & $50$ & $110$ \\
+        \hline
+        $\overline{F}$ & $54$ & $36$ & $90$ \\
+        \hline
+        Total & $114$ & $86$ & $200$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité $P(F \cap D)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{60}{200}$}
+      \wrongchoice{$\dfrac{60}{110}$}
+      \wrongchoice{$\dfrac{60}{114}$}
+      \wrongchoice{$\dfrac{110}{200}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-09}
+    % skill: Probabilités et tableaux croisés
+    Dans une entreprise de $150$ salariés, on note $V$ l'événement « le salarié vient en vélo » et $S$ l'événement « le salarié pratique un sport ».
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $S$ & $\overline{S}$ & Total \\
+        \hline
+        $V$ & $24$ & $6$ & $30$ \\
+        \hline
+        $\overline{V}$ & $76$ & $44$ & $120$ \\
+        \hline
+        Total & $100$ & $50$ & $150$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit au hasard un salarié parmi ceux qui viennent en vélo. Quelle est la probabilité qu'il pratique un sport, c'est-à-dire $P_V(S)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}8$}
+      \wrongchoice{$0{,}16$}
+      \wrongchoice{$0{,}24$}
+      \wrongchoice{$0{,}2$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-11}
+    % skill: Probabilités et tableaux croisés
+    Un sondage porte sur la possession d'un animal de compagnie (événement $A$) et le logement en maison (événement $M$). Le tableau ci-dessous donne les fréquences correspondantes :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $M$ & $\overline{M}$ & Total \\
+        \hline
+        $A$ & $0{,}28$ & $0{,}12$ & $0{,}40$ \\
+        \hline
+        $\overline{A}$ & $0{,}22$ & ? & $0{,}60$ \\
+        \hline
+        Total & $0{,}50$ & $0{,}50$ & $1$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité $P(\overline{A} \cap \overline{M})$ ?
+    \begin{choices}
+      \correctchoice{$0{,}38$}
+      \wrongchoice{$0{,}48$}
+      \wrongchoice{$0{,}30$}
+      \wrongchoice{$0{,}28$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-30}
+    % skill: Probabilités et tableaux croisés
+    On lance un dé truqué à $6$ faces dont la loi de probabilité est donnée par le tableau ci-dessous :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|c|c|}
+        \hline
+        Face & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ \\
+        \hline
+        Probabilité & $0{,}1$ & $0{,}25$ & $0{,}15$ & $0{,}2$ & $0{,}2$ & $0{,}1$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    Quelle est la probabilité d'obtenir un numéro pair ?
+    \begin{choices}
+      \correctchoice{$0{,}55$}
+      \wrongchoice{$0{,}50$}
+      \wrongchoice{$0{,}45$}
+      \wrongchoice{$0{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-38}
+    % skill: Probabilités et tableaux croisés
+    Pour quelle valeur de $x$ le tableau ci-dessous définit-il une loi de probabilité ?
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        Issue & $a$ & $b$ & $c$ & $d$ \\
+        \hline
+        Probabilité & $\dfrac{1}{3}$ & $\dfrac{1}{6}$ & $\dfrac{1}{4}$ & $x$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    \begin{choices}
+      \correctchoice{$\dfrac{1}{4}$}
+      \wrongchoice{$\dfrac{3}{4}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+      \wrongchoice{$\dfrac{1}{12}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-42}
+    % skill: Probabilités et tableaux croisés
+    Dans un lycée, on interroge $100$ élèves de Première sur leur régime (externe : événement $E$) et leur inscription à l'option théâtre (événement $T$) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $T$ & $\overline{T}$ & Total \\
+        \hline
+        $E$ & $15$ & $45$ & $60$ \\
+        \hline
+        $\overline{E}$ & $10$ & $30$ & $40$ \\
+        \hline
+        Total & $25$ & $75$ & $100$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Quelle est la probabilité $P(E \cup T)$ qu'il soit externe ou suive l'option théâtre ?
+    \begin{choices}
+      \correctchoice{$0{,}70$}
+      \wrongchoice{$0{,}85$}
+      \wrongchoice{$0{,}15$}
+      \wrongchoice{$0{,}30$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-43}
+    % skill: Probabilités et tableaux croisés
+    Lors d'un contrôle technique portant sur $80$ véhicules, on relève la motorisation ($E$ : essence, $\overline{E}$ : diesel) et la conformité ($C$ : conforme) :
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|}
+        \hline
+        & $C$ & $\overline{C}$ & Total \\
+        \hline
+        $E$ & $27$ & $3$ & $30$ \\
+        \hline
+        $\overline{E}$ & $35$ & $15$ & $50$ \\
+        \hline
+        Total & $62$ & $18$ & $80$ \\
+        \hline
+      \end{tabular}
+    \end{center}
+    On choisit au hasard un véhicule diesel. Quelle est la probabilité qu'il soit non conforme, soit $P_{\overline{E}}(\overline{C})$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{3}{10}$}
+      \wrongchoice{$\dfrac{3}{16}$}
+      \wrongchoice{$\dfrac{5}{6}$}
+      \wrongchoice{$\dfrac{7}{10}$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Réunion, intersection et événement contraire ---
+\element{probabilites}{
+  \begin{question}{1re-bo-prob-01}
+    % skill: Réunion, intersection et événement contraire
+    On considère un événement $A$ tel que $P(A) = 0{,}37$.\\
+    Quelle est la probabilité de l'événement contraire $\overline{A}$ ?
+    \begin{choices}
+      \correctchoice{$0{,}63$}
+      \wrongchoice{$0{,}73$}
+      \wrongchoice{$-0{,}37$}
+      \wrongchoice{$0{,}37$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
   \begin{question}{1re-bo-prob-14}
+    % skill: Réunion, intersection et événement contraire
     Dans une usine, la machine $M_1$ produit $30\,\%$ des pièces et la machine $M_2$ produit $70\,\%$ des pièces. $10\,\%$ des pièces issues de $M_1$ sont défectueuses ($D$).\\
     Quelle est la probabilité $P(M_1 \cap D)$ ?
     \begin{choices}
@@ -2253,14 +2303,160 @@
 }
 
 \element{probabilites}{
-  \begin{question}{1re-bo-prob-15}
-    Un sac contient $5$ jetons rouges, $3$ jetons verts et $2$ jetons bleus, indiscernables au toucher.\\
-    On tire un jeton au hasard. Quelle est la probabilité qu'il ne soit pas rouge ?
+  \begin{question}{auto-proba-05}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}45$, $P(B) = 0{,}30$ et $P(A \cap B) = 0{,}15$.\\
+    Quelle est la probabilité de l'événement $A \cup B$ ?
     \begin{choices}
-      \correctchoice{$0{,}5$}
+      \correctchoice{$0{,}60$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}90$}
+      \wrongchoice{$0{,}15$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-06}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}7$, $P(B) = 0{,}4$ et $P(A \cup B) = 0{,}9$.\\
+    Quelle est la valeur de $P(A \cap B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}2$}
+      \wrongchoice{$0{,}28$}
+      \wrongchoice{$0{,}1$}
       \wrongchoice{$0{,}3$}
-      \wrongchoice{$0{,}2$}
-      \wrongchoice{$0{,}8$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-07}
+    % skill: Réunion, intersection et événement contraire
+    On considère deux événements incompatibles $A$ et $B$ d'un même univers tels que $P(A) = 0{,}35$ et $P(B) = 0{,}40$.\\
+    Quelle est la valeur de $P(A \cup B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}75$}
+      \wrongchoice{$0{,}14$}
+      \wrongchoice{$0{,}61$}
+      \wrongchoice{$0{,}25$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-27}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}4$, $P(B) = 0{,}5$ et $P(A \cap B) = 0{,}15$.\\
+    Quelle est la probabilité de l'événement $\overline{A \cup B}$ (ni $A$, ni $B$ ne se réalise) ?
+    \begin{choices}
+      \correctchoice{$0{,}25$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}85$}
+      \wrongchoice{$0{,}30$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-40}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = \dfrac{1}{2}$, $P(B) = \dfrac{1}{3}$ et $P(A \cap B) = \dfrac{1}{6}$.\\
+    Quelle est la valeur de $P(A \cup B)$ ?
+    \begin{choices}
+      \correctchoice{$\dfrac{2}{3}$}
+      \wrongchoice{$\dfrac{5}{6}$}
+      \wrongchoice{$\dfrac{1}{6}$}
+      \wrongchoice{$\dfrac{1}{3}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{auto-proba-41}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements d'un même univers tels que $P(A) = 0{,}65$ et $P(A \cap B) = 0{,}25$.\\
+    Quelle est la probabilité de l'événement $A \cap \overline{B}$ ?
+    \begin{choices}
+      \correctchoice{$0{,}40$}
+      \wrongchoice{$0{,}75$}
+      \wrongchoice{$0{,}35$}
+      \wrongchoice{$0{,}90$}
+    \end{choices}
+  \end{question}
+}
+% --- Bac anticipé 1ère : Probabilités et arbres ---
+\element{probabilites}{
+  \begin{question}{1re-bac26-prob-01}
+    % skill: Arbres pondérés et probabilités totales
+    On considère deux événements $A$ et $B$ tels que $P(A) = 0{,}4$, $P_A(B) = 0{,}5$ et $P_{\overline{A}}(B) = 0{,}2$. Quelle est la probabilité $P(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}32$}
+      \wrongchoice{$0{,}70$}
+      \wrongchoice{$0{,}20$}
+      \wrongchoice{$0{,}35$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bac26-prob-02}
+    % skill: Probabilités et tableaux croisés
+    Le tableau suivant répartit $100$ lycéens selon la filière et le choix d'une option :
+    \begin{center}
+      \begin{tabular}{|l|c|c|c|}
+        \hline
+        & Option Arts & Sans option & Total \\ \hline
+        Générale & $18$ & $42$ & $60$ \\ \hline
+        Technologique & $12$ & $28$ & $40$ \\ \hline
+        Total & $30$ & $70$ & $100$ \\ \hline
+      \end{tabular}
+    \end{center}
+    On choisit un élève au hasard. Sachant qu'il suit l'option Arts ($A$), quelle est la probabilité qu'il soit en filière générale ($G$) ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}18$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}45$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bac26-prob-03}
+    % skill: Réunion, intersection et événement contraire
+    Soient $A$ et $B$ deux événements tels que $P(A) = 0{,}5$, $P(B) = 0{,}35$ et $P(A \cap B) = 0{,}15$. Quelle est la probabilité $P(A \cup B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}70$}
+      \wrongchoice{$0{,}85$}
+      \wrongchoice{$0{,}175$}
+      \wrongchoice{$0{,}55$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bac26-prob-04}
+    % skill: Indépendance d'événements
+    Deux événements $A$ et $B$ sont indépendants, avec $P(A) = 0{,}6$ et $P(B) = 0{,}5$. Que vaut $P(A \cup B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}8$}
+      \wrongchoice{$1{,}1$}
+      \wrongchoice{$0{,}3$}
+      \wrongchoice{$0{,}55$}
+    \end{choices}
+  \end{question}
+}
+
+\element{probabilites}{
+  \begin{question}{1re-bac26-prob-05}
+    % skill: Probabilités conditionnelles
+    On sait que $P(A) = 0{,}25$ et $P(A \cap B) = 0{,}15$. Quelle est la probabilité conditionnelle $P_A(B)$ ?
+    \begin{choices}
+      \correctchoice{$0{,}6$}
+      \wrongchoice{$0{,}0375$}
+      \wrongchoice{$0{,}4$}
+      \wrongchoice{$0{,}1$}
     \end{choices}
   \end{question}
 }

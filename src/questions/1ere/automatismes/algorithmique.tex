@@ -1,0 +1,231 @@
+% Banque de questions — Automatismes 1ère — Algorithmique et Python
+
+% --- Boucle bornée (Python) ---
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-01}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        u = 100\\
+        for i in range(3):\\
+        \quad u = u * 1.1
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{u} ?
+    \begin{choices}
+      \correctchoice{$133{,}1$}
+      \wrongchoice{$130$}
+      \wrongchoice{$121$}
+      \wrongchoice{$146{,}41$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-02}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        c = 1\\
+        for k in range(5):\\
+        \quad c = c * 1.1
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, la valeur de la variable \texttt{c} est égale à :
+    \begin{choices}
+      \correctchoice{$1{,}1^5$}
+      \wrongchoice{$1{,}1^4$}
+      \wrongchoice{$1{,}1^6$}
+      \wrongchoice{$5 \times 1{,}1$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-03}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        s = 0\\
+        for i in range(1, 5):\\
+        \quad s = s + i
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{s} ?
+    \begin{choices}
+      \correctchoice{$10$}
+      \wrongchoice{$15$}
+      \wrongchoice{$6$}
+      \wrongchoice{$5$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-06}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        u = 10\\
+        for i in range(3):\\
+        \quad u = 2 * u - 4
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{u} ?
+    \begin{choices}
+      \correctchoice{$52$}
+      \wrongchoice{$28$}
+      \wrongchoice{$100$}
+      \wrongchoice{$44$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-09}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        c = 1\\
+        for i in range(2):\\
+        \quad c = c * 0.8
+      \end{minipage}
+    \end{center}
+    Ce programme calcule le coefficient multiplicateur global associé à deux baisses successives de $20\,\%$.\\
+    Quel est le taux d'évolution global correspondant ?
+    \begin{choices}
+      \correctchoice{$-36\,\%$}
+      \wrongchoice{$-40\,\%$}
+      \wrongchoice{$+64\,\%$}
+      \wrongchoice{$-16\,\%$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-10}
+    % skill: Boucle bornée (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        cpt = 0\\
+        for x in [3, 7, 2, 9, 5]:\\
+        \quad if x >= 5:\\
+        \quad\quad cpt = cpt + 1
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{cpt} ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$2$}
+      \wrongchoice{$4$}
+      \wrongchoice{$21$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Boucle tant que (Python) ---
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-04}
+    % skill: Boucle tant que (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        u = 100\\
+        n = 0\\
+        while u < 150:\\
+        \quad u = u * 1.2\\
+        \quad n = n + 1
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{n} ?
+    \begin{choices}
+      \correctchoice{$3$}
+      \wrongchoice{$2$}
+      \wrongchoice{$4$}
+      \wrongchoice{$172{,}8$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-08}
+    % skill: Boucle tant que (Python)
+    On considère le programme Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        p = 80\\
+        k = 0\\
+        while p > 25:\\
+        \quad p = p * 0.5\\
+        \quad k = k + 1
+      \end{minipage}
+    \end{center}
+    À la fin de l'exécution, quelle est la valeur de la variable \texttt{k} ?
+    \begin{choices}
+      \correctchoice{$2$}
+      \wrongchoice{$1$}
+      \wrongchoice{$3$}
+      \wrongchoice{$20$}
+    \end{choices}
+  \end{question}
+}
+
+% --- Fonction Python ---
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-05}
+    % skill: Fonction Python
+    On considère la fonction Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        def evol(v, t):\\
+        \quad return v * (1 + t / 100)
+      \end{minipage}
+    \end{center}
+    Que renvoie l'appel \texttt{evol(200, -15)} ?
+    \begin{choices}
+      \correctchoice{$170$}
+      \wrongchoice{$230$}
+      \wrongchoice{$185$}
+      \wrongchoice{$30$}
+    \end{choices}
+  \end{question}
+}
+
+\element{algorithmique}{
+  \begin{question}{1re-eduscol-algo-07}
+    % skill: Fonction Python
+    On considère la fonction Python ci-dessous :
+    \begin{center}
+      \begin{minipage}{0.75\linewidth}
+        \ttfamily
+        def tarif(n):\\
+        \quad if n <= 10:\\
+        \quad\quad return 5 * n\\
+        \quad else:\\
+        \quad\quad return 4 * n + 10
+      \end{minipage}
+    \end{center}
+    Que renvoie l'appel \texttt{tarif(12)} ?
+    \begin{choices}
+      \correctchoice{$58$}
+      \wrongchoice{$60$}
+      \wrongchoice{$48$}
+      \wrongchoice{$50$}
+    \end{choices}
+  \end{question}
+}
