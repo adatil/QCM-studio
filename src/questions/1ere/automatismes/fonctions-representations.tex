@@ -1992,3 +1992,107 @@
     \end{choices}
   \end{question}
 }
+% --- Annales EAM 2026 (Asie, Antilles-Guyane, Amérique du Sud, Métropole sept.) ---
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-as-03}
+    % skill: Équation réduite de droite
+    Dans un repère, une droite passe par les points $A(0\,;\,2)$ et $B(6\,;\,0)$. Quelle est son équation réduite ?
+    \begin{choices}
+      \correctchoice{$y = -\dfrac{1}{3}x + 2$}
+      \wrongchoice{$y = -3x + 2$}
+      \wrongchoice{$y = \dfrac{1}{3}x + 2$}
+      \wrongchoice{$y = -3x + 6$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-as-06}
+    % skill: Résolution graphique et signe
+    On représente ci-dessous une droite (fonction affine $f$) et une parabole (fonction du second degré $g$) qui se coupent aux points d'abscisses $-2$ et $2$ :
+    \begin{center}
+      \begin{tikzpicture}[scale=0.5]
+        \draw[step=1,gray!30,thin] (-3,-2.5) grid (4.5,3.8);
+        \draw[->,thick] (-3,0) -- (4.5,0) node[right] {$x$};
+        \draw[->,thick] (0,-2.5) -- (0,3.8) node[above] {$y$};
+        \foreach \x in {-2,-1,1,2,3} { \draw (\x,0.12) -- (\x,-0.12) node[below] {\footnotesize $\x$}; }
+        \clip (-3,-2.5) rectangle (4.5,3.8);
+        \draw[thick, red] (-3,3.5) -- (3,-2.5);
+        \draw[thick, blue] plot[smooth, domain=-2.5:4.2] (\x,{0.5*(\x-1)*(\x-1)-2});
+      \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'inéquation $f(x) < g(x)$ ?
+    \begin{choices}
+      \correctchoice{$]-\infty\,;\,-2[ \cup ]2\,;\,+\infty[$}
+      \wrongchoice{$]-2\,;\,2[$}
+      \wrongchoice{$]-\infty\,;\,-2] \cup [2\,;\,+\infty[$}
+      \wrongchoice{$[-2\,;\,2]$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-ag-05}
+    % skill: Second degré et parabole
+    Une fonction polynôme du second degré $f$ est positive sur $]-\infty\,;\,-3] \cup [2\,;\,+\infty[$ et négative sur $[-3\,;\,2]$. Quelle expression peut définir $f(x)$ ?
+    \begin{choices}
+      \correctchoice{$(x - 2)(x + 3)$}
+      \wrongchoice{$-(x - 2)(x + 3)$}
+      \wrongchoice{$(x + 2)(x - 3)$}
+      \wrongchoice{$(x + 2)(x + 3)$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-ams-03}
+    % skill: Résolution graphique et signe
+    Soit $f$ une fonction définie sur $[-4\,;\,5]$ de courbe représentative $\mathcal{C}_f$ ci-dessous :
+    \begin{center}
+      \begin{tikzpicture}[scale=0.45]
+        \clip (-4.8,-2.2) rectangle (5.8,5.2);
+        \draw[gray!30, thin] (-4.8,-2.2) grid (5.8,5.2);
+        \draw[->, thick] (-4.8,0) -- (5.6,0);
+        \draw[->, thick] (0,-2.2) -- (0,5.0);
+        \foreach \i in {-4,-2,1,2,4,5} { \draw (\i,0.12) -- (\i,-0.12) node[below] {\footnotesize $\i$}; }
+        \node[left] at (0,3) {\footnotesize $3$};
+        \draw[red, thick] plot[smooth, domain=-4:5] (\x,{1/45*(\x+2)*(\x-1)*(\x-5)*(\x+6)+3});
+        \draw[red, fill=red] (-4,-1) circle (2.2pt) (5,3) circle (2.2pt);
+        \draw[blue, dashed, thick] (-4.8,3) -- (5.8,3);
+      \end{tikzpicture}
+    \end{center}
+    Quel est l'ensemble des solutions de l'inéquation $f(x) < 3$ ?
+    \begin{choices}
+      \correctchoice{$[-4\,;\,-2[ \cup ]1\,;\,5[$}
+      \wrongchoice{$[-4\,;\,-2] \cup [1\,;\,5]$}
+      \wrongchoice{$]1\,;\,5[$}
+      \wrongchoice{$]-2\,;\,1[$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-ams-04}
+    % skill: Équation réduite de droite
+    Dans un repère orthonormé, on considère les points $R(1\,;\,2025)$ et $S(2026\,;\,2)$. Le coefficient directeur de la droite $(RS)$ vaut :
+    \begin{choices}
+      \correctchoice{$-\dfrac{2023}{2025}$}
+      \wrongchoice{$-\dfrac{2025}{2023}$}
+      \wrongchoice{$-1$}
+      \wrongchoice{$\dfrac{2023}{2025}$}
+    \end{choices}
+  \end{question}
+}
+
+\element{fonctions-representations}{
+  \begin{question}{1re-eam26-ms-08}
+    % skill: Équation réduite de droite
+    Une droite passe par les points de coordonnées $(0\,;\,-5)$ et $(15\,;\,0)$. Quelle est son équation réduite ?
+    \begin{choices}
+      \correctchoice{$y = \dfrac{1}{3}x - 5$}
+      \wrongchoice{$y = 3x - 5$}
+      \wrongchoice{$y = -\dfrac{1}{3}x - 5$}
+      \wrongchoice{$y = \dfrac{1}{3}x + 15$}
+    \end{choices}
+  \end{question}
+}
