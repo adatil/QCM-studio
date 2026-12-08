@@ -480,12 +480,14 @@ class OMREngine:
         min_area = 0.30 * theo_area * (scale ** 2)
         max_area = 2.30 * theo_area * (scale ** 2)
 
-        # Multi-passes : d'abord Otsu, sinon seuil fixe
+        # Multi-passes : d'abord Otsu, sinon seuil fixe (180 puis 205 pour photocopies pâles)
         thresh_list = []
         _, th_otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
         thresh_list.append(th_otsu)
         _, th_fixed = cv2.threshold(gray, 180, 255, cv2.THRESH_BINARY_INV)
         thresh_list.append(th_fixed)
+        _, th_pale = cv2.threshold(gray, 205, 255, cv2.THRESH_BINARY_INV)
+        thresh_list.append(th_pale)
 
         fallback_3of4 = None
 
@@ -590,7 +592,7 @@ class OMREngine:
         min_area_intact = 0.30 * theo_area * (scale ** 2)
         min_area_clipped = 0.15 * theo_area * (scale ** 2)
         max_area = 2.30 * theo_area * (scale ** 2)
-        border_tol = 4
+        border_tol = 16
 
         def _pick_corner(cands, target_x, target_y):
             return min(cands, key=lambda p: (p[0] - target_x) ** 2 + (p[1] - target_y) ** 2)[0:2]
@@ -673,50 +675,75 @@ class OMREngine:
                     if in_bounds and self._is_valid_quad(tl, tr, br, bl):
                         return np.float32([tl, tr, br, bl])
 
-            # 3. 2/4 sur un même bord intact → reconstruction par rapport d'aspect A4/A5
+            # 3. 2/4 sur un même bord ou en diagonale → reconstruction par rapport d'aspect A4/A5
+            #    (d'abord avec mires intactes, sinon en tolérant des demi-mires de bord)
             best_i = {}
-            if quad_intact["tl"]:
-                best_i["tl"] = _pick_corner(quad_intact["tl"], 0, 0)
-            if quad_intact["tr"]:
-                best_i["tr"] = _pick_corner(quad_intact["tr"], w, 0)
-            if quad_intact["br"]:
-                best_i["br"] = _pick_corner(quad_intact["br"], w, h)
-            if quad_intact["bl"]:
-                best_i["bl"] = _pick_corner(quad_intact["bl"], 0, h)
+            for qk, tx, ty in (("tl", 0, 0), ("tr", w, 0), ("br", w, h), ("bl", 0, h)):
+                if quad_intact[qk]:
+                    best_i[qk] = _pick_corner(quad_intact[qk], tx, ty)
 
-            edge_pairs = [
-                ("tl", "tr", "horiz_top"),
-                ("bl", "br", "horiz_bot"),
-                ("tl", "bl", "vert_left"),
-                ("tr", "br", "vert_right"),
-            ]
-            for k1, k2, kind in edge_pairs:
-                if k1 not in best_i or k2 not in best_i:
-                    continue
-                p1, p2 = best_i[k1], best_i[k2]
-                vx, vy = p2[0] - p1[0], p2[1] - p1[1]
-                length = float(np.hypot(vx, vy))
-                if length < 10.0:
-                    continue
-                if kind == "horiz_top":
-                    # Perpendiculaire vers le bas : (-vy, vx) en repère image (y vers le bas)
-                    nx, ny = -vy * aspect, vx * aspect
-                    tl, tr = p1, p2
-                    bl, br = (tl[0] + nx, tl[1] + ny), (tr[0] + nx, tr[1] + ny)
-                elif kind == "horiz_bot":
-                    nx, ny = vy * aspect, -vx * aspect
-                    bl, br = p1, p2
-                    tl, tr = (bl[0] + nx, bl[1] + ny), (br[0] + nx, br[1] + ny)
-                elif kind == "vert_left":
-                    # Perpendiculaire vers la droite : (vy, -vx)
-                    nx, ny = vy / aspect, -vx / aspect
-                    tl, bl = p1, p2
-                    tr, br = (tl[0] + nx, tl[1] + ny), (bl[0] + nx, bl[1] + ny)
-                else:
-                    nx, ny = -vy / aspect, vx / aspect
-                    tr, br = p1, p2
-                    tl, bl = (tr[0] + nx, tr[1] + ny), (br[0] + nx, br[1] + ny)
+            for pts_map in (best_i, best_r):
+                quad = self._reconstruct_quad_from_two(pts_map, w, h, aspect)
+                if quad is not None:
+                    return quad
 
+        return None
+
+    def _reconstruct_quad_from_two(self, pts_map, w, h, aspect):
+        """Reconstruit les 4 coins à partir de 2 mires (même bord ou diagonale) et du ratio A4/A5."""
+        edge_pairs = [
+            ("tl", "tr", "horiz_top"),
+            ("bl", "br", "horiz_bot"),
+            ("tl", "bl", "vert_left"),
+            ("tr", "br", "vert_right"),
+        ]
+        for k1, k2, kind in edge_pairs:
+            if k1 not in pts_map or k2 not in pts_map:
+                continue
+            p1, p2 = pts_map[k1], pts_map[k2]
+            vx, vy = p2[0] - p1[0], p2[1] - p1[1]
+            if float(np.hypot(vx, vy)) < 10.0:
+                continue
+            if kind == "horiz_top":
+                nx, ny = -vy * aspect, vx * aspect
+                tl, tr = p1, p2
+                bl, br = (tl[0] + nx, tl[1] + ny), (tr[0] + nx, tr[1] + ny)
+            elif kind == "horiz_bot":
+                nx, ny = vy * aspect, -vx * aspect
+                bl, br = p1, p2
+                tl, tr = (bl[0] + nx, bl[1] + ny), (br[0] + nx, br[1] + ny)
+            elif kind == "vert_left":
+                nx, ny = vy / aspect, -vx / aspect
+                tl, bl = p1, p2
+                tr, br = (tl[0] + nx, tl[1] + ny), (bl[0] + nx, bl[1] + ny)
+            else:
+                nx, ny = -vy / aspect, vx / aspect
+                tr, br = p1, p2
+                tl, bl = (tr[0] + nx, tr[1] + ny), (br[0] + nx, br[1] + ny)
+
+            in_bounds = all(-0.08 * w <= p[0] <= 1.08 * w and -0.08 * h <= p[1] <= 1.08 * h for p in (tl, tr, br, bl))
+            if in_bounds and self._is_valid_quad(tl, tr, br, bl):
+                return np.float32([tl, tr, br, bl])
+
+        denom = 1.0 + aspect * aspect
+        if "tl" in pts_map and "br" in pts_map:
+            tl, br = pts_map["tl"], pts_map["br"]
+            dx, dy = br[0] - tl[0], br[1] - tl[1]
+            if float(np.hypot(dx, dy)) >= 10.0:
+                ux, uy = (dx + aspect * dy) / denom, (dy - aspect * dx) / denom
+                tr = (tl[0] + ux, tl[1] + uy)
+                bl = (br[0] - ux, br[1] - uy)
+                in_bounds = all(-0.08 * w <= p[0] <= 1.08 * w and -0.08 * h <= p[1] <= 1.08 * h for p in (tl, tr, br, bl))
+                if in_bounds and self._is_valid_quad(tl, tr, br, bl):
+                    return np.float32([tl, tr, br, bl])
+
+        if "tr" in pts_map and "bl" in pts_map:
+            tr, bl = pts_map["tr"], pts_map["bl"]
+            dx, dy = bl[0] - tr[0], bl[1] - tr[1]
+            if float(np.hypot(dx, dy)) >= 10.0:
+                ux, uy = (-dx + aspect * dy) / denom, (-dy - aspect * dx) / denom
+                tl = (tr[0] - ux, tr[1] - uy)
+                br = (bl[0] + ux, bl[1] + uy)
                 in_bounds = all(-0.08 * w <= p[0] <= 1.08 * w and -0.08 * h <= p[1] <= 1.08 * h for p in (tl, tr, br, bl))
                 if in_bounds and self._is_valid_quad(tl, tr, br, bl):
                     return np.float32([tl, tr, br, bl])
@@ -1009,6 +1036,19 @@ class OMREngine:
             if meta_fallback:
                 return first_unwarped, meta_fallback, True
             return first_unwarped, None, True
+
+        # Repli si trop de mires ont été mangées (< 2 mires) mais que le QR reste lisible
+        for label, cand_img in orientations:
+            for extra_rot, img_cand in (("", cand_img), (" + 180°", cv2.rotate(cand_img, cv2.ROTATE_180))):
+                meta = self.decode_qr(img_cand, header_only=True)
+                if meta:
+                    resized = cv2.resize(img_cand, (self.page_w_px, self.page_h_px))
+                    print(
+                        f"[Avertissement] Page de scan {page_idx + 1} recalée sans mires "
+                        f"(QR lu, {label}{extra_rot}) — vérifiez les cases si besoin."
+                    )
+                    return resized, meta, True
+
         return img_bgr, None, False
 
     def _analyze_page_image(self, img_bgr, page_idx):
@@ -1236,7 +1276,10 @@ class OMREngine:
             img = cv2.rotate(img, cv2.ROTATE_180)
 
         if orphan_entry.get("has_markers"):
-            unwarped = img
+            if img.shape[1] != self.page_w_px or img.shape[0] != self.page_h_px:
+                unwarped = cv2.resize(img, (self.page_w_px, self.page_h_px))
+            else:
+                unwarped = img
         else:
             markers = self.find_fiducial_markers(img)
             unwarped = self.unwarp_page(img, markers) if markers is not None else cv2.resize(img, (self.page_w_px, self.page_h_px))

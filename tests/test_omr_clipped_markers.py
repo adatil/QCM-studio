@@ -53,3 +53,71 @@ def test_find_fiducial_markers_reconstructs_from_two_intact_top_markers(tmp_path
     m = engine.marker_margin_mm / 25.4 * DPI
     assert abs(markers[2][0] - (engine.page_w_px - m)) < 5
     assert abs(markers[2][1] - (engine.page_h_px - m)) < 5
+
+
+def test_find_fiducial_markers_reconstructs_from_diagonal_markers(tmp_path: Path) -> None:
+    """Même avec 2 mires en diagonale mangées, les 2 autres suffisent à reconstruire le cadre."""
+    engine = _make_engine(tmp_path, paper_format="A5")
+    w, h = engine.page_w_px, engine.page_h_px
+    m = int(round(engine.marker_margin_mm / 25.4 * DPI))
+    r = int(round(engine.marker_radius_mm / 25.4 * DPI))
+    img = np.full((h, w, 3), 255, dtype=np.uint8)
+    # Ne garder que TL et BR (diagonale)
+    cv2.circle(img, (m, m), r, (0, 0, 0), -1)
+    cv2.circle(img, (w - m, h - m), r, (0, 0, 0), -1)
+
+    markers = engine.find_fiducial_markers(img)
+    assert markers is not None
+    assert markers.shape == (4, 2)
+    assert abs(markers[1][0] - (w - m)) < 5
+    assert abs(markers[1][1] - m) < 5
+    assert abs(markers[3][0] - m) < 5
+    assert abs(markers[3][1] - (h - m)) < 5
+
+
+def test_find_fiducial_markers_recovers_pale_photocopy_and_one_clipped(tmp_path: Path) -> None:
+    """Photocopie pâle (gris ~192) avec 2 mires bas absentes et 1 mire haut rognée au bord."""
+    engine = _make_engine(tmp_path, paper_format="A5")
+    w, h = engine.page_w_px, engine.page_h_px
+    m = int(round(engine.marker_margin_mm / 25.4 * DPI))
+    r = int(round(engine.marker_radius_mm / 25.4 * DPI))
+    img = np.full((h, w, 3), 255, dtype=np.uint8)
+    # Gris pâle (192) : Otsu ~223 mais aussi testé si fond légèrement grisé
+    cv2.circle(img, (m, m), r, (192, 192, 192), -1)
+    cv2.circle(img, (w - m, m), r, (192, 192, 192), -1)
+    # Rogner le haut de la page pour couper les deux mires du haut en demi-cercles
+    img = img[m:, :, :].copy()
+
+    markers = engine.find_fiducial_markers(img)
+    assert markers is not None
+    assert markers.shape == (4, 2)
+
+
+def test_detect_and_orient_recovers_via_qr_when_all_markers_eaten(tmp_path: Path, monkeypatch) -> None:
+    """Si toutes les mires sont mangées mais que le QR est lisible, la page est identifiée sans devenir orpheline."""
+    engine = _make_engine(tmp_path, paper_format="A5")
+    img = np.full((engine.page_h_px, engine.page_w_px, 3), 255, dtype=np.uint8)
+    expected_meta = {"c": 3, "p": 1, "id": "E003"}
+    monkeypatch.setattr(engine, "decode_qr", lambda _im, header_only=True: expected_meta if header_only else None)
+
+    unwarped, meta, has_markers = engine._detect_and_orient_page(img, 0)
+    assert has_markers is True
+    assert meta == expected_meta
+    assert unwarped.shape[:2] == (engine.page_h_px, engine.page_w_px)
+
+
+def test_apply_orphan_page_handles_rotated_has_markers(tmp_path: Path) -> None:
+    """apply_orphan_page redimensionne proprement une orpheline has_markers tournée à 90°/270°."""
+    engine = _make_engine(tmp_path, paper_format="A5")
+    # Image aux dimensions inversées (paysage) comme après une rotation manuelle de 90°
+    landscape = np.full((engine.page_w_px, engine.page_h_px, 3), 255, dtype=np.uint8)
+    ok, enc = cv2.imencode(".jpg", landscape)
+    assert ok
+    scan_results: dict = {}
+    entry = {"image_jpg": enc, "has_markers": True}
+
+    out = engine.apply_orphan_page(scan_results, entry, copy_id=1, page_num=1)
+    assert 1 in out["pages_unwarped"]
+    decoded = cv2.imdecode(out["pages_unwarped"][1], cv2.IMREAD_COLOR)
+    assert decoded is not None
+    assert decoded.shape[:2] == (engine.page_h_px, engine.page_w_px)
