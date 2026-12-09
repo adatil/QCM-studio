@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=9"></script>
+  <script src="/static/js/correction.js?v=10"></script>
 {% endblock %}
 
 {% block content %}
@@ -334,9 +334,10 @@
       <div class="ai-groups" x-show="hasGroups" aria-label="Réponses identiques (transcription IA)">
         <span class="ai-groups__title muted">Groupes IA :</span>
         <template x-for="group in groupList" :key="group.key">
-          <span class="ai-pill">
+          <span :class="group.cls">
             <span class="ai-pill__text" x-text="group.text"></span>
             <span class="ai-pill__count num" x-text="group.countLabel"></span>
+            <span class="ai-pill__status" x-show="group.statusLabel" x-text="group.statusLabel"></span>
             <button type="button" class="grade-btn grade-btn--ok" :data-index="group.index" data-grade="full"
                     :disabled="busy" title="Tout le groupe juste" aria-label="Noter tout le groupe juste" @click="gradeGroup">✓</button>
             <button type="button" class="grade-btn grade-btn--partial" :data-index="group.index" data-grade="half"

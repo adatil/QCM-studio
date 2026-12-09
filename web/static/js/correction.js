@@ -853,9 +853,56 @@
 
         /* groupes IA */
         get groupList() {
-          var groups = (this.mosaic && this.mosaic.groups) || [];
+          var m = this.mosaic;
+          var groups = (m && m.groups) || [];
+          var itemsByCopy = {};
+          ((m && m.items) || []).forEach(function (it) {
+            itemsByCopy[String(it.copy_id)] = it;
+          });
           return groups.map(function (g, index) {
-            return { key: g.norm || String(index), index: index, text: "« " + g.text + " »", countLabel: "(" + g.count + ")" };
+            var cids = g.copy_ids || [];
+            var valCount = 0;
+            var verdicts = {};
+            for (var i = 0; i < cids.length; i += 1) {
+              var it = itemsByCopy[String(cids[i])];
+              if (it && it.validated) {
+                valCount += 1;
+                if (it.verdict) {
+                  verdicts[it.verdict] = true;
+                }
+              }
+            }
+            var cls = "ai-pill";
+            var statusLabel = "";
+            if (valCount > 0 && valCount === cids.length) {
+              var keys = Object.keys(verdicts);
+              if (keys.length === 1) {
+                if (keys[0] === "correct") {
+                  cls += " ai-pill--ok";
+                  statusLabel = "Validé ✓";
+                } else if (keys[0] === "partial") {
+                  cls += " ai-pill--partial";
+                  statusLabel = "Validé ½";
+                } else if (keys[0] === "wrong") {
+                  cls += " ai-pill--ko";
+                  statusLabel = "Validé ✗";
+                }
+              } else {
+                cls += " ai-pill--mixed";
+                statusLabel = "Validé (mixte)";
+              }
+            } else if (valCount > 0) {
+              cls += " ai-pill--mixed";
+              statusLabel = valCount + "/" + cids.length + " validé(s)";
+            }
+            return {
+              key: g.norm || String(index),
+              index: index,
+              text: "« " + g.text + " »",
+              countLabel: "(" + g.count + ")",
+              cls: cls,
+              statusLabel: statusLabel,
+            };
           });
         },
         get hasGroups() {

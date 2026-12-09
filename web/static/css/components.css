@@ -1331,6 +1331,22 @@ th[aria-sort="descending"] .th-sort {
   color: var(--ink-3);
 }
 
+.ai-pill__status {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.ai-pill--ok { border-color: var(--ok); background: var(--ok-soft); }
+.ai-pill--ok .ai-pill__status { color: var(--ok); }
+.ai-pill--partial { border-color: var(--partial); background: var(--partial-soft); }
+.ai-pill--partial .ai-pill__status { color: var(--partial); }
+.ai-pill--ko { border-color: var(--ko); background: var(--ko-soft); }
+.ai-pill--ko .ai-pill__status { color: var(--ko); }
+.ai-pill--mixed { border-style: dashed; }
+.ai-pill--mixed .ai-pill__status { color: var(--ink-2); }
+
 /* Boutons de notation ✓ ½ ✗ */
 .grade-btn {
   display: inline-grid;
