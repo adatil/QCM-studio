@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Rendu léger de formules LaTeX en images RGBA via ``matplotlib.mathtext`` (avec cache).
 
 Utilisé pour afficher proprement les expressions mathématiques (exposants, fractions,
