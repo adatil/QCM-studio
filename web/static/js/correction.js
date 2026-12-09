@@ -901,8 +901,10 @@
               var aiHint = "";
               if (item.verdict === null && item.ai_verdict) {
                 aiHint = AI_HINTS[item.ai_verdict] || "";
-                if (typeof item.ai_confidence === "number") {
-                  aiHint += " (" + Math.round(item.ai_confidence * 100) + " %)";
+                if (typeof item.ai_confidence === "number" && !isNaN(item.ai_confidence)) {
+                  var confPct = item.ai_confidence <= 1 ? item.ai_confidence * 100 : item.ai_confidence;
+                  confPct = Math.max(0, Math.min(100, Math.round(confPct)));
+                  aiHint += " (" + confPct + " %)";
                 }
               }
               var cls = "vignette " + look.cls;
