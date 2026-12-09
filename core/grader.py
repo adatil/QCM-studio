@@ -1130,6 +1130,8 @@ class Grader:
                         exp_rgb = (185, 0, 0)
                 if is_doubt or not is_corr:
                     expected_disp = ""
+                    raw_disp = ""
+                    raw_latex = ""
                     if answer_key and sa["qid"] in answer_key:
                         ak_entry = answer_key[sa["qid"]]
                         raw_disp = (ak_entry.get("expected_display") or "").strip()
@@ -1138,7 +1140,20 @@ class Grader:
                             expected_disp = latex_to_plain_display(raw_latex)
                         else:
                             expected_disp = raw_disp or latex_to_plain_display(raw_latex)
-                    if expected_disp:
+                    from core.math_render import render_expected_line_image
+
+                    exp_px = 20 if use_side else 18
+                    exp_img = render_expected_line_image(
+                        "Attendu : ",
+                        raw_latex or raw_disp,
+                        font=f_exp,
+                        font_px=exp_px,
+                        color=exp_rgb,
+                        max_width=max_txt_w,
+                    )
+                    if exp_img is not None:
+                        line_specs.append(("__IMG__", exp_img, None))
+                    elif expected_disp:
                         wrapped = _wrap_text_to_width(
                             draw,
                             f"Attendu : {expected_disp}",
@@ -1155,6 +1170,12 @@ class Grader:
                 total_h = 0
                 max_line_w = 0
                 for txt, col, fnt in line_specs:
+                    if txt == "__IMG__":
+                        im_item = col
+                        measured.append(("__IMG__", im_item, None, im_item.width, im_item.height, 0, 0))
+                        total_h += im_item.height
+                        max_line_w = max(max_line_w, im_item.width)
+                        continue
                     bb = draw.textbbox((0, 0), txt, font=fnt)
                     lw = bb[2] - bb[0]
                     lh = bb[3] - bb[1]
@@ -1181,7 +1202,10 @@ class Grader:
 
                 cur_y = badge_y
                 for txt, col, fnt, _lw, lh, ox, oy in measured:
-                    draw.text((badge_x - ox, cur_y - oy), txt, fill=col, font=fnt)
+                    if txt == "__IMG__":
+                        pil_page.paste(col, (badge_x, cur_y), col)
+                    else:
+                        draw.text((badge_x - ox, cur_y - oy), txt, fill=col, font=fnt)
                     cur_y += lh + line_gap
 
             annotated = cv2.cvtColor(np.array(pil_page), cv2.COLOR_RGB2BGR)

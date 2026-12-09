@@ -2270,8 +2270,10 @@ def _annotate_page(
         badge(right + _ANNOT_WIDTH + 2, top, points_text(item.get("points"), verdict), color)
 
     from core.grader import latex_to_plain_display
+    from core.math_render import render_expected_line_image
 
-    exp_font = _badge_font(max(10, int(round(20 * scale))), bold=False)
+    exp_px = max(10, int(round(20 * scale)))
+    exp_font = _badge_font(exp_px, bold=False)
     for sa in _short_list(data):
         if _page_of(sa.get("page")) != page:
             continue
@@ -2290,6 +2292,8 @@ def _annotate_page(
             qid = str(sa.get("qid") or "")
             ak_entry = answer_key.get(qid) if isinstance(answer_key, dict) else None
             expected_disp = ""
+            raw_disp = ""
+            raw_latex = ""
             if isinstance(ak_entry, dict):
                 raw_disp = str(ak_entry.get("expected_display") or "").strip()
                 raw_latex = str(ak_entry.get("expected_latex") or "").strip()
@@ -2297,7 +2301,26 @@ def _annotate_page(
                     expected_disp = latex_to_plain_display(raw_latex)
                 else:
                     expected_disp = raw_disp or latex_to_plain_display(raw_latex)
-            if expected_disp:
+            exp_img = render_expected_line_image(
+                "Attendu : ",
+                raw_latex or raw_disp,
+                font=exp_font,
+                font_px=exp_px,
+                color=color,
+                max_width=max(120, img.width - 24),
+            )
+            if exp_img is not None:
+                pad = max(2, int(4 * scale))
+                bw, bh = exp_img.width + 2 * pad, exp_img.height + 2 * pad
+                if rect[2] + 8 + bw <= img.width - 6:
+                    ex = rect[2] + 8
+                    ey = max(6, min(img.height - bh - 6, rect[1] + (rect[3] - rect[1] - bh) // 2))
+                else:
+                    ex = max(6, min(rect[0], img.width - bw - 6))
+                    ey = min(img.height - bh - 6, rect[3] + 4)
+                draw.rectangle((ex, ey, ex + bw, ey + bh), fill=(255, 250, 245), outline=color, width=2)
+                img.paste(exp_img, (ex + pad, ey + pad), exp_img)
+            elif expected_disp:
                 exp_txt = f"Attendu : {expected_disp}"
                 left, top, right, bottom = draw.textbbox((0, 0), exp_txt, font=exp_font)
                 pad = max(2, int(4 * scale))
