@@ -91,6 +91,31 @@ def load_students(students_csv_path):
     return students
 
 
+def _load_students_with_roster_fallback(students_csv_path):
+    """Charge ``students.csv`` au format AMC strict, avec repli sur ``read_roster`` (Pronote brut)."""
+    students = load_students(students_csv_path)
+    if students or not students_csv_path or not os.path.exists(students_csv_path):
+        return students
+    from core.roster import read_roster
+
+    enriched = []
+    for st in read_roster(students_csv_path, sort=False, format_names=False):
+        nom = str(st.get("nom") or "").strip()
+        prenom = str(st.get("prenom") or "").strip()
+        norm_nom = normalize_text(nom)
+        norm_prenom = normalize_text(prenom)
+        enriched.append({
+            "id": str(st.get("id") or "").strip(),
+            "nom": nom,
+            "prenom": prenom,
+            "norm_nom": norm_nom,
+            "norm_prenom": norm_prenom,
+            "nom_tokens": _extract_name_tokens(norm_nom),
+            "prenom_tokens": _extract_name_tokens(norm_prenom),
+        })
+    return enriched
+
+
 def _remove_printed_lines_and_dots(inv):
     """
     Supprime les traits horizontaux imprimés et les rangées de pointillés (\\dotfill)
@@ -1358,7 +1383,7 @@ def associate_copies(
             from core.short_answer_grader import resolve_ai_model
 
             agy_model = resolve_ai_model(ai_engine)
-    students = load_students(students_csv_path)
+    students = _load_students_with_roster_fallback(students_csv_path)
     if not students:
         return scan_results
 
@@ -1558,7 +1583,7 @@ def get_missing_students(scan_results, students_csv_path):
     Retourne la liste triée des élèves présents dans `students_csv_path`
     qui n'ont aucune copie associée dans `scan_results`.
     """
-    students = load_students(students_csv_path)
+    students = _load_students_with_roster_fallback(students_csv_path)
     if not students:
         return []
 

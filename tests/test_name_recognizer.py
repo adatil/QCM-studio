@@ -416,6 +416,15 @@ class TestGetMissingStudents(unittest.TestCase):
         scan_results = {f"c{i}": {"student_id": str(i)} for i in range(1, 5)}
         self.assertEqual(get_missing_students(scan_results, self.csv_path), [])
 
+    def test_pronote_raw_csv_fallback(self):
+        pronote_csv = os.path.join(self.tmpdir.name, "pronote.csv")
+        with open(pronote_csv, "w", encoding="utf-8") as f:
+            f.write("Élèves;Classe de rattachement\nDUPONT Jean;2nde7\nMARTIN Alice;2nde7\n")
+        missing = get_missing_students({"c1": {"student_id": "1", "association": {"status": "AUTO"}}}, pronote_csv)
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]["nom"], "MARTIN")
+        self.assertEqual(missing[0]["prenom"], "Alice")
+
 
 if __name__ == "__main__":
     unittest.main()
