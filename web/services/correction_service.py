@@ -2211,13 +2211,10 @@ def _parse_bbox(value: Any) -> tuple[float, float, float, float] | None:
     return x, y, w, h
 
 
-def _badge_font(size: int) -> Any:
-    from PIL import ImageFont
+def _badge_font(size: int, *, bold: bool = True) -> Any:
+    from core.grader import _load_utf8_font
 
-    try:
-        return ImageFont.load_default(size=size)
-    except TypeError:  # Pillow < 10.1 : police bitmap à taille fixe
-        return ImageFont.load_default()
+    return _load_utf8_font(size=size, bold=bold)
 
 
 def _annotate_page(
@@ -2274,7 +2271,7 @@ def _annotate_page(
 
     from core.grader import latex_to_plain_display
 
-    exp_font = _badge_font(max(10, int(round(20 * scale))))
+    exp_font = _badge_font(max(10, int(round(20 * scale))), bold=False)
     for sa in _short_list(data):
         if _page_of(sa.get("page")) != page:
             continue
