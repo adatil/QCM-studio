@@ -1,113 +1,171 @@
-# Guide : Ajouter des Questions à la Banque
+# Guide : écrire la banque de questions
 
-Ce guide explique comment créer de nouveaux thèmes et de nouvelles questions, par exemple pour l'**Histoire**, afin qu'ils apparaissent automatiquement dans votre Panneau de Contrôle.
+Ce guide explique comment créer des thèmes et des questions LaTeX pour **QCM Studio**, afin qu'ils apparaissent automatiquement dans l'écran **Conception** (`/conception`). La syntaxe des questions est compatible avec celle d'Auto Multiple Choice (`question`, `questionmult`, `choices`, `\element`), interprétée par le moteur `core/qcm_engine.sty`.
 
----
-
-## 📂 1. Créer le dossier
-Le système scanne le dossier `src/questions/`. Pour ajouter l'histoire, créez simplement l'arborescence suivante :
-- `src/questions/6eme/histoire/` (pour le niveau 6ème)
-- `src/questions/5eme/histoire/` (pour le niveau 5ème)
-... etc.
+> Exemples complets et commentés : la banque de démonstration [`demo/banque/`](demo/banque/) (voir [`demo/README.md`](demo/README.md)).
 
 ---
 
-## 📄 2. Créer un fichier de Thème
-Chaque fichier `.tex` dans ces dossiers devient un "Thème" dans l'interface graphique.
-- Nommez vos fichiers sans espaces ni caractères spéciaux (ex: `prehistoire.tex`, `antiquite-egypte.tex`).
-- **IMPORTANT** : N'utilisez **JAMAIS** de tiret bas (`_`) dans les noms de fichiers. Utilisez des tirets simples (`-`).
+## 1. Où ranger les fichiers ?
+
+La banque suit l'arborescence `<niveau>/<matière>/<thème>.tex` :
+
+```text
+banque/                       ← ~/QCM-Studio/banque (ou src/questions/ en mode historique)
+├── 2nde/
+│   ├── maths/
+│   └── snt/
+│       ├── snt-web.tex       ← un fichier = un thème
+│       └── snippets/         ← extraits de code Python (\codeSNT)
+└── 1ere/
+    └── nsi/
+        ├── nsi-listes.tex
+        └── snippets/
+```
+
+- **Mode installé** : `~/QCM-Studio/banque/` (ou `$QCM_STUDIO_HOME/banque/`, `workspace\banque\` en pack Windows).
+- **Mode historique / développement** (dépôt contenant `data/`) : `src/questions/`.
+
+Les dossiers de niveau et de matière sont détectés automatiquement (le dossier `snippets/` est ignoré). Après ajout ou modification, rechargez la page **Conception**.
 
 ---
 
-## ✍️ 3. Structure d'une Question (LaTeX)
+## 2. Règles de nommage (vérifiées par le linter)
 
-Voici les deux modèles à copier-coller dans votre fichier `.tex`.
+| Règle | Exemple correct | À éviter |
+|---|---|---|
+| Nom de fichier sans espace ni `_` | `antiquite-egypte.tex` | `antiquité egypte.tex`, `antiquite_egypte.tex` |
+| Groupe `\element{…}` **identique** au nom du fichier (sans `.tex`) | `nsi-listes.tex` → `\element{nsi-listes}{…}` | `\element{listes}{…}` |
+| Préfixe de matière pour les thèmes partagés | `snt-web.tex`, `nsi-web.tex` | `web.tex` dans deux matières |
+| Le nom de groupe ne se termine pas par un chiffre | `maths-chap-a` | `maths-chap1` (erreur « Missing number ») |
+| Identifiant de question **unique dans toute la banque**, sans `_` | `h-egypte-01` | `h_egypte_01` |
+| Pas de `$\clubsuit$` manuel | — | le trèfle des `questionmult` est ajouté automatiquement |
 
-### Modèle A : Question Simple (une seule réponse juste)
+---
+
+## 3. Structure d'une question
+
+**Règle d'or de mise en page** : `\begin{question}` (ou `questionmult`) commence **sur une nouvelle ligne** après `\element{…}{`, sinon la question peut déborder en mode deux colonnes.
+
+### Question à réponse unique
+
 ```latex
-\begin{question}{h-egypte-01} % Identifiant unique sans _
-  Quel fleuve traverse l'Égypte ?
-  \begin{choices}
-    \correctchoice{Le Nil}
-    \wrongchoice{Le Rhin}
-    \wrongchoice{L'Amazone}
-    \wrongchoice{Le Mississippi}
-  \end{choices}
-\end{question}
+\element{h-egypte}{
+  \begin{question}{h-egypte-01}
+    Quel fleuve traverse l'Égypte ?
+    \begin{choices}
+      \correctchoice{Le Nil}
+      \wrongchoice{Le Rhin}
+      \wrongchoice{L'Amazone}
+      \wrongchoice{Le Mississippi}
+    \end{choices}
+  \end{question}}
 ```
 
-### Modèle B : Question Multiple (plusieurs réponses possibles)
-*Le trèfle ($\clubsuit$) s'affichera automatiquement devant le numéro.*
+### Question à réponses multiples
+
 ```latex
-\begin{questionmult}{h-revolution-01}
-  Quels sont les piliers de la devise française ?
-  \begin{choices}
-    \correctchoice{Liberté}
-    \correctchoice{Égalité}
-    \correctchoice{Fraternité}
-    \wrongchoice{Solidarité}
-    \wrongchoice{Travail}
-  \end{choices}
-\end{questionmult}
+\element{h-revolution}{
+  \begin{questionmult}{h-revolution-01}
+    Quels mots composent la devise de la République française ?
+    \begin{choices}
+      \correctchoice{Liberté}
+      \correctchoice{Égalité}
+      \correctchoice{Fraternité}
+      \wrongchoice{Solidarité}
+    \end{choices}
+  \end{questionmult}}
 ```
+
+Le barème (tout ou rien `mz1`, proportionnel ou standard) se choisit au moment du scan, pas dans le fichier. Variante horizontale : `choiceshoriz` (alias `reponses` / `reponseshoriz`, `\bonne` / `\mauvaise`).
 
 ---
 
-## 💡 Conseils pour l'Histoire
-- **Images** : Vous pouvez insérer des cartes ou des portraits. Placez vos images dans un dossier `src/images/` et utilisez `\includegraphics[width=5cm]{src/images/portrait.jpg}`.
-- **Identifiants** : Donnez des noms clairs à vos questions (ex: `h-6-grece-05`) pour les retrouver facilement en cas d'erreur de frappe, mais n'utilisez toujours pas de `_`.
+## 4. Réponses courtes
+
+Une évaluation se génère soit au format **QCM**, soit au format **Réponses courtes** (cadre manuscrit corrigé dans la mosaïque). Une question peut servir aux deux.
+
+### Question uniquement à réponse courte
+
+```latex
+\element{snt-web}{
+  \begin{question}{demo-snt-web-09}
+    % format:short-only
+    Donner le sigle du langage qui décrit la structure et le contenu d'une page web.
+    \reponsecourte{HTML}
+  \end{question}}
+```
+
+`\reponsecourte[hauteur]{attendu}` dessine le cadre de réponse ; l'*attendu* (texte ou LaTeX, ex. `$\frac{3}{4}$`) est affiché au correcteur et rendu sur les copies annotées. La hauteur est facultative.
+
+### Question QCM **ou** réponse courte
+
+```latex
+\element{nsi-listes}{
+  \begin{question}{demo-nsi-list-02}
+    \qcmoucourt{Que renvoie l'appel \texttt{len([3, 1, 4, 1, 5])} ?}{Donner la valeur renvoyée par l'appel \texttt{len([3, 1, 4, 1, 5])} :}
+    \begin{choices}
+      \correctchoice{\texttt{5}}
+      \wrongchoice{\texttt{4}}
+      \wrongchoice{\texttt{14}}
+    \end{choices}
+  \end{question}}
+```
+
+`\qcmoucourt{énoncé QCM}{énoncé réponse courte}` choisit la formulation selon le format ; en réponse courte, l'attendu est la bonne réponse.
+
+### Marqueurs de compatibilité (commentaires LaTeX)
+
+| Marqueur | Effet |
+|---|---|
+| `% format:short-only` | question masquée en format QCM |
+| `% qcm-only` (ou `% format:qcm-only`) | question masquée en format Réponses courtes |
+| `% short-ok` (ou `% format:short`) | force la compatibilité avec le format Réponses courtes |
+
+Sans marqueur, une question à réponse **unique** est proposée en réponses courtes si son attendu est court et que sa formulation n'est pas propre au QCM ; une `questionmult` ne l'est pas.
 
 ---
 
-## 🏛 4. Guide par Matière
+## 5. Mathématiques
 
-### 1. Mathématiques
-Pour les maths, utilisez le mode mathématique avec les symboles `$`.
+Mode mathématique `$…$` et environnements `amsmath` (`pmatrix`, `align`…). Raccourcis disponibles dans `src/preamble.tex` : `\R`, `\N`, `\Z`, `\Q`, `\D`, `\C`, `\V` / `\vec` (flèche), `\Coor{x}{y}`.
 
-**Exemple : Équation et Fractions**
 ```latex
-\begin{question}{m-calcul-01}
-  Quelle est la solution de l'équation $2x + 3 = 11$ ?
-  \begin{choices}
-    \correctchoice{$x = 4$}
-    \wrongchoice{$x = 7$}
-    \wrongchoice{$x = \frac{8}{3}$}
-    \wrongchoice{$x = \sqrt{16}$}
-  \end{choices}
-\end{question}
+\element{maths-equations}{
+  \begin{question}{m-calcul-01}
+    Quelle est la solution de l'équation $2x + 3 = 11$ ?
+    \begin{choices}
+      \correctchoice{$x = 4$}
+      \wrongchoice{$x = 7$}
+      \wrongchoice{$x = \frac{8}{3}$}
+    \end{choices}
+  \end{question}}
 ```
-- **Fractions** : `\frac{numérateur}{dénominateur}`
-- **Puissances** : `x^{n}`
-- **Racines** : `\sqrt{x}`
 
-### 2. Informatique (NSI / SNT)
+Les schémas **TikZ** et les tableaux de variations **`tkz-tab`** sont pris en charge (exemples dans `demo/banque/2nde/maths/maths-automatismes.tex`).
 
-#### Snippets Python (méthode recommandée)
+### Questions dynamiques 🎲
 
-Pour du code Python, **ne jamais écrire le code directement dans le `.tex`**. Utilisez des fichiers snippets séparés pour une coloration syntaxique robuste et un rendu propre.
+Les générateurs Python de `core/generators/` (automatismes : calcul numérique, proportions et pourcentages, évolutions, fonctions, statistiques, probabilités) produisent des questions dont les valeurs changent à chaque sujet et entre les sujets A et B. Ils apparaissent dans la Conception avec le badge 🎲 (filtre *Source → Dynamiques*). Pour en ajouter, inspirez-vous d'un module existant et de `core/generators/base.py` (enregistrement via `register_template`).
 
-**Étape 1 : Créer le dossier snippets**
+---
 
-Créez un sous-dossier `snippets/` à côté de votre fichier de questions :
-```
+## 6. Code informatique (NSI / SNT) : snippets
+
+N'écrivez **jamais** le code directement dans le `.tex` (`\begin{lstlisting}` est à éviter) : placez-le dans un fichier `snippets/<id>.py` à côté du thème et appelez `\codeSNT{<id>}`.
+
+```text
 src/questions/1ere/nsi/
 ├── nsi-listes.tex
 └── snippets/
-    ├── nsi-liste-01.py
-    └── nsi-liste-02.py
+    └── nsi-liste-01.py      ← t = []
+                               for i in range(4):
+                                   t.append(i)
 ```
 
-**Étape 2 : Déclarer le chemin en tête du fichier `.tex`**
-
-Si votre fichier n'est **pas** dans `2nde/snt/`, ajoutez cette ligne tout en haut de votre `.tex` (avant le premier `\element`) :
 ```latex
-\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
-```
-Pour `2nde/snt/`, rien à faire — c'est le chemin par défaut.
+\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}   % en tête du fichier, hors 2nde/snt
 
-**Étape 3 : Utiliser la macro `\codeSNT{id}`**
-
-```latex
 \element{nsi-listes}{
   \begin{question}{nsi-liste-01}
     Que contient la liste \texttt{t} après ce code ?
@@ -116,66 +174,69 @@ Pour `2nde/snt/`, rien à faire — c'est le chemin par défaut.
       \correctchoice{\texttt{[0, 1, 2, 3]}}
       \wrongchoice{\texttt{[1, 2, 3, 4]}}
       \wrongchoice{\texttt{[]}}
-      \wrongchoice{\texttt{[0, 1, 2]}}
     \end{choices}
   \end{question}}
 ```
 
-Le fichier `snippets/nsi-liste-01.py` contient juste le code Python :
-```python
-t = []
-for i in range(4):
-    t.append(i)
-```
+Par défaut (`src/preamble.tex`), `\snippetpath` vaut `src/questions/2nde/snt/snippets`. À la génération, QCM Studio **réécrit automatiquement** `\snippetpath` vers `<banque>/<niveau>/<matière>/snippets` (en chemin absolu) pour chaque question : la ligne `\renewcommand` en tête de fichier reste utile pour les compilations en ligne de commande (`make catalogue`). La banque démo utilise un chemin relatif à la racine de la banque (`1ere/nsi/snippets`), également pris en charge. Le linter vérifie la syntaxe Python des snippets.
 
-> Le panel Python retrouve automatiquement les snippets dans n'importe quel dossier `snippets/` du projet — aucune configuration supplémentaire nécessaire côté interface.
-
-#### Balises HTML (SNT)
-```latex
-\begin{question}{snt-html-01}
-  Quelle balise permet de créer un titre de niveau 1 ?
-  \begin{choices}
-    \correctchoice{\texttt{<h1>}}
-    \wrongchoice{\texttt{<p>}}
-    \wrongchoice{\texttt{<title>}}
-    \wrongchoice{\texttt{<head>}}
-  \end{choices}
-\end{question}
-```
+Balises HTML (SNT) : utilisez `\texttt{<h1>}`.
 
 ---
 
-## 🎯 Prompt de génération pour IA (à copier-coller)
+## 7. Contraintes de programme
 
-Copiez-collez le texte ci-dessous à votre IA (ChatGPT, Claude, etc.) pour qu'elle prépare vos fichiers de questions :
+| Niveau | Contraintes |
+|---|---|
+| **2nde SNT** | pas de NAT, d'adresses MAC complexes ni de sockets ; Python très introductif (pas de listes ni de boucles complexes) |
+| **1ère NSI – logique** | lois de De Morgan **hors programme** (ne pas les mentionner ni opposer $\overline{A \cdot B}$ et $\overline{A} + \overline{B}$) ; portes logiques en symbologie US/ANSI ; pas de questions de pure reconnaissance |
+| **1ère NSI – Python** | pas d'effets de bord, pas de slicing (`L[1:3]`), pas de `.get()` sur les dictionnaires, pas de fusion de conteneurs (le linter signale slicing et `.get()`) |
 
-> **Prompt :**
-> "Agis en tant qu'expert LaTeX et Auto-Multiple-Choice (AMC). Génère une banque de 5 questions sur le thème [VOTRE THÈME ICI] pour des élèves de [VOTRE NIVEAU].
-> 
-> **Règles strictes :**
-> 1. Utilise exclusivement l'encodage LaTeX UTF-8.
-> 2. Chaque question DOIT être encadrée dans un bloc `\element{NOM_THEME}{` séparé, avec `\begin{question}` sur la ligne suivante (JAMAIS sur la même ligne que `\element{`). Format obligatoire :
-> ```
-> \element{NOM_THEME}{
->   \begin{question}{ID}
->     Texte de la question
->     \begin{choices}
->       \correctchoice{Bonne réponse}
->       \wrongchoice{Mauvaise réponse}
->     \end{choices}
->   \end{question}
-> }
-> ```
-> 3. Utilise `\begin{question}{ID}` pour les questions simples et `\begin{questionmult}{ID}` pour les questions multiples.
-> 4. Identifiants (IDs) : Les IDs doivent être uniques et ne doivent JAMAIS contenir d'underscore (`_`). Utilise des tirets (ex: `h-egypte-01`).
-> 5. Mathématiques : Utilise `$ ... $` pour les formules simples.
-> 6. Informatique (code Python) : Utilise la macro `\codeSNT{id}` (jamais `\begin{lstlisting}` directement). Fournis le code Python dans un fichier séparé `snippets/id.py` et indique `\renewcommand{\snippetpath}{src/questions/NIVEAU/MATIERE/snippets}` en tête du fichier si ce n'est pas 2nde/snt.
-> 7. Fournis uniquement le code des questions, sans préambule LaTeX."
+**Distracteurs** : privilégiez les erreurs classiques d'élèves et évitez les anachronismes absurdes.
 
 ---
 
-## 🔄 5. Voir les changements
-Une fois le fichier enregistré :
-1. Rechargez la page **Conception** de l'interface web (`qcm-studio` ou `./run.sh`).
-2. Sélectionnez le niveau (ex: **6eme**) et la matière (**histoire** ou **maths**).
-3. Votre nouveau thème apparaîtra avec le nombre de questions détectées automatiquement !
+## 8. Vérifier sa banque
+
+```bash
+make lint                                           # toute la banque (IDs dupliqués inter-matières)
+make lint-target LEVEL=1ere SUBJECT=nsi             # un niveau / une matière
+.venv/bin/python scripts/linter.py src/questions/1ere/nsi/nsi-listes.tex   # un fichier
+.venv/bin/python scripts/linter.py --banque ~/QCM-Studio/banque            # banque de l'espace de travail
+```
+
+Le linter (`utils/linter.py`) signale : identifiants dupliqués ou contenant `_`, `\element` différent du nom de fichier ou finissant par un chiffre, questions hors `\element`, absence de `choices` / `\reponsecourte` ou de `\correctchoice`, accolades déséquilibrées, `_` non protégés, violations de la règle 1ère NSI et erreurs de syntaxe des snippets.
+
+Dans l'interface, la **🔎 loupe** compile une question seule : c'est le moyen le plus rapide de vérifier son rendu.
+
+---
+
+## 9. Générer des questions avec une IA
+
+**Dans QCM Studio** : *Conception → ✨ Générer IA* produit des questions validées (structure, identifiant unique) que vous ajoutez à la banque après relecture (voir [`MANUEL.md`](MANUEL.md), § 3.5).
+
+**Avec une IA externe**, copiez-collez ce prompt :
+
+> Agis en expert LaTeX. Génère [N] questions sur le thème [THÈME] pour des élèves de [NIVEAU], destinées au fichier `[nom-du-theme].tex` de QCM Studio (syntaxe compatible AMC).
+>
+> Règles strictes :
+> 1. LaTeX UTF-8, sans préambule (`\documentclass`, `\usepackage`…).
+> 2. Chaque question dans son propre bloc `\element{[nom-du-theme]}{` avec `\begin{question}` sur la ligne suivante :
+>    ```
+>    \element{[nom-du-theme]}{
+>      \begin{question}{ID}
+>        Énoncé
+>        \begin{choices}
+>          \correctchoice{Bonne réponse}
+>          \wrongchoice{Mauvaise réponse}
+>        \end{choices}
+>      \end{question}}
+>    ```
+> 3. `question` pour une seule bonne réponse, `questionmult` pour plusieurs ; jamais de `$\clubsuit$`.
+> 4. IDs uniques avec des tirets, **jamais** de `_` (ex. `h-egypte-01`).
+> 5. Réponse courte : `\reponsecourte{attendu}` ; question utilisable dans les deux formats : `\qcmoucourt{énoncé QCM}{énoncé court}`.
+> 6. Maths en `$…$` et `amsmath`. Code Python : `\codeSNT{id}` avec le code fourni séparément dans `snippets/id.py`.
+> 7. Distracteurs pédagogiques (erreurs classiques d'élèves), sans anachronisme.
+> 8. Respecte le programme officiel du niveau [préciser les notions exclues].
+
+Vérifiez ensuite le fichier avec `make lint` (ou la loupe) avant de l'utiliser.

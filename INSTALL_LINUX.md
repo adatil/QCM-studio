@@ -96,16 +96,61 @@ L'adresse contient un jeton de session : ne la partagez pas. Un seul lancement �
 est autorisé (verrou `~/.cache/qcm-studio/.qcm_studio.lock`). Pour arrêter le serveur lancé
 depuis un terminal : `Ctrl+C`.
 
-## 4. Intelligence artificielle : désactivée par défaut
+## 4. Poste de développement (depuis le dépôt Git)
+
+Pour contribuer au code ou travailler directement dans le clone, sans copie dans
+`~/.local/share/qcm-studio/` :
+
+```bash
+# Dépendances système (voir aussi REQUIREMENTS_SYSTEM.md)
+sudo apt install make python3 xdg-utils poppler-utils libzbar0 \
+  tesseract-ocr tesseract-ocr-fra \
+  texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+  texlive-pictures texlive-lang-french texlive-science
+
+# Environnement Python 3.14 isolé avec uv
+uv venv --python 3.14 .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt   # requirements.txt + pytest + ruff
+
+# Lancement
+./run_web.sh                 # ou ./run.sh ; options : --port 8765, --no-browser
+```
+
+`run_web.sh` et `run.sh` exécutent `.venv/bin/python -m web` depuis la racine du dépôt.
+Si le dépôt contient un dossier `data/`, QCM Studio fonctionne en **mode historique** : le
+dépôt sert d'espace de travail et la banque est `src/questions/`. Sinon, l'espace de travail
+est `~/QCM-Studio/` (ou `$QCM_STUDIO_HOME`).
+
+Variante : `./packaging/linux/install.sh --dev` installe le lanceur et l'entrée de menu en
+les faisant pointer vers le dépôt.
+
+Commandes de vérification (depuis la racine du dépôt) :
+
+```bash
+make lint      # linter de la banque de questions (scripts/linter.py)
+make test      # suite de tests (pytest si installé, sinon unittest)
+make ruff      # qualité du code Python (ruff ; repli sur uvx si absent du .venv)
+```
+
+> **OpenCV** : n'installez que `opencv-python` (déjà dans `requirements.txt`), jamais
+> `opencv-python-headless` en parallèle : les deux paquets écrasent le même module `cv2`.
+
+> **Synchronisation Éléa automatique** (facultative) : elle nécessite le module Python
+> `playwright` et Google Chrome/Chromium, qui ne font pas partie de `requirements.txt`.
+> L'export manuel CSV + ZIP fonctionne sans eux.
+
+## 5. Intelligence artificielle : désactivée par défaut
 
 QCM Studio fonctionne **entièrement sans IA** : conception des sujets, impression, lecture
 optique et correction des QCM restent locales. Aucune clé d'API n'est configurée à
-l'installation. Si vous activez un service d'IA en ligne (page *Paramètres*), un avertissement
-RGPD vous rappelle que des extraits de copies peuvent être envoyés à un tiers ; les clés sont
+l'installation. Pour une IA **locale**, installez [Ollama](https://ollama.com) (ou LM Studio)
+puis activez le profil correspondant dans *Paramètres*. Si vous activez un service d'IA en
+ligne, un avertissement RGPD s'affiche ; seuls des contenus pédagogiques et des extraits de
+réponses courtes anonymisés peuvent lui être envoyés, jamais les noms d'élèves. Les clés sont
 stockées dans le trousseau du système (ou, à défaut, dans `~/.config/qcm-studio/secrets.env`
-en `0600`).
+en `0600`). Détails : [`MANUEL.md`](MANUEL.md) (§ 9 et 10).
 
-## 5. Désinstallation (sans perte de données)
+## 6. Désinstallation (sans perte de données)
 
 ```bash
 ~/.local/share/qcm-studio/app/packaging/linux/uninstall.sh
@@ -120,11 +165,13 @@ banque de questions, listes d'élèves, évaluations et scans sont conservés. L
 son emplacement ; supprimez-le vous-même seulement si vous n'en avez plus besoin (il contient
 des données d'élèves). Les préférences `~/.config/qcm-studio/` sont également conservées.
 
-## 6. Dépannage
+## 7. Dépannage
 
 | Symptôme | Solution |
 |---|---|
-| « déjà en cours d'exécution » | une instance tourne déjà : fermez-la (`Ctrl+C` ou fermeture du terminal / de la fenêtre). Après un plantage, le verrou `flock` se libère tout seul |
+| « déjà en cours d'exécution » | une instance tourne déjà : relancer `qcm-studio` rouvre l'onglet ; sinon fermez-la (`Ctrl+C` ou fermeture du terminal / de la fenêtre). Après un plantage, le verrou `flock` se libère tout seul |
+| `./run_web.sh` : `.venv/bin/python: No such file or directory` | créez l'environnement (§ 4) : `uv venv --python 3.14 .venv` puis `uv pip install …` |
+| `make test` signale des tests « ignorés » (fixtures pytest) | pytest est absent : installez `requirements-dev.txt` dans `.venv` (§ 4) |
 | Pas d'icône dans le menu | déconnectez-vous / reconnectez-vous |
 | `qcm-studio : commande introuvable` | `~/.local/bin` n'est pas dans le `PATH` : reconnectez-vous |
 | Erreur LaTeX `File 'xxx.sty' not found` | relancez `install.sh` : il liste les paquets apt manquants |

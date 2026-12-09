@@ -1,185 +1,394 @@
-# Manuel d'utilisation — QCM Studio *(compatible syntaxe AMC)*
+# Manuel d'utilisation — QCM Studio
 
-**QCM Studio** est une application web locale (`127.0.0.1` + LaTeX + moteur OMR intégré) pour concevoir, imprimer, scanner et corriger des évaluations **QCM** et **réponses courtes**, suivre la progression des élèves et exporter les notes vers **Pronote** et **Éléa**.
+**QCM Studio** est une application web **locale** (`127.0.0.1` + LaTeX + moteur OMR intégré) pour concevoir, imprimer, scanner et corriger des évaluations **QCM** et **à réponses courtes**, suivre la progression des élèves et exporter les notes vers **Pronote** et **Éléa (Moodle)**.
 
 > [!TIP]
-> Pour l'installation sous Linux (Ubuntu 22.04+ / Debian 12+), consultez [`INSTALL_LINUX.md`](INSTALL_LINUX.md). Pour la rédaction de questions LaTeX, consultez [`BANQUE_QUESTIONS.md`](BANQUE_QUESTIONS.md).
+> Installation : [`INSTALL_LINUX.md`](INSTALL_LINUX.md) ou [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md). Rédaction de questions : [`BANQUE_QUESTIONS.md`](BANQUE_QUESTIONS.md). Vue d'ensemble : [`README.md`](README.md).
 
 ---
 
 ## Sommaire
+
 1. [Démarrage, espace de travail et navigation](#1-démarrage-espace-de-travail-et-navigation)
-2. [Gérer ses classes (`/classes`)](#2-gérer-ses-classes-classes)
-3. [Concevoir un sujet (`/conception`)](#3-concevoir-un-sujet-conception)
-4. [Scanner et corriger (`/correction`)](#4-scanner-et-corriger-correction)
-5. [Suivi longitudinal et remédiation (`/suivi`)](#5-suivi-longitudinal-et-remédiation-suivi)
-6. [Paramètres, IA par tâche et RGPD (`/parametres`)](#6-paramètres-ia-par-tâche-et-rgpd-parametres)
-7. [Dépannage rapide](#7-dépannage-rapide)
+2. [Classes et listes d'élèves (`/classes`)](#2-classes-et-listes-délèves-classes)
+3. [Conception d'un sujet (`/conception`)](#3-conception-dun-sujet-conception)
+4. [Correction et scan OMR (`/correction`)](#4-correction-et-scan-omr-correction)
+5. [Noms & copies](#5-noms--copies)
+6. [Réponses courtes : la mosaïque](#6-réponses-courtes--la-mosaïque)
+7. [Exports Pronote et Éléa / Moodle](#7-exports-pronote-et-éléa--moodle)
+8. [Suivi longitudinal (`/suivi`)](#8-suivi-longitudinal-suivi)
+9. [Paramètres et moteurs IA (`/parametres`)](#9-paramètres-et-moteurs-ia-parametres)
+10. [RGPD et sécurité](#10-rgpd-et-sécurité)
+11. [Dépannage](#11-dépannage)
 
 ---
 
 ## 1. Démarrage, espace de travail et navigation
 
 ### Lancer QCM Studio
-- Depuis le menu d'applications : cliquez sur **QCM Studio**.
-- Ou en terminal :
-  ```bash
-  qcm-studio              # lance le serveur local et ouvre votre navigateur
-  qcm-studio --no-browser # démarre le serveur sans ouvrir d'onglet
-  ```
-- **2e clic sur l'icône** : si QCM Studio tourne déjà en arrière-plan, relancer **QCM Studio** rouvre directement l'onglet dans votre navigateur.
+
+| Installation | Commande |
+|---|---|
+| Linux, installée via `packaging/linux/install.sh` | menu *QCM Studio* ou `qcm-studio` (`--port 8765`, `--no-browser`) |
+| Linux, depuis le dépôt (développement) | `./run_web.sh` ou `./run.sh` (mêmes options) |
+| Windows, pack portable | double-clic sur `QCM-Studio.bat` |
+
+Le serveur n'écoute que sur `127.0.0.1`. L'adresse ouverte (`/auth?token=…`) contient un **jeton de session** à ne pas partager. Relancer QCM Studio alors qu'il tourne déjà rouvre simplement l'onglet du navigateur.
 
 ### Où sont rangés vos fichiers ?
-Par défaut, vos données personnelles vivent séparément du code dans **`~/QCM-Studio/`** *(ou le dossier choisi via `QCM_STUDIO_HOME`)* :
 
-| Dossier | Contenu | Droits |
-|---|---|---|
-| `banque/` | Vos questions `.tex` (`<niveau>/<matière>/<thème>.tex`) et `snippets/` | Lecture/écriture |
-| `data/` | Listes d'élèves (`.csv`) et métadonnées de classes | `0700` (propriétaire seul) |
-| `evaluations/` | Évaluations générées, `session.json`, `scores.json`, copies annotées | `0700` |
-| `scans/` | PDFs de copies scannées | `0700` |
-| `exports/` | Catalogues et exports générés | Standard |
-| `logs/` | Journaux techniques (sans noms d'élèves ni clés API) | `0700` |
+L'espace de travail est résolu dans cet ordre : variable `QCM_STUDIO_HOME` → clé `workspace` de la configuration utilisateur → **mode historique** (le dépôt lui-même s'il contient `data/`) → `~/QCM-Studio/`. En pack Windows portable, tout reste dans le dossier `QCM-Studio\` (sous-dossier `workspace\`).
 
-Vos préférences personnelles (hors clés API) sont stockées dans `~/.config/qcm-studio/config.json` (`0600`).
+| Dossier | Contenu |
+|---|---|
+| `banque/` *(ou `src/questions/` en mode historique)* | Questions `.tex` rangées en `<niveau>/<matière>/<thème>.tex`, avec `snippets/` |
+| `data/` | Listes d'élèves `<classe>.csv`, banque d'écritures, métadonnées de classes |
+| `evaluations/` | Une évaluation par dossier : sujet, corrigé, `layout.csv`, `answer_key.json`, `session.json`, `scores.json`, copies annotées, exports |
+| `scans/`, `exports/`, `logs/` | Scans, exports et journaux techniques (sans noms d'élèves ni clés) |
 
-### Raccourcis et barre supérieure
-- **`Ctrl+K`** : palette de commandes rapide pour sauter vers n'importe quel écran (*Conception*, *Correction*, *Suivi*, *Classes*, *Paramètres*).
-- **Indicateur RGPD permanent** (en haut à droite) : affiche en permanence **`🟢 100 % local`** ou le statut des moteurs distants, avec accès au journal des appels.
+Sous Linux, `data/`, `scans/`, `evaluations/` et `logs/` sont créés en `0700` par l'installateur. Les préférences sont dans `~/.config/qcm-studio/config.json` (`0600`).
 
-### Importer des données depuis un ancien dossier
+### Navigation
+
+- **Rail de navigation** : *Conception*, *Correction*, *Suivi*, *Classes*, *Paramètres*.
+- **`Ctrl+K`** : palette de commandes pour sauter d'un écran à l'autre.
+- **Badge RGPD** (en haut à droite) : affiche `100 % local` ou l'état des moteurs distants ; un clic ouvre le tiroir *Confidentialité* avec le journal des appels sortants.
+
+### Reprendre les données d'une ancienne installation (Linux)
+
 ```bash
-qcm-studio --import /chemin/vers/ancien/dossier --merge --dry-run  # aperçu sans écriture
-qcm-studio --import /chemin/vers/ancien/dossier --merge            # copie réelle (source intacte)
+qcm-studio --import /chemin/vers/ancien/dossier --merge --dry-run   # aperçu, aucune écriture
+qcm-studio --import /chemin/vers/ancien/dossier --merge             # copie réelle (source intacte)
 ```
-L'import **copie uniquement** (sans rien supprimer dans la source) et exclut automatiquement les cookies Éléa, profils Chrome, `.env` et caches.
 
 ---
 
-## 2. Gérer ses classes (`/classes`)
+## 2. Classes et listes d'élèves (`/classes`)
 
-1. **Importer un CSV Pronote** : déposez votre export élève (séparateur `,` ou `;`, UTF-8 ou Windows-1252 détectés automatiquement).
-2. **Créer ou modifier une classe** : ajoutez, modifiez ou supprimez des élèves directement dans le tableau, puis enregistrez.
-3. Les identifiants d'élèves restent stables pour le suivi longitudinal d'un devoir à l'autre.
+### Importer un CSV Pronote ou AMC
 
----
+Dans **Nouvelle classe / Import CSV** : saisissez le **nom de la classe** (ex. `2nde7`), éventuellement le **niveau** et la **matière** associés, choisissez le fichier puis **Créer / Importer**.
 
-## 3. Concevoir un sujet (`/conception`)
+Formats acceptés (lecture par `core/roster.py`) :
 
-### Sélection des questions
-1. Choisissez la **Classe**, le **Niveau**, la **Matière** et le **Format** :
-   - **QCM** : cases à cocher détectées par OMR. Le symbole trèfle ($\clubsuit$) signale une question à choix multiples (`questionmult`).
-   - **Réponses courtes** : zone d'écriture manuscrite encadrée. Seules les questions compatibles sont affichées (`\reponsecourte`, `\qcmoucourt`, marqueurs `% short-ok` / `% format:short-only`).
-2. **Parcourir la banque** :
-   - Questions statiques issues de `banque/<niveau>/<matière>/*.tex`.
-   - Générateurs dynamiques (`🎲`) produisant des variantes numériques à la volée.
-   - **Loupe / Aperçu** : cliquez sur l'aperçu d'une question pour compiler et visualiser son rendu PDF exact.
-3. **Remplir le panier** :
-   - Sélection manuelle (avec réordonnancement par glisser/boutons),
-   - **Tirage aléatoire** par thèmes,
-   - ou **Générateur IA** *(si un moteur texte est configuré dans Paramètres)* pour proposer de nouvelles questions à relire avant ajout.
+| Aspect | Accepté |
+|---|---|
+| Séparateur | `,` **ou** `;` (détecté sur la première ligne) |
+| Encodage | UTF-8 (avec ou sans BOM), Windows-1252, Latin-1 |
+| Colonnes | `nom` + `prenom` (Pronote, Siècle, format AMC `id;nom;prenom`) **ou** une colonne unique « Élèves » au format `NOM Prénom` |
+| Colonne `id` | **facultative** : conservée si c'est un entier positif, sinon les identifiants sont numérotés automatiquement |
 
-### Options de mise en page et variantes
-- **Format papier** :
-  - **A4** (1 ou 2 colonnes) : recommandé pour la majorité des devoirs.
-  - **A5 (2-par-page)** : impose 2 pages A5 côte à côte sur A4 paysage avec trait de coupe. *Astuce : si votre sujet dépasse 1 page A5 par élève, passez plutôt en **A4 (2 colonnes)** pour conserver l'économie de papier.*
-- **Deux versions (Sujet A / Sujet B)** :
-  - En tirage aléatoire statique, QCM Studio met le maximum de questions inédites dans B (et complète au besoin dans un ordre garanti différent).
-  - En tirage dynamique (`🎲`), chaque générateur produit des valeurs numériques différentes entre A et B.
-  - En sélection manuelle, A et B conservent les mêmes questions dans un ordre mélangé différent.
-- **Copies nominatives vs anonymes** :
-  - **Nominatives** : nom pré-imprimé + QR code élève (association automatique au scan).
-  - **Anonymes** : cadre vierge où l'élève écrit son nom (utile pour des copies réutilisables ou une distribution libre), associé après le scan.
+Les noms sont normalisés (`NOM` en majuscules, `Prénom` capitalisé). Exemple minimal :
 
-Cliquez sur **Générer** : QCM Studio produit le sujet PDF, le corrigé professeur (`corrige.pdf`), `layout.csv` et `answer_key.json` dans `evaluations/`.
+```csv
+nom;prenom
+DUPONT;Léa
+MARTIN;Hugo
+```
 
-### Corrigé détaillé pour Pronote (IA)
-Sous le panneau de génération, le bloc **📘 Corrigé détaillé Pronote (IA)** rédige un corrigé A4 pédagogique (démarche étape par étape) à déposer sur Pronote, distinct du corrigé professeur :
-- choisissez l'**évaluation** (celle que vous venez de générer est sélectionnée automatiquement), le **moteur IA**, le **niveau de détail** (standard, approfondi, concis), les encadrés « Méthode / Piège », l'explication des mauvais choix QCM et d'éventuelles consignes ;
-- cochez **Enchaîner après « Générer le sujet PDF »** pour lancer le corrigé dès que le sujet est prêt ;
-- le PDF (`corrige_detaille_<classe>_<matière>.pdf`) et son `.tex` sont archivés dans le dossier de l'évaluation ; le **code LaTeX reste modifiable** puis recompilable sans relancer l'IA.
+### Gérer l'effectif
 
-🔒 Seuls les énoncés et réponses attendues partent vers l'IA (aucune donnée d'élève) ; les moteurs distants sont refusés en mode « local uniquement ».
+Sélectionnez une classe à gauche pour modifier son niveau/matière, **+ Ajouter un élève**, **Retirer** un élève, puis **Enregistrer** (ou **Supprimer** la classe). Les identifiants restent stables d'une évaluation à l'autre, ce qui permet le suivi longitudinal.
 
 ---
 
-## 4. Scanner et corriger (`/correction`)
+## 3. Conception d'un sujet (`/conception`)
 
-### Étape 1 — Lancer le scan OMR (100 % local)
-1. Sélectionnez la **Classe** et l'**Évaluation**, puis choisissez le PDF scanné.
-2. Réglez le **Barème** (`mz1`, `proportionnel`, `standard`), l'**Échelle** (`/20` par défaut) et l'option **`OCR noms (Ollama local)`** (pour tenter de lire en local les noms des copies anonymes).
-3. **Mode d'insertion** (si une session existe déjà) :
-   - **`➕ Ajouter au scan existant`** *(par défaut)* : ajoute uniquement les nouvelles copies/pages (rattrapages, 2e paquet) **sans écraser** vos corrections déjà saisies.
-   - **`🔄 Tout réinitialiser`** : repart de zéro après confirmation explicite.
-4. Cliquez sur **Lancer le scan OMR**. Les QCM sont notés immédiatement ; les réponses courtes restent en attente pour validation.
+L'écran comporte trois colonnes : **Banque de questions**, **Sélection** (panier + génération) et **Aperçu PDF**.
 
-### Étape 2 — Vérifier et corriger
-- **Doutes QCM** : passez rapidement en revue les cases ambiguës (ratures, cochage léger).
-- **Orphelines** : rattachez d'éventuelles pages dont le QR code était illisible à la bonne copie.
-- **Associer noms** *(copies anonymes)* :
-  - **Strictement local ou manuel (RGPD)** : les noms des élèves ne sont **jamais** envoyés à un service en ligne.
-  - Associez manuellement ou lancez la reconnaissance locale (`Banque écriture + OCR local`, `🟢 Ollama vision (local)` ou `🟢 LM Studio`).
-  - Chaque association validée enrichit automatiquement la banque d'écriture locale de la classe.
-- **Mosaïque réponses courtes** :
-  - Affiche toutes les réponses manuscrites regroupées par question (2 ou 4 colonnes, navigation clavier rapide).
-  - **Choix du mode dans la barre Moteur IA** :
-    - **`Sans IA (correction manuelle)`** : notez directement au clavier/clic.
-    - **`🟢 Ollama local (RGPD)`** (100 % local, ex. avec `glm-ocr:latest`) ou tout **moteur IA en ligne configuré** (**Albert**, **Mistral**, **OpenAI / personnalisé**, ou **Claude/agy CLI** si installés) : cliquez sur **🤖 Pré-corriger IA**, ajustez les éventuels désaccords puis validez avec **✓ Confirmer IA**.
-    - *RGPD : seules les **réponses courtes isolées** sont envoyées au moteur IA, **sans aucune autre mention** (ni nom, ni prénom, ni classe, ni établissement). La reconnaissance des noms reste **strictement locale ou manuelle**, et l'indicateur RGPD en haut à droite journalise tout appel distant (avec le bouton **Couper toute IA distante** dans Paramètres).*
-- **Visionneuse de copie complète** (*Voir* sur une ligne) : inspectez la copie entière, pivotez à 180° si besoin, modifiez une case QCM ou une note courte.
+### 3.1 Filtres de la banque
 
-### Étape 3 — Exports et retours aux élèves
-- **PDF copies annotées** : génère le PDF complet avec coches, points et commentaires.
-- **Absents** : liste les absents et génère si besoin un sujet de rattrapage.
-- **Copier Pronote** : copie le tableau prêt à coller dans Pronote (en incluant les absents).
-- **Export Éléa** : génère l'archive CSV + ZIP des copies annotées individuelles (ou synchronise directement vers votre cours Éléa).
+| Filtre | Valeurs |
+|---|---|
+| **Niveau** | sous-dossiers de la banque (`2nde`, `1ere`, `Terminale`…) |
+| **Matière** | sous-dossiers du niveau (`maths`, `snt`, `nsi`, `automatismes`…) |
+| **Format** | **QCM** (cases cochées lues par OMR) ou **Réponses courtes** (cadre manuscrit) |
+| **Thèmes** | un fichier `.tex` = un thème, avec son nombre de questions ; la case ☑ à droite inclut le thème dans le tirage au sort |
+| **Source** *(tirage)* | **Toutes**, **Statiques** (questions écrites dans la banque) ou **Dynamiques 🎲** (générateurs `core/generators/` qui tirent de nouvelles valeurs à chaque sujet) |
+
+Le format filtre la liste : en *Réponses courtes*, seules les questions compatibles sont cochables (`\reponsecourte`, `\qcmoucourt`, marqueurs `% short-ok` / `% format:short`, ou question à réponse unique dont l'attendu est court). Une question marquée `% format:short-only` n'apparaît pas en QCM, et `% qcm-only` l'exclut des réponses courtes. Le format est **commun à toute l'évaluation** ; les questions `\qcmoucourt{…}{…}` s'adaptent automatiquement au format choisi.
+
+### 3.2 Composer la sélection
+
+- **Cocher** une question (ou **double-cliquer** sa ligne) l'ajoute au panier ; un clic simple affiche son **code LaTeX**.
+- **🎲 Tirer au sort** : tire *Nb / thème* questions (1 à 50) dans les thèmes cochés (ou, à défaut, le thème affiché), selon la *Source*.
+- **Panier** : réordonnez (↑ ↓), retirez (✕) ou **Videz**.
+- **✨ Générer IA** : voir § 3.5.
+
+### 3.3 Aperçu PDF et loupe
+
+- **Compiler l'aperçu** produit le sujet complet en images (navigation par page, zoom − / +).
+- **🔎 Loupe question** : aperçu PDF exact d'une seule question (bouton 🔎 sur chaque ligne, ou **🔎 Aperçu loupe** sous le code LaTeX). Cochez **Loupe auto au clic** pour l'afficher à chaque clic.
+- Options : **2 colonnes**, **Thèmes** (titres de thèmes), **Corrigé** (aperçu avec les bonnes réponses). Les options *2 colonnes* et *Thèmes* s'appliquent aussi à la génération finale.
+- En cas d'erreur, la section **Erreurs LaTeX** montre les messages et le *Journal de compilation*.
+
+### 3.4 Sujets A/B, options et génération
+
+Dans **Générer l'évaluation (PDF & archivage)** :
+
+| Option | Effet |
+|---|---|
+| **Classe** | liste d'élèves utilisée pour les copies nominatives (« Aucune classe (mode anonyme) » si aucune) |
+| **Nom du sujet** | facultatif (ex. `DS3_Automatismes`) |
+| **Format A5** | deux pages A5 imposées sur une feuille A4 paysage. Si le sujet dépasse une page A5, préférez A4 en 2 colonnes |
+| **Sujets A/B** | deux versions. Chaque question du panier porte un badge **A+B / A / B** (clic pour changer) ; **Répartir A/B** alterne automatiquement une question sur deux. Les générateurs 🎲 produisent des valeurs différentes en A et en B |
+| **Copies anonymes** | cadre « Nom » vierge, 30 copies numérotées ; l'association aux élèves se fait après le scan (§ 5) |
+| **Mélanger** | ordre des questions mélangé |
+
+**Générer le sujet PDF** crée un dossier dans `evaluations/` contenant le sujet, le **corrigé professeur** (`corrige.pdf`), `layout.csv` (positions des cases), `answer_key.json`, `students.csv` et la source LaTeX. Les boutons **📄 Ouvrir sujet**, **✓ Ouvrir corrigé** et **→ Correction** apparaissent ensuite.
+
+Imprimez le sujet **à 100 %** (sans « ajuster à la page ») : les mires et QR codes servent au recalage lors du scan.
+
+### 3.5 Générer des questions par IA
+
+**✨ Générer IA** ouvre une fenêtre : *Sujet / notion*, *Thème cible* (nom du fichier `.tex`, ex. `nsi-listes`), *Nombre* (1 à 50), *Format* et *Moteur* (moteur actif de `/parametres`, Ollama local, Albert, ou CLI Claude/agy).
+
+Chaque proposition est vérifiée (structure, accolades, identifiant unique) puis affichée avec son LaTeX. **+ Ajouter à la banque** l'ajoute au fichier `<thème>.tex` (créé s'il n'existe pas). Relisez toujours les questions avant de les utiliser. Seul le sujet saisi est envoyé, aucune donnée d'élève.
+
+### 3.6 Corrigé détaillé Pronote (IA)
+
+Le bloc **📘 Corrigé détaillé Pronote (IA)** rédige un corrigé pédagogique A4 (démarche pas à pas) à déposer sur Pronote :
+
+1. Choisissez l'**Évaluation** (la dernière générée est présélectionnée), le **Moteur IA** et le **Niveau de détail** : *Standard*, *Approfondi* (rappels de cours) ou *Concis*.
+2. Options : encadrés **« Méthode / Piège »**, **Expliquer les mauvais choix (QCM)**, **Consignes** libres, **Enchaîner après « Générer le sujet PDF »**.
+3. **Générer le corrigé Pronote** → **📘 Ouvrir le corrigé détaillé** (`corrige_detaille_<classe>_<matière>.pdf`, archivé avec son `.tex` dans le dossier de l'évaluation).
+4. Le **code LaTeX reste modifiable** : corrigez-le puis **🔧 Recompiler le LaTeX édité**, sans relancer l'IA.
+
+🔒 Seuls les énoncés et réponses attendues sont envoyés ; les moteurs distants sont refusés quand le verrou « local uniquement » est actif.
 
 ---
 
-## 5. Suivi longitudinal et remédiation (`/suivi`)
+## 4. Correction et scan OMR (`/correction`)
 
-L'écran **Suivi** agrège automatiquement les `scores.json` des évaluations corrigées :
-- Filtrez par **classe**, **matière** ou **élève**.
-- Consultez les **heatmaps** de notes et de compétences/thèmes, les courbes d'évolution comparées à la moyenne de classe et les alertes douces.
-- Activez le **mode Anonyme / Projection** avant d'afficher l'écran en classe.
-- Exportez la synthèse en CSV ou générez des **fiches de remédiation PDF** ciblées.
+En haut de l'écran : filtre **Classe**, choix de l'**Évaluation** (nombre de copies, 🔒 si verrouillée, réponses à valider), onglets **📊 Copies & Résultats** / **▦ Réponses courtes**, et l'interrupteur **🙈 Anonyme** (activé par défaut) qui masque les noms — gardez-le activé en vidéoprojection.
+
+### 4.1 Lancer le scan OMR (100 % local)
+
+Le panneau de scan s'ouvre automatiquement si l'évaluation n'a pas encore de copies (sinon : **➕ Scan PDF**).
+
+1. **Scan PDF** : le PDF de toutes les copies (ordre et orientation quelconques).
+2. **Barème** QCM :
+
+   | Mode | Question simple | Question multiple (♣) |
+   |---|---|---|
+   | **mz1** *(défaut)* | 1 si parfaitement juste, 0 sinon | 1 si **toutes** les cases sont exactes, 0 sinon (tout ou rien) |
+   | **Proportionnel** | 1 ou 0 | `(bonnes cochées − 0,5 × mauvaises cochées) / nombre de bonnes`, minimum 0 |
+   | **Standard** | +1 juste, 0 sans réponse, −0,5 faux | même formule partielle que *Proportionnel* |
+
+3. **Sur** : échelle initiale (*Points bruts*, */ 20*, */ 10*, */ 5*) — modifiable ensuite (§ 4.3).
+4. **OCR noms (Ollama local)** : lit les noms manuscrits des copies anonymes avec Ollama sur votre machine (activé par défaut si Ollama est détecté).
+5. **Mode** (si des copies existent déjà) :
+   - **➕ Ajouter au scan existant** *(défaut)* : scan **incrémental** — seules les nouvelles copies ou pages sont ajoutées ; vos validations, associations et corrections sont **conservées**. Idéal pour un 2ᵉ paquet ou les rattrapages.
+   - **🔄 Tout réinitialiser** : repart de zéro (confirmation demandée).
+6. **Scanner & noter les QCM**. Les QCM sont notés immédiatement ; les réponses courtes passent « à valider ».
+
+### 4.2 Tableau Copies & notes
+
+Indicateurs de classe, puis un tableau triable : *Copie*, *Élève* (si l'anonymisation est désactivée), *Score*, *Note*, *Réponses courtes*, *Statut* (complète, incomplète si une page manque…). **Voir** ouvre la **visionneuse de copie** :
+
+- navigation copie (Page ↑ / Page ↓) et page (← / →), zoom, **Cadres annotés** ;
+- **↻ Pivoter 180°** (affichage seulement) ;
+- **🔄 Relire** : relit la copie par OMR et la recale sur le bon sujet (A/B) ;
+- **🗑️ Supprimer** : retire une copie de la session (mauvais scan, doublon) ;
+- correction **QCM** case par case (lettres A, B, C… puis **💾 Enregistrer**) et **réponses courtes** (✓ ½ ✗).
+
+### 4.3 Échelle de notation
+
+Le sélecteur **Notation sur** propose **Points bruts**, **/ 20**, **/ 10**, **/ 5** et **Autre…** (valeur libre de 0,5 à 1000 par pas de 0,5, puis **Appliquer**). Toutes les notes de l'évaluation sont recalculées immédiatement ; le barème par question n'est pas modifié.
+
+### 4.4 Doutes QCM
+
+**⚠ Doutes QCM** liste uniquement les cases au noircissement incertain **qui peuvent changer la note**. Pour chacune : extrait de la copie (lien *Voir la page entière*), lettres à cocher (pointillés = case incertaine), **Valider**, **Suivant ›**.
+
+### 4.5 Absents et rattrapage
+
+**🩹 Absents** liste les élèves de la classe sans copie et **Générer PDF rattrapage** produit un sujet pour eux (**⬇ Télécharger le sujet de rattrapage**). Scannez ensuite leurs copies en mode **➕ Ajouter au scan existant**.
+
+### 4.6 Évaluation verrouillée
+
+Le badge **Verrouillée** (🔒) signale qu'un autre processus écrit dans le dossier de l'évaluation (verrou coopératif `.amc_studio.lock`) : la notation est suspendue jusqu'à sa libération.
 
 ---
 
-## 6. Paramètres, IA par tâche et RGPD (`/parametres`)
+## 5. Noms & copies
 
-### Fonctionnement sans IA par défaut
-Sans aucune configuration IA, QCM Studio fonctionne intégralement : génération LaTeX, tirage aléatoire, scan OMR, correction manuelle, suivi et exports Pronote/Éléa.
+### 5.1 Copies nominatives
 
-### Configurer un moteur IA et des modèles par tâche
-1. Dans **Moteur IA**, choisissez votre profil :
-   - **`🟢 Ollama`** (`http://localhost:11434/v1`) ou **`🟢 LM Studio`** (`http://localhost:1234/v1`) : **100 % local**, aucune donnée ne quitte l'ordinateur.
-   - **`🟡 Albert (Etalab)`** (`https://albert.api.etalab.gouv.fr/v1`) : hébergement public français (DINUM) — utilisable pour la **conception** et les **réponses courtes isolées** (sans aucune autre mention) ; les noms d'élèves restent strictement locaux.
-   - **`🟠 Mistral`** : Cloud UE — utilisable pour la **conception** et les **réponses courtes isolées** (sans aucune autre mention) ; **interdit** pour les noms d'élèves.
-   - **`🔴 OpenAI / Serveur personnalisé`** : hors UE (ou non vérifié) — utilisable pour la **conception** et les **réponses courtes isolées** (sans aucune autre mention, après acceptation dans Paramètres) ; **strictement interdit** pour les noms d'élèves.
-2. Si le profil demande une clé API, collez-la et cliquez sur **Enregistrer** (stockée dans le trousseau système `keyring`, ou repli sur `~/.config/qcm-studio/secrets.env` en `0600` ; jamais réaffichée en clair).
-3. Cliquez sur **Tester la connexion** : les deux menus déroulants se remplissent avec les modèles exposés par l'API :
-   - **Modèle Conception / Texte** : génération de questions, corrigés détaillés, remédiations.
-   - **Modèle Vision (copies & noms, optionnel)** : pré-correction des réponses courtes et OCR des noms (repli automatique sur le modèle texte si laissé vide).
-4. Cliquez sur **Activer** (ou **Mettre à jour**).
+Chaque copie porte un QR code qui identifie l'élève : l'association est automatique au scan.
+
+### 5.2 Copies anonymes : 🪪 Associer noms
+
+> [!WARNING]
+> Ce panneau affiche les noms des élèves : ne le projetez pas.
+
+1. Choisissez le **Moteur** — tous **locaux** :
+   - **Banque écriture + OCR local** : comparaison avec les écritures déjà apprises, alias de la classe et OCR local (Tesseract / RapidOCR) ;
+   - **🟢 Ollama vision (local)** : modèle vision sur votre machine (par défaut `glm-ocr`) ;
+   - **🟢 LM Studio vision (local)** : proposé si LM Studio est le moteur actif.
+2. **Relire les associations auto** : relit aussi les copies déjà associées automatiquement (les associations manuelles et par QR code sont conservées).
+3. **🧠 Reconnaître les noms** : la reconnaissance compare le résultat à la liste fermée de la classe (`students.csv`).
+4. Pour chaque copie : en-tête manuscrit, liste déroulante **Élève**, **Associer**, **Dissocier**, **Suivante ›**. Un avertissement s'affiche si l'élève est déjà associé à une autre copie.
+
+Chaque association validée **enrichit la banque d'écritures locale** de la classe : la reconnaissance s'améliore d'une évaluation à l'autre.
+
+### 5.3 🧩 Pages orphelines
+
+Une page dont le QR code est illisible (pli, tache, page blanche) devient **orpheline** :
+
+1. sélectionnez-la (aperçu avec **pivoter**, **zoom** 🔍− / 🔍+) ;
+2. choisissez la cible : une **copie scannée**, un **élève sans copie** (crée une nouvelle copie) ou **Autre n° de copie manuel…** ;
+3. indiquez le **numéro de page** puis **Rattacher** : la page est redressée si besoin, ajoutée à la copie, et ses cases sont **relues automatiquement** ;
+4. **🗑️ Ignorer** supprime une page blanche ou inutile.
+
+---
+
+## 6. Réponses courtes : la mosaïque
+
+Onglet **▦ Réponses courtes** (le compteur indique les réponses à valider).
+
+### 6.1 Organisation
+
+- À gauche : les questions à réponse courte, avec barre de progression et compteurs ✓ / ½ / ✗ (et la version A/B le cas échéant).
+- En tête : énoncé et **Attendu**, filtres **Toutes / À valider / Validées**, taille des vignettes **2 / 3 / 4 colonnes**.
+- Chaque vignette montre l'extrait manuscrit d'une copie (anonymisée par défaut), la lecture IA éventuelle et les boutons de notation.
+
+### 6.2 Notation 1 / 0,5 / 0
+
+| Bouton | Raccourci | Points |
+|---|---|---|
+| ✓ Juste | `1` | 1 |
+| ½ Demi | `2` | 0,5 |
+| ✗ Faux | `3` | 0 |
+
+Autres raccourcis : `j` / `↓` suivant, `k` / `↑` précédent, `Espace` zoom, `Maj`+clic sélection multiple, `Échap` fermer / vider. La **sélection multiple** se note d'un coup (✓ ½ ✗), avec **Tout sélectionner** et **Vider**. Le **zoom** permet d'ajouter un **commentaire** (500 caractères), visible dans la mosaïque et dans la visionneuse de copie.
+
+### 6.3 Pré-correction et groupement IA (facultatifs)
+
+1. **Moteur IA** : *Sans IA (correction manuelle)*, **🟢 Ollama local (RGPD)**, **🟡 Albert (DINUM)**, le moteur actif configuré dans `/parametres`, ou les CLI **Claude** / **agy** s'ils sont installés.
+2. **🤖 Pré-corriger IA** : l'IA transcrit les réponses non validées et propose un verdict ; une vérification d'équivalence mathématique (SymPy, isolée et limitée dans le temps) compare la transcription à l'attendu.
+3. **Groupes IA** : les réponses à transcription identique sont regroupées en pastilles (texte + effectif) ; ✓ ½ ✗ sur une pastille note **tout le groupe**.
+4. **Confirmation** : **✓ Confirmer question IA** valide les pré-choix de la question affichée ; **✓ Confirmer tout IA** valide tous les pré-choix en attente de l'évaluation. Vous pouvez corriger n'importe quelle vignette avant ou après.
+
+Seuls les **extraits de réponses isolés** sont envoyés, assemblés en planche-contact anonymisée (`C01`, `C02`…) : ni nom, ni classe, ni établissement.
+
+### 6.4 Rendu des attendus sur les copies annotées
+
+Sur les copies annotées (visionneuse et PDF), l'encadré **« Attendu : … »** affiche les expressions LaTeX rendues proprement (exposants, fractions, racines, symboles) grâce à un rendu léger `matplotlib.mathtext` (`core/math_render.py`), sans compilation `pdflatex`.
+
+---
+
+## 7. Exports Pronote et Éléa / Moodle
+
+Groupe **Exporter** de la barre d'actions de `/correction`.
+
+### 7.1 Pronote
+
+- **📋 Copier Pronote** : copie dans le presse-papiers un tableau `Nom<TAB>Note` dans l'ordre de la liste de classe, prêt à coller dans la colonne de notes Pronote. Les élèves sans copie reçoivent `Abs`, une copie incomplète laisse la note vide, les copies non associées à un élève sont exclues. Si le navigateur refuse l'accès au presse-papiers, un panneau affiche le texte à copier (`Ctrl+A`, `Ctrl+C`).
+- **`notes_pronote.csv`** : écrit dans `exports/` du dossier de l'évaluation à chaque scan (état des notes à cet instant). Après correction des réponses courtes, utilisez **Copier Pronote** pour obtenir les notes finales.
+- **📑 PDF copies annotées** : un PDF unique (`exports/copies_corrigees_fusionnees.pdf` dans le dossier de l'évaluation) contenant toutes les copies avec leurs cadres de correction, points et réponses attendues, puis **⬇ Télécharger le PDF**. L'interrupteur **Régénérer** recalcule toutes les pages annotées depuis la session.
+- Le **corrigé détaillé** (§ 3.6) se dépose également sur Pronote.
+
+### 7.2 Éléa / Moodle
 
 > [!IMPORTANT]
-> Le bouton **Couper toute IA distante** en haut de `/parametres` bloque immédiatement tout appel réseau hors localhost (utile avant de corriger des copies).
+> Utilisez une activité **Devoir** (`/mod/assign/`). Les activités **Test** (quiz) Moodle ne prennent pas en charge le dépôt de **fichiers de feedback PDF** : les copies annotées ne pourraient pas y être rendues aux élèves.
 
-### Dossiers & intégrations
-Dans la carte **Dossiers & intégrations**, vous pouvez personnaliser votre dossier de cours (`courses_dir`), le chemin du PDF officiel du BO et l'URL par défaut de votre plateforme Éléa.
+**📦 Export Éléa** ouvre deux possibilités :
+
+**1. Export manuel (CSV de notes + ZIP de copies)**
+
+1. Sur Éléa, dans le Devoir, activez *Feuille d'évaluation hors ligne* et *Fichiers de feedback* (types de feedback), puis téléchargez la **feuille d'évaluation** (CSV).
+2. Dans QCM Studio, importez cette feuille puis **Générer CSV + ZIP**.
+3. Téléchargez `elea_notes_import.csv` (**⬇ Télécharger CSV notes**) et `elea_copies_feedback.zip` (**⬇ Télécharger ZIP copies**).
+4. Sur Éléa : *Importer la feuille d'évaluation* (CSV), puis *Importer plusieurs fichiers de feedback dans un ZIP*.
+
+**2. Synchronisation automatique (Playwright / Chrome)**
+
+- **URL** : cours (`/course/view.php?id=…`), section (`/course/section.php?id=…`) ou devoir existant (`/mod/assign/view.php?id=…`). L'URL par défaut se règle dans `/parametres`.
+- Pour un cours ou une section : **Titre du devoir à créer** (obligatoire), **Section** (numéro ou extrait du titre) et **Note max** ; le devoir est créé avec feuille d'évaluation hors ligne et fichiers de feedback.
+- Pour un devoir existant : notes et copies PDF annotées y sont déposées directement.
+- **Lancer la synchro Éléa** ouvre Chrome (profil persistant : connexion ENT conservée), puis affiche un résumé et **↗ Ouvrir le devoir sur Éléa**.
+- Prérequis : le module Python `playwright` et Google Chrome/Chromium ; ils ne font pas partie de `requirements.txt` (sans eux, utilisez l'export manuel).
 
 ---
 
-## 7. Dépannage rapide
+## 8. Suivi longitudinal (`/suivi`)
 
-- **« Déjà en cours d'exécution » alors qu'aucune fenêtre n'est visible** :
-  - Cliquez à nouveau sur **QCM Studio** : si le serveur répond, le navigateur s'ouvre directement.
-  - Si un ancien processus est bloqué : `pkill -f "python -u -m web"` puis relancez `qcm-studio`.
-- **Interface web non mise à jour après une mise à jour du code** : forcez le rechargement dans le navigateur avec `Ctrl+Shift+R`.
-- **Ollama ne répond pas dans Paramètres** : vérifiez qu'Ollama est démarré (`ollama serve`) et qu'un modèle est installé (`ollama list`).
-- **Désinstaller QCM Studio sans perdre ses données** :
-  ```bash
-  ~/.local/share/qcm-studio/app/packaging/linux/uninstall.sh
-  ```
-  *(Vos dossiers `~/QCM-Studio/` et `~/.config/qcm-studio/` sont toujours conservés.)*
+L'écran agrège les `scores.json` des évaluations corrigées :
+
+- filtres **Classe** et **Matière**, vues *Notes* et *Compétences* ;
+- indicateurs (effectif, moyenne /20, nombre d'évaluations, points d'attention), heatmap élèves × évaluations, fiche élève et évolution ;
+- **mode Anonyme** pour le vidéoprojecteur ou le conseil de classe ;
+- **⬇ Export CSV** et **🩹 Fiche de remédiation** PDF ciblée sur les compétences fragiles.
+
+---
+
+## 9. Paramètres et moteurs IA (`/parametres`)
+
+### Sans IA par défaut
+
+Sans aucune configuration, QCM Studio fonctionne entièrement : conception, tirage, génération LaTeX, scan OMR, correction manuelle, suivi et exports.
+
+### Cartes de la page
+
+| Carte | Rôle |
+|---|---|
+| **Apparence & Densité** | thème Clair / Sombre, densité Compact / Confort |
+| **Confidentialité & RGPD** | bouton **Couper toute IA distante** |
+| **Dossiers & intégrations** | espace de travail (lecture seule), dossier de cours (génération IA), PDF officiel des automatismes (BO), URL Éléa / Moodle par défaut |
+| **Moteur IA (OpenAI-compatible)** | profils, clés, modèles, test de connexion |
+| **Moteurs spécialisés & options avancées** | état d'Ollama, Albert, CLI Claude / agy |
+| **Diagnostic de l'environnement** | outils système et bibliothèques Python : *Prêt*, *Manquant* ou *Optionnel* |
+
+### Configurer un moteur IA
+
+| Profil | Point d'accès | Niveau RGPD |
+|---|---|---|
+| **Ollama** | `http://localhost:11434/v1` | 🟢 local |
+| **LM Studio** | `http://localhost:1234/v1` | 🟢 local |
+| **Albert (Etalab)** | `https://albert.api.etalab.gouv.fr/v1` | 🟡 hébergement public français |
+| **Mistral AI** | `https://api.mistral.ai/v1` | 🟠 cloud UE |
+| **OpenAI** | `https://api.openai.com/v1` | 🔴 hors UE |
+| **Serveur personnalisé** | URL à saisir | 🔴 non vérifié |
+
+1. Si nécessaire, collez la **clé d'API** puis **Enregistrer** (trousseau système, sinon `~/.config/qcm-studio/secrets.env` en `0600` ; jamais réaffichée).
+2. **Tester la connexion** remplit les listes de modèles détectés.
+3. Choisissez le **Modèle Conception / Texte** et, facultativement, le **Modèle Vision (copies & noms)** (repli sur le modèle texte).
+4. Pour les profils hors UE, cochez l'accusé de lecture puis **Activer** (ou **Mettre à jour**). **Désactiver l'IA** revient au fonctionnement sans IA.
+
+---
+
+## 10. RGPD et sécurité
+
+| Traitement | Où ? |
+|---|---|
+| Scan OMR, QR codes, notation QCM, copies annotées, exports | **100 % local** |
+| Reconnaissance des noms | **strictement locale ou manuelle** (refus côté serveur de tout moteur distant) |
+| Réponses courtes vers une IA | extraits **isolés et anonymisés** (planche-contact `C01`…), uniquement si vous lancez la pré-correction avec un moteur distant |
+| Génération de questions, corrigé détaillé | contenus pédagogiques uniquement, aucune donnée d'élève |
+
+- **Verrou « local uniquement »** : **Couper toute IA distante** (dans `/parametres` ou le tiroir RGPD) bloque tout appel distant pour toute la durée de la session serveur, jusqu'au redémarrage. Activez-le avant de corriger des copies si vous voulez une garantie stricte.
+- **Journal des appels** : le tiroir RGPD liste chaque appel sortant (fournisseur et usage, sans contenu).
+- **Serveur local** : écoute sur `127.0.0.1` uniquement, filtrage de l'en-tête `Host`, jeton de session, politique de sécurité du contenu (CSP) stricte.
+- **Anonymisation à l'écran** : interrupteur **🙈 Anonyme** en correction, mode anonyme dans le suivi.
+- **Fichiers** : dossiers de données en `0700`, configuration et secrets en `0600` (Linux).
+
+---
+
+## 11. Dépannage
+
+| Symptôme | Solution |
+|---|---|
+| « Déjà en cours d'exécution » sans fenêtre visible | relancez QCM Studio : l'onglet se rouvre. Si un processus est bloqué : `pkill -f "python -u -m web"` puis relancez |
+| Interface pas à jour après une mise à jour | rechargement forcé `Ctrl+Shift+R` |
+| Erreur LaTeX à l'aperçu ou à la génération | lisez *Erreurs LaTeX* / *Journal de compilation* ; vérifiez la question avec `make lint` |
+| Copies « incomplètes » | une page manque : scannez-la en **➕ Ajouter au scan existant** ou rattachez-la dans **🧩 Orphelines** |
+| Nombreuses pages orphelines | vérifiez l'impression à 100 % et la qualité du scan (300 dpi, contraste) |
+| Ollama ne répond pas | `ollama serve` puis `ollama list` (un modèle doit être installé) |
+| La synchro Éléa échoue (« playwright n'est pas installé ») | installez `playwright` dans `.venv` ou utilisez l'export manuel CSV + ZIP |
+
+Désinstallation Linux (vos données sont conservées) :
+
+```bash
+~/.local/share/qcm-studio/app/packaging/linux/uninstall.sh
+```
