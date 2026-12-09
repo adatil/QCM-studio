@@ -1255,9 +1255,9 @@ def update_grade_scale(
         try:
             val = float(grade_scale)
         except (TypeError, ValueError) as exc:
-            raise CorrectionValidationError("Barème invalide.") from exc
+            raise CorrectionError("Barème invalide.") from exc
         if not math.isfinite(val) or val <= 0 or val > 1000:
-            raise CorrectionValidationError("Le barème doit être compris entre 0 et 1000.")
+            raise CorrectionError("Le barème doit être compris entre 0 et 1000.")
         clean_scale = round(val, 2)
 
     eval_dir = resolve_eval_dir(base_dir, eval_id)
