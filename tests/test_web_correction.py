@@ -743,6 +743,36 @@ def test_elea_manual_bundle_and_download(env) -> None:
     assert r_bad.status_code == 400
 
 
+def test_elea_bundle_with_semicolon_amc_csv(env) -> None:
+    """Un students.csv au format Pronote/AMC (séparateur ';', sans colonne id) doit apparier les copies et générer le ZIP."""
+    client, headers = env["client"], env["headers"]
+    eval_id = _create_tkinter_like_evaluation(env["tmp_path"])
+    eval_dir = env["tmp_path"] / "evaluations" / eval_id.replace("~", "/")
+    (eval_dir / "students.csv").write_text(
+        "Nom;Prénom\nDUPONT;Alice\nMARTIN;Bruno\nCURIE;Chloé\n",
+        encoding="utf-8",
+    )
+
+    worksheet = (
+        b"Identifiant,Nom complet,Adresse de courriel,Statut,Note,Note maximale\n"
+        b"Participant 101,DUPONT Alice,alice@example.invalid,Aucun travail remis,,20\n"
+        b"Participant 102,MARTIN Bruno,bruno@example.invalid,Aucun travail remis,,20\n"
+        b"Participant 103,CURIE Chlo\xc3\xa9,chloe@example.invalid,Aucun travail remis,,20\n"
+    )
+    r = client.post(
+        f"/api/correction/evaluations/{eval_id}/elea/bundle",
+        headers=headers,
+        files={"file": ("worksheet.csv", worksheet, "text/csv")},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    assert body["zip_ready"] is True
+    assert body["summary"]["matched"] == 3
+    assert body["summary"]["pdfs_added"] == 3
+    assert body["summary"]["unmatched_copies"] == []
+
+
 _ELEA_COURSE_URL = "https://elea.example.invalid/course/view.php?id=42#section-3"
 _ELEA_ASSIGN_URL = "https://elea.example.invalid/mod/assign/view.php?id=777"
 _ELEA_WORKSHEET = (

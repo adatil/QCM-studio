@@ -849,17 +849,33 @@ class Grader:
         Format attendu par Moodle dans le ZIP :
             <Nom complet>_<id_participant>_assignsubmission_file_copie_corrigee.pdf
         """
+        from core.roster import read_roster
+
         students_info = {}
         if students_csv_path and os.path.exists(students_csv_path):
-            with open(students_csv_path, encoding="utf-8-sig") as f:
-                for row in csv.DictReader(f):
-                    sid = row.get("id", "").strip()
-                    if sid:
-                        students_info[sid] = {
-                            "nom": row.get("nom", "").strip(),
-                            "prenom": row.get("prenom", "").strip(),
-                            "email": (row.get("email") or row.get("courriel") or "").strip().lower(),
-                        }
+            roster = read_roster(students_csv_path, sort=False, format_names=False, keep_raw_ids=True)
+            if not roster:
+                roster = read_roster(students_csv_path, sort=False, format_names=False, keep_raw_ids=False)
+            emails_by_idx: dict[int, str] = {}
+            try:
+                _sep, raw_rows = read_csv_rows(students_csv_path)
+                if raw_rows:
+                    hdr = [str(c).strip().lower() for c in raw_rows[0]]
+                    email_col = next((i for i, h in enumerate(hdr) if h in ("email", "courriel", "mail")), -1)
+                    if email_col >= 0:
+                        for row_idx, r in enumerate(raw_rows[1:], start=1):
+                            if email_col < len(r):
+                                emails_by_idx[row_idx] = str(r[email_col] or "").strip().lower()
+            except Exception:
+                pass
+            for idx, st in enumerate(roster, start=1):
+                sid = str(st.get("id") or "").strip()
+                if sid:
+                    students_info[sid] = {
+                        "nom": str(st.get("nom") or "").strip(),
+                        "prenom": str(st.get("prenom") or "").strip(),
+                        "email": emails_by_idx.get(idx, ""),
+                    }
 
         by_email = {}
         by_tokens = {}
