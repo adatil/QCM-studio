@@ -968,7 +968,12 @@ def _lookup(mapping: dict[Any, Any], key: Any) -> Any:
     return None
 
 
-def _rescore_copies(payload: dict[str, Any], copy_keys: list[Any]) -> None:
+def _rescore_copies(
+    payload: dict[str, Any],
+    copy_keys: list[Any],
+    *,
+    apply_grade_scale: bool = False,
+) -> None:
     """Recalcule ``all_scores`` des copies modifiées (mêmes règles que ``Grader.score_copy``)."""
     all_scores = payload.get("all_scores")
     scan_results = payload.get("scan_results")
@@ -1032,12 +1037,17 @@ def _rescore_copies(payload: dict[str, Any], copy_keys: list[Any]) -> None:
             and s.get("grade_max")
             and float(s["grade_max"]) > 0
         ]
-        if peer_maxes:
+        explicit_scale = _positive_number(payload.get("grade_scale"))
+        if apply_grade_scale:
+            grade_max = explicit_scale if explicit_scale is not None else (total_possible if total_possible > 0 else 20.0)
+        elif explicit_scale is not None:
+            grade_max = explicit_scale
+        elif peer_maxes:
             grade_max = min(peer_maxes)
         elif total_possible > 0:
             grade_max = total_possible
         else:
-            grade_max = float(payload.get("grade_scale") or 20.0)
+            grade_max = 20.0
         score["total_points"] = round(total_points, 2)
         score["total_possible"] = round(total_possible, 2)
         score["grade_max"] = round(grade_max, 2)
@@ -1228,6 +1238,47 @@ def confirm_all_ai_short_answers(base_dir: Path, eval_id: str, *, qid: str | Non
 
     updated = _write_session(eval_dir, mutate)
     return {"updated_count": updated, "questions": list_short_questions(base_dir, eval_id)}
+
+
+def update_grade_scale(
+    base_dir: Path,
+    eval_id: str,
+    *,
+    grade_scale: float | None,
+    include_names: bool = False,
+) -> dict[str, Any]:
+    """Modifie l'échelle de notation (``None`` = points bruts, sinon ``/ N``) et recalcule les notes."""
+    import math
+
+    clean_scale: float | None = None
+    if grade_scale is not None:
+        try:
+            val = float(grade_scale)
+        except (TypeError, ValueError) as exc:
+            raise CorrectionValidationError("Barème invalide.") from exc
+        if not math.isfinite(val) or val <= 0 or val > 1000:
+            raise CorrectionValidationError("Le barème doit être compris entre 0 et 1000.")
+        clean_scale = round(val, 2)
+
+    eval_dir = resolve_eval_dir(base_dir, eval_id)
+
+    def mutate(payload: dict[str, Any]) -> tuple[list[Any], float | None]:
+        payload["grade_scale"] = clean_scale
+        all_scores = payload.get("all_scores")
+        scan_results = payload.get("scan_results")
+        keys = list(all_scores.keys()) if isinstance(all_scores, dict) and all_scores else (
+            list(scan_results.keys()) if isinstance(scan_results, dict) else []
+        )
+        if keys:
+            _rescore_copies(payload, keys, apply_grade_scale=True)
+        return [], clean_scale
+
+    _write_session(eval_dir, mutate, force_save=True)
+    return {
+        "ok": True,
+        "grade_scale": clean_scale,
+        "overview": load_evaluation_overview(base_dir, eval_id, include_names=include_names),
+    }
 
 
 def _unique_scan_pdf_path(scans_dir: Path, filename: str) -> Path:

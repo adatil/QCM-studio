@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=11"></script>
+  <script src="/static/js/correction.js?v=12"></script>
 {% endblock %}
 
 {% block content %}
@@ -188,6 +188,26 @@
           <span class="kpi__hint" x-text="kpi.hint"></span>
         </div>
       </template>
+    </div>
+
+    <div class="card scan-bar" x-show="hasOverview" x-cloak>
+      <div class="scan-bar__form">
+        <label class="field field--inline">
+          <span class="field__label">Notation sur</span>
+          <select class="input input--sm" x-ref="overviewScaleSelect" x-model="overviewScale" :disabled="scaleBusy" @change="onOverviewScaleChange">
+            <option value="">Points bruts</option>
+            <option value="20">/ 20</option>
+            <option value="10">/ 10</option>
+            <option value="5">/ 5</option>
+            <option value="custom">Autre…</option>
+          </select>
+        </label>
+        <span class="field field--inline" x-show="showCustomScaleInput">
+          <input type="number" class="input input--sm" min="0.5" max="1000" step="0.5" placeholder="ex. 15" x-model="customScaleValue" :disabled="scaleBusy">
+          <button type="button" class="btn btn--sm btn--primary" :disabled="scaleBusy" @click="applyCustomScale">Appliquer</button>
+        </span>
+        <span class="muted" x-show="scaleMessage" x-text="scaleMessage"></span>
+      </div>
     </div>
 
     <div class="card table-card" x-show="hasOverview" x-cloak>

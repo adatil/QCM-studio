@@ -661,6 +661,49 @@ def test_confirm_ai_endpoint_scoped_by_qid(env) -> None:
     assert r2.json()["updated_count"] == 1
 
 
+def test_update_grade_scale_and_persistence(env) -> None:
+    client, headers = env["client"], env["headers"]
+    eval_id = _create_tkinter_like_evaluation(env["tmp_path"])
+
+    # Passage sur /5 : toutes les notes sont recalculées sur 5 et evaluation.grade_scale vaut 5.0
+    r5 = client.post(
+        f"/api/correction/evaluations/{eval_id}/echelle",
+        headers=headers,
+        json={"grade_scale": 5},
+    )
+    assert r5.status_code == 200
+    body5 = r5.json()
+    assert body5["grade_scale"] == 5.0
+    ov5 = body5["overview"]
+    assert ov5["evaluation"]["grade_scale"] == 5.0
+    assert ov5["kpis"]["grade_max"] == 5.0
+    by_copy = {c["copy_id"]: c for c in ov5["copies"]}
+    assert by_copy["1"]["score"] == 5.0
+    assert by_copy["1"]["max_score"] == 5.0
+
+    # Une action ultérieure (confirmation IA) ne doit pas faire repasser l'échelle sur /20
+    r_ia = client.post(
+        f"/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia",
+        headers=headers,
+        json={},
+    )
+    assert r_ia.status_code == 200
+    ov_after = client.get(f"/api/correction/evaluations/{eval_id}", headers=headers).json()
+    assert ov_after["evaluation"]["grade_scale"] == 5.0
+    assert ov_after["kpis"]["grade_max"] == 5.0
+
+    # Passage en points bruts (grade_scale = None) : max_score = total_possible (1.0)
+    r_raw = client.post(
+        f"/api/correction/evaluations/{eval_id}/echelle",
+        headers=headers,
+        json={"grade_scale": None},
+    )
+    assert r_raw.status_code == 200
+    ov_raw = r_raw.json()["overview"]
+    assert ov_raw["evaluation"]["grade_scale"] is None
+    assert ov_raw["kpis"]["grade_max"] == 1.0
+
+
 def test_scan_pdf_rejects_non_pdf_file(env) -> None:
     client, headers, eval_id = env["client"], env["headers"], env["eval_id"]
     r = client.post(

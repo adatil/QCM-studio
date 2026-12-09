@@ -228,6 +228,10 @@
         overviewLoading: false,
         overviewStale: false,
         overviewToken: 0,
+        overviewScale: "20",
+        customScaleValue: "",
+        scaleBusy: false,
+        scaleMessage: "",
         questions: [],
         questionsError: "",
         questionsLoading: false,
@@ -520,6 +524,7 @@
               if (token === self.overviewToken) {
                 self.overview = data;
                 self.overviewError = "";
+                self._syncScaleFromOverview();
               }
             })
             .catch(function (err) {
@@ -536,6 +541,94 @@
         },
         get hasOverview() {
           return Boolean(this.overview);
+        },
+        get showCustomScaleInput() {
+          return this.overviewScale === "custom";
+        },
+        _syncScaleFromOverview: function () {
+          var evalMeta = (this.overview && this.overview.evaluation) || {};
+          var gs = evalMeta.grade_scale;
+          if (gs === undefined) {
+            var gm = this.overview && this.overview.kpis && this.overview.kpis.grade_max;
+            gs = typeof gm === "number" && gm > 0 ? gm : 20;
+          }
+          if (gs === null || gs === "") {
+            this.overviewScale = "";
+            this.customScaleValue = "";
+            if (this.$refs.scanScale) {
+              this.$refs.scanScale.value = "";
+            }
+            return;
+          }
+          var num = Number(gs);
+          var str = Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
+          if (str === "20" || str === "10" || str === "5") {
+            this.overviewScale = str;
+            this.customScaleValue = "";
+          } else {
+            this.overviewScale = "custom";
+            this.customScaleValue = str;
+          }
+          if (this.$refs.scanScale) {
+            if (str === "20" || str === "10" || str === "5") {
+              this.$refs.scanScale.value = str;
+            } else {
+              var opt = this.$refs.scanScale.querySelector('option[value="' + str + '"]');
+              if (!opt) {
+                opt = document.createElement("option");
+                opt.value = str;
+                opt.textContent = "/ " + str;
+                this.$refs.scanScale.appendChild(opt);
+              }
+              this.$refs.scanScale.value = str;
+            }
+          }
+        },
+        onOverviewScaleChange: function () {
+          if (this.overviewScale === "custom") {
+            this.scaleMessage = "";
+            return;
+          }
+          var val = this.overviewScale === "" ? null : Number(this.overviewScale);
+          this._applyGradeScale(val);
+        },
+        applyCustomScale: function () {
+          var raw = String(this.customScaleValue || "").replace(",", ".").trim();
+          var val = Number(raw);
+          if (!raw || !Number.isFinite(val) || val <= 0 || val > 1000) {
+            this.scaleMessage = "Saisissez un barème valide (entre 0,5 et 1000).";
+            return;
+          }
+          this._applyGradeScale(val);
+        },
+        _applyGradeScale: function (scaleVal) {
+          if (!this.evalId || this.scaleBusy) {
+            return;
+          }
+          var self = this;
+          this.scaleBusy = true;
+          this.scaleMessage = "Recalcul des notes…";
+          return send(this._evalUrl() + "/echelle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ grade_scale: scaleVal, include_names: !this.anonymous }),
+          })
+            .then(function (data) {
+              if (data && data.overview) {
+                self.overview = data.overview;
+                self._syncScaleFromOverview();
+              } else {
+                self.loadOverview();
+              }
+              self.scaleMessage = scaleVal === null ? "Barème : points bruts." : "Barème : / " + fmt(scaleVal) + ".";
+            })
+            .catch(function (err) {
+              self.scaleMessage = err.message;
+              self._syncScaleFromOverview();
+            })
+            .finally(function () {
+              self.scaleBusy = false;
+            });
         },
         get showOverviewMessage() {
           return !this.overview;

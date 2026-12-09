@@ -250,10 +250,28 @@ class ConfirmAiRequest(BaseModel):
     qid: str | None = Field(default=None, max_length=120)
 
 
+class GradeScaleRequest(BaseModel):
+    grade_scale: float | None = Field(default=None, gt=0, le=1000)
+    include_names: bool = False
+
+
 @router.post("/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia")
 async def api_confirm_all_ai(request: Request, eval_id: str) -> JSONResponse:
     payload = await _parse_body(request, ConfirmAiRequest, optional=True)
     data = await _call(svc.confirm_all_ai_short_answers, _base_dir(request), eval_id, qid=payload.qid)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/correction/evaluations/{eval_id}/echelle")
+async def api_update_grade_scale(request: Request, eval_id: str) -> JSONResponse:
+    payload = await _parse_body(request, GradeScaleRequest)
+    data = await _call(
+        svc.update_grade_scale,
+        _base_dir(request),
+        eval_id,
+        grade_scale=payload.grade_scale,
+        include_names=payload.include_names,
+    )
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
 
 
