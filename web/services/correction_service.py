@@ -1214,15 +1214,16 @@ def grade_short_group(
     }
 
 
-def confirm_all_ai_short_answers(base_dir: Path, eval_id: str) -> dict[str, Any]:
-    """Valide en un clic toutes les pré-corrections IA en attente de l'évaluation."""
+def confirm_all_ai_short_answers(base_dir: Path, eval_id: str, *, qid: str | None = None) -> dict[str, Any]:
+    """Valide en un clic les pré-corrections IA en attente (pour ``qid`` si fourni, sinon toute l'évaluation)."""
     from core.short_mosaic_helpers import confirm_all_ai_prechoices
 
     eval_dir = resolve_eval_dir(base_dir, eval_id)
+    clean_qid = _validate_qid(qid) if qid else None
 
     def mutate(payload: dict[str, Any]) -> tuple[list[Any], int]:
         scan_results = payload.get("scan_results") or {}
-        count, modified = confirm_all_ai_prechoices(scan_results)
+        count, modified = confirm_all_ai_prechoices(scan_results, qid=clean_qid)
         return list(modified), count
 
     updated = _write_session(eval_dir, mutate)

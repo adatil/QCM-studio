@@ -141,6 +141,27 @@ def test_confirm_all_ai_prechoices():
     assert scan_results[1]["short_answers"][1]["status"] == "DOUBT"
     assert scan_results[2]["short_answers"][1]["status"] == "VALIDATED"
     assert scan_results[3]["short_answers"][0]["status"] == "PENDING"
+
+    # Confirmation ciblée sur une seule question (qid)
+    scoped = {
+        1: {
+            "short_answers": [
+                {"qid": "q1", "status": "AUTO_CORRECT", "is_correct": True},
+                {"qid": "q2", "status": "AUTO_INCORRECT", "is_correct": False},
+            ]
+        },
+        2: {
+            "short_answers": [
+                {"qid": "q2", "status": "AUTO_CORRECT", "is_correct": True},
+            ]
+        },
+    }
+    count_q1, modified_q1 = confirm_all_ai_prechoices(scoped, qid="q1")
+    assert count_q1 == 1
+    assert modified_q1 == {1}
+    assert scoped[1]["short_answers"][0]["status"] == "VALIDATED"
+    assert scoped[1]["short_answers"][1]["status"] == "AUTO_INCORRECT"
+    assert scoped[2]["short_answers"][0]["status"] == "AUTO_CORRECT"
     print("[OK] confirm_all_ai_prechoices")
 
 

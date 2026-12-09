@@ -79,10 +79,10 @@ def collect_global_doubts(scan_results: dict) -> list:
     return items
 
 
-def confirm_all_ai_prechoices(scan_results: dict) -> tuple[int, set]:
+def confirm_all_ai_prechoices(scan_results: dict, qid: str | None = None) -> tuple[int, set]:
     """
-    Passe `status = "VALIDATED"` sur toutes les réponses courtes de tout le devoir
-    ayant `status in ("AUTO_CORRECT", "AUTO_INCORRECT")`.
+    Passe `status = "VALIDATED"` sur les réponses courtes (de ``qid`` si fourni,
+    sinon de tout le devoir) ayant `status in ("AUTO_CORRECT", "AUTO_INCORRECT")`.
     Retourne `(nb_confirmees, set_copy_ids_modifies)`.
     """
     if not scan_results:
@@ -93,6 +93,8 @@ def confirm_all_ai_prechoices(scan_results: dict) -> tuple[int, set]:
         if not isinstance(copy_data, dict):
             continue
         for sa in copy_data.get("short_answers", []) or []:
+            if qid is not None and sa.get("qid") != qid:
+                continue
             if sa.get("status") in ("AUTO_CORRECT", "AUTO_INCORRECT"):
                 sa["status"] = "VALIDATED"
                 confirmed += 1

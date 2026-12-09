@@ -246,9 +246,14 @@ async def api_grade_group(request: Request, eval_id: str, qid: str, noms: bool =
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
 
 
+class ConfirmAiRequest(BaseModel):
+    qid: str | None = Field(default=None, max_length=120)
+
+
 @router.post("/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia")
 async def api_confirm_all_ai(request: Request, eval_id: str) -> JSONResponse:
-    data = await _call(svc.confirm_all_ai_short_answers, _base_dir(request), eval_id)
+    payload = await _parse_body(request, ConfirmAiRequest, optional=True)
+    data = await _call(svc.confirm_all_ai_short_answers, _base_dir(request), eval_id, qid=payload.qid)
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
 
 

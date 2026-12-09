@@ -617,6 +617,50 @@ def test_confirm_all_ai_endpoint(env) -> None:
     assert "questions" in body
 
 
+def test_confirm_ai_endpoint_scoped_by_qid(env) -> None:
+    client, headers = env["client"], env["headers"]
+    eval_id = _create_tkinter_like_evaluation(env["tmp_path"])
+
+    # Ajoute une seconde question q2 en AUTO_INCORRECT sur la copie 1
+    eval_dir = env["tmp_path"] / "evaluations" / eval_id.replace("~", "/")
+    session, _ = load_session(str(eval_dir))
+    assert session is not None
+    session["scan_results"][1]["short_answers"].append(
+        {"qid": "q2", "status": "AUTO_INCORRECT", "is_correct": False, "points": 0.0, "max_points": 1.0}
+    )
+    session["all_scores"][1]["questions"]["q2"] = {
+        "type": "short",
+        "points": 0.0,
+        "max": 1.0,
+        "status": "AUTO_INCORRECT",
+    }
+    save_session(str(eval_dir), session, prune=True)
+
+    # Confirmation ciblée sur q1 uniquement : q2 reste AUTO_INCORRECT
+    r1 = client.post(
+        f"/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia",
+        headers=headers,
+        json={"qid": "q1"},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["updated_count"] == 2  # copie 1 (q1) + copie 2 (q1)
+
+    after_q1, _ = load_session(str(eval_dir))
+    assert after_q1 is not None
+    by_qid_c1 = {sa["qid"]: sa for sa in after_q1["scan_results"][1]["short_answers"]}
+    assert by_qid_c1["q1"]["status"] == "VALIDATED"
+    assert by_qid_c1["q2"]["status"] == "AUTO_INCORRECT"
+
+    # Confirmation globale (sans qid) : valide q2 restante
+    r2 = client.post(
+        f"/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia",
+        headers=headers,
+        json={},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["updated_count"] == 1
+
+
 def test_scan_pdf_rejects_non_pdf_file(env) -> None:
     client, headers, eval_id = env["client"], env["headers"], env["eval_id"]
     r = client.post(

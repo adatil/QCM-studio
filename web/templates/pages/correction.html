@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=10"></script>
+  <script src="/static/js/correction.js?v=11"></script>
 {% endblock %}
 
 {% block content %}
@@ -292,8 +292,10 @@
             <button type="button" class="seg__btn" data-cols="3" :class="cols3Cls" @click="setGridCols" title="Vignettes moyennes (3 colonnes)">3 col.</button>
             <button type="button" class="seg__btn" data-cols="4" :class="cols4Cls" @click="setGridCols" title="Vignettes compactes (4 colonnes)">4 col.</button>
           </div>
+          <button type="button" class="btn btn--sm btn--ghost" @click="confirmQuestionAi" :disabled="busy"
+                  title="Valider les pré-choix IA de cette question uniquement">✓ Confirmer question IA</button>
           <button type="button" class="btn btn--sm btn--ghost" @click="confirmAllAi" :disabled="busy"
-                  title="Valider tous les pré-choix IA en attente de l'évaluation">✓ Confirmer IA</button>
+                  title="Valider tous les pré-choix IA en attente de l'évaluation">✓ Confirmer tout IA</button>
           <span class="muted num" x-text="visibleLabel"></span>
         </div>
       </div>

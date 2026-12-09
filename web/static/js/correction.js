@@ -1221,13 +1221,13 @@
         get cols4Cls() {
           return this.gridCols === 4 ? "seg__btn--active" : "";
         },
-        confirmAllAi: function () {
+        _confirmAi: function (qid) {
           var self = this;
           if (!this.evalId || this.busy) {
             return;
           }
           this.busy = true;
-          postJson(this._evalUrl() + "/mosaique/confirmer-ia", {})
+          postJson(this._evalUrl() + "/mosaique/confirmer-ia", qid ? { qid: qid } : {})
             .then(function (data) {
               self.questions = (data && data.questions) || self.questions;
               self.overviewStale = true;
@@ -1242,6 +1242,14 @@
             .finally(function () {
               self.busy = false;
             });
+        },
+        confirmQuestionAi: function () {
+          if (this.activeQid) {
+            this._confirmAi(this.activeQid);
+          }
+        },
+        confirmAllAi: function () {
+          this._confirmAi(null);
         },
 
         /* ------------------------------------------------ scan OMR PDF */
