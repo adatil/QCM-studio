@@ -661,7 +661,7 @@ def load_evaluation_overview(base_dir: Path, eval_id: str, include_names: bool =
             "date": meta.get("date", ""),
             "locked": is_project_locked(eval_dir) is not None,
             "scoring_mode": payload.get("scoring_mode") or scores_doc.get("scoring_mode"),
-            "grade_scale": payload.get("grade_scale") or scores_doc.get("grade_scale"),
+            "grade_scale": payload["grade_scale"] if "grade_scale" in payload else scores_doc.get("grade_scale"),
         },
         "kpis": kpis,
         "copies": copies,

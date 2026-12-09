@@ -555,6 +555,9 @@
           if (gs === null || gs === "") {
             this.overviewScale = "";
             this.customScaleValue = "";
+            if (this.$refs.overviewScaleSelect) {
+              this.$refs.overviewScaleSelect.value = "";
+            }
             if (this.$refs.scanScale) {
               this.$refs.scanScale.value = "";
             }
@@ -568,6 +571,9 @@
           } else {
             this.overviewScale = "custom";
             this.customScaleValue = str;
+          }
+          if (this.$refs.overviewScaleSelect) {
+            this.$refs.overviewScaleSelect.value = this.overviewScale;
           }
           if (this.$refs.scanScale) {
             if (str === "20" || str === "10" || str === "5") {
@@ -584,12 +590,14 @@
             }
           }
         },
-        onOverviewScaleChange: function () {
-          if (this.overviewScale === "custom") {
+        onOverviewScaleChange: function (event) {
+          var valStr = event && event.target ? event.target.value : this.overviewScale;
+          this.overviewScale = valStr;
+          if (valStr === "custom") {
             this.scaleMessage = "";
             return;
           }
-          var val = this.overviewScale === "" ? null : Number(this.overviewScale);
+          var val = valStr === "" ? null : Number(valStr);
           this._applyGradeScale(val);
         },
         applyCustomScale: function () {

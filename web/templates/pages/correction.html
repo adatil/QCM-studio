@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=12"></script>
+  <script src="/static/js/correction.js?v=13"></script>
 {% endblock %}
 
 {% block content %}
@@ -194,7 +194,7 @@
       <div class="scan-bar__form">
         <label class="field field--inline">
           <span class="field__label">Notation sur</span>
-          <select class="input input--sm" x-ref="overviewScaleSelect" x-model="overviewScale" :disabled="scaleBusy" @change="onOverviewScaleChange">
+          <select class="input input--sm" x-ref="overviewScaleSelect" :disabled="scaleBusy" @change="onOverviewScaleChange">
             <option value="">Points bruts</option>
             <option value="20">/ 20</option>
             <option value="10">/ 10</option>
