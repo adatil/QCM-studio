@@ -317,6 +317,19 @@ def test_list_name_associations(env) -> None:
     assert data["students"][0]["copy_ids"] == ["1"]
 
 
+def test_list_name_associations_pronote_raw_csv(env) -> None:
+    (env["eval_dir"] / "students.csv").write_text(
+        "Élèves;Classe de rattachement\nDUPONT Alice;2nde7\nMARTIN Bob;2nde7\n",
+        encoding="utf-8",
+    )
+    r = env["client"].get(_api("/noms"), headers=env["headers"])
+    assert r.status_code == 200
+    data = r.json()
+    assert [st["label"] for st in data["students"]] == ["DUPONT Alice", "MARTIN Bob"]
+    by_copy = {c["copy_id"]: c for c in data["copies"]}
+    assert by_copy["1"]["student_name"] == "DUPONT Alice"
+
+
 @pytest.mark.parametrize("copy_id", ["1", "2"])
 def test_name_header_webp(env, copy_id: str) -> None:
     # Copie 2 : name_crop ; copie 1 : repli sur le haut de la page 1

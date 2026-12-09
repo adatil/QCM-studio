@@ -329,7 +329,11 @@ def _read_meta(eval_dir: Path) -> dict[str, Any]:
 
 def _read_roster(eval_dir: Path) -> list[dict[str, str]]:
     """Élèves de ``students.csv`` de l'évaluation, dans l'ordre du fichier (ordre Pronote)."""
-    return read_roster(eval_dir / "students.csv", sort=False, format_names=False, keep_raw_ids=True)
+    csv_path = eval_dir / "students.csv"
+    rows = read_roster(csv_path, sort=False, format_names=False, keep_raw_ids=True)
+    if not rows and csv_path.is_file():
+        rows = read_roster(csv_path, sort=False, format_names=False, keep_raw_ids=False)
+    return rows
 
 
 def _student_names(eval_dir: Path) -> dict[str, str]:
