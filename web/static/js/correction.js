@@ -61,6 +61,7 @@
       return window.katex.renderToString(expr, {
         throwOnError: false,
         strict: false,
+        output: "mathml",
       });
     } catch (_err) {
       return escapeHtml(expr);

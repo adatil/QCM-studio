@@ -1311,7 +1311,7 @@ th[aria-sort="descending"] .th-sort {
   align-items: center;
   gap: var(--space-1);
   max-width: 100%;
-  padding: 2px 2px 2px var(--space-3);
+  padding: 5px 6px 5px var(--space-3);
   border: 1px solid var(--ink-line-strong);
   border-radius: var(--radius-pill);
   background: var(--paper-1);
@@ -1319,11 +1319,19 @@ th[aria-sort="descending"] .th-sort {
 }
 
 .ai-pill__text {
-  max-width: 28ch;
+  max-width: 48ch;
+  padding-block: 3px;
   overflow: hidden;
-  font-family: var(--font-mono);
+  line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-pill__text .katex,
+.math-inline .katex,
+.ai-pill__text math,
+.math-inline math {
+  font-size: 1.08em;
 }
 
 .ai-pill__count {
