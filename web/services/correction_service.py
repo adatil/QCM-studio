@@ -2317,6 +2317,87 @@ def set_copy_qcm_answer(
     return get_copy_detail(base_dir, eval_id, copy_id, include_names=include_names)
 
 
+def submit_manual_copy_answers(
+    base_dir: Path,
+    eval_id: str,
+    copy_id: str,
+    *,
+    qcm: dict[str, list[str]] | None = None,
+    short: dict[str, str] | None = None,
+    include_names: bool = False,
+) -> dict[str, Any]:
+    """Enregistre les réponses saisies (QCM + texte court) et pré-corrige automatiquement."""
+    from core.short_answer_grader import check_math_equivalence
+
+    eval_dir = resolve_eval_dir(base_dir, eval_id)
+    copy_id = _validate_copy_id(copy_id)
+    qcm_in = qcm or {}
+    short_in = short or {}
+
+    def mutate(payload: dict[str, Any]) -> tuple[list[Any], None]:
+        key, data = _find_copy(payload, copy_id)
+        answer_key = _load_answer_key(eval_dir, payload)
+
+        for raw_qid, letters in qcm_in.items():
+            qid = _validate_qid(raw_qid)
+            boxes = _qcm_boxes(data, qid).get(qid)
+            if not boxes:
+                continue
+            chosen = {str(x).strip().upper() for x in (letters or []) if str(x).strip()}
+            for idx, box in enumerate(boxes):
+                letter = _letter(idx)
+                checked = letter in chosen
+                box["is_checked"] = checked
+                box["status"] = "CHECKED" if checked else "UNCHECKED"
+
+        for raw_qid, raw_text in short_in.items():
+            qid = _validate_qid(raw_qid)
+            sa = _find_short(data, qid)
+            if sa is None:
+                continue
+            text = str(raw_text or "").strip()
+            sa["ai_latex"] = text
+            max_pts = float(sa.get("max") or 1.0)
+            if not text:
+                sa["status"] = STATUS_BLANK
+                sa["is_blank"] = True
+                sa["is_correct"] = False
+                sa["points"] = 0.0
+                continue
+            sa["is_blank"] = False
+            ak = answer_key.get(qid) if isinstance(answer_key.get(qid), dict) else {}
+            expected_latex = str(ak.get("expected_latex") or ak.get("expected_display") or "").strip()
+            if not expected_latex:
+                sa["status"] = "DOUBT"
+                sa["is_correct"] = False
+                sa["points"] = 0.0
+                continue
+            status, detail = check_math_equivalence(
+                text,
+                expected_latex,
+                constraints=ak.get("constraints"),
+                accepted_variants=ak.get("accepted_variants"),
+            )
+            if status == "MATCH":
+                sa["status"] = "AUTO_CORRECT"
+                sa["is_correct"] = True
+                sa["points"] = max_pts
+            elif status == "MISMATCH":
+                sa["status"] = "AUTO_INCORRECT"
+                sa["is_correct"] = False
+                sa["points"] = 0.0
+            else:
+                sa["status"] = "DOUBT"
+                sa["is_correct"] = False
+                sa["points"] = 0.0
+                if detail:
+                    sa["comment"] = detail
+        return [key], None
+
+    _write_session(eval_dir, mutate)
+    return get_copy_detail(base_dir, eval_id, copy_id, include_names=include_names)
+
+
 def grade_copy_short_answer(
     base_dir: Path,
     eval_id: str,

@@ -291,6 +291,8 @@
         manualCopyBusy: false,
         manualCopyMessage: "",
         manualCopyStudents: [],
+        manualShortInputs: {},
+        manualEntryMessage: "",
         questions: [],
         questionsError: "",
         questionsLoading: false,
@@ -1650,8 +1652,10 @@
         },
         _applyCopyDetail: function (data, keepPage) {
           var sel = {};
+          var shortMap = {};
           this.copyDetail = data || null;
           this.copyViewerPages = (data && data.pages) || [];
+          this.manualEntryMessage = "";
           if (!keepPage || this.copyViewerIndex >= this.copyViewerPages.length) {
             this.copyViewerIndex = 0;
           }
@@ -1662,15 +1666,57 @@
             });
             sel[q.qid] = letters;
           });
+          ((data && data.short_items) || []).forEach(function (s) {
+            shortMap[s.qid] = s.ai_latex || "";
+          });
           this.copyQcmSel = sel;
+          this.manualShortInputs = shortMap;
           this.copyViewerRev += 1; /* force le rechargement de la page annotée */
           if (this.copyViewerPages.length) {
             this.copyViewerMessage = "";
           } else if (data && data.manual_copy) {
-            this.copyViewerMessage = "Copie sur feuille libre (aucune page scannée) — saisissez les réponses dans le panneau de droite.";
+            this.copyViewerMessage = "";
           } else {
             this.copyViewerMessage = "Aucune page numérisée disponible pour cette copie.";
           }
+        },
+        get manualEntryReady() {
+          return !this.copyViewerLoading && !this.copyViewerHasPage && Boolean(this.copyDetail) && (this.hasCopyQcm || this.hasCopyShort);
+        },
+        onManualShortInput: function (event) {
+          var qid = dataOf(event, "qid");
+          if (qid) {
+            this.manualShortInputs[qid] = event.target.value;
+          }
+        },
+        submitManualAnswers: function () {
+          if (!this.copyDetail || this.busy) {
+            return;
+          }
+          var self = this;
+          var qcmPayload = {};
+          Object.keys(this.copyQcmSel || {}).forEach(function (qid) {
+            qcmPayload[qid] = Object.keys(self.copyQcmSel[qid] || {}).sort();
+          });
+          this.busy = true;
+          this.manualEntryMessage = "Pré-correction en cours…";
+          postJson(this._copyUrl() + "/reponses" + this._namesQuery(), {
+            qcm: qcmPayload,
+            short: this.manualShortInputs || {},
+            include_names: !this.anonymous,
+          })
+            .then(function (data) {
+              self._applyCopyDetail(data, true);
+              self.overviewStale = true;
+              self.manualEntryMessage = "Réponses enregistrées et pré-corrigées.";
+              self.loadOverview();
+            })
+            .catch(function (err) {
+              self.manualEntryMessage = err.message;
+            })
+            .finally(function () {
+              self.busy = false;
+            });
         },
         closeCopyViewer: function () {
           this.copyViewerOpen = false;

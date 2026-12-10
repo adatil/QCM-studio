@@ -261,6 +261,12 @@ class ManualCopyRequest(BaseModel):
     include_names: bool = False
 
 
+class ManualCopyAnswersRequest(BaseModel):
+    qcm: dict[str, list[str]] = Field(default_factory=dict)
+    short: dict[str, str] = Field(default_factory=dict)
+    include_names: bool = False
+
+
 @router.post("/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia")
 async def api_confirm_all_ai(request: Request, eval_id: str) -> JSONResponse:
     payload = await _parse_body(request, ConfirmAiRequest, optional=True)
@@ -290,6 +296,23 @@ async def api_create_manual_copy(request: Request, eval_id: str) -> JSONResponse
         eval_id,
         payload.student_id,
         version=payload.version,
+        include_names=payload.include_names,
+    )
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/correction/evaluations/{eval_id}/copies/{copy_id}/reponses")
+async def api_submit_manual_copy_answers(
+    request: Request, eval_id: str, copy_id: str
+) -> JSONResponse:
+    payload = await _parse_body(request, ManualCopyAnswersRequest)
+    data = await _call(
+        svc.submit_manual_copy_answers,
+        _base_dir(request),
+        eval_id,
+        copy_id,
+        qcm=payload.qcm,
+        short=payload.short,
         include_names=payload.include_names,
     )
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})

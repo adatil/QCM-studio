@@ -708,6 +708,11 @@ def test_create_manual_copy_and_grade(env) -> None:
     """Saisie d'une copie sur feuille libre : création, notation QCM/courte et conservation des notes."""
     client, headers = env["client"], env["headers"]
     eval_id = _create_tkinter_like_evaluation(env["tmp_path"])
+    eval_dir = env["tmp_path"] / "evaluations" / eval_id.replace("~", "/")
+    (eval_dir / "answer_key.json").write_text(
+        json.dumps({"q1": {"type": "short", "expected_latex": "1"}}),
+        encoding="utf-8",
+    )
 
     r = client.post(
         f"/api/correction/evaluations/{eval_id}/copies/manuelle",
@@ -728,7 +733,25 @@ def test_create_manual_copy_and_grade(env) -> None:
     assert len(detail["short_items"]) == 1
     assert detail["short_items"][0]["qid"] == "q1"
 
-    # Notation de la réponse courte sur la copie feuille libre
+    # Saisie de la réponse textuelle -> pré-correction automatique (SymPy/équivalence)
+    r_submit = client.post(
+        f"/api/correction/evaluations/{eval_id}/copies/{new_cid}/reponses",
+        headers=headers,
+        json={"short": {"q1": "1"}, "include_names": True},
+    )
+    assert r_submit.status_code == 200
+    assert r_submit.json()["short_items"][0]["status"] == "AUTO_CORRECT"
+    assert r_submit.json()["short_items"][0]["ai_latex"] == "1"
+
+    r_wrong = client.post(
+        f"/api/correction/evaluations/{eval_id}/copies/{new_cid}/reponses",
+        headers=headers,
+        json={"short": {"q1": "99"}, "include_names": True},
+    )
+    assert r_wrong.status_code == 200
+    assert r_wrong.json()["short_items"][0]["status"] == "AUTO_INCORRECT"
+
+    # Notation finale de la réponse courte sur la copie feuille libre
     r_grade = client.post(
         f"/api/correction/evaluations/{eval_id}/copies/{new_cid}/courtes/q1",
         headers=headers,

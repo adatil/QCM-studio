@@ -9,7 +9,7 @@
 
 {% block extra_scripts %}
   <script src="/static/vendor/katex/katex.min.js"></script>
-  <script src="/static/js/correction.js?v=16"></script>
+  <script src="/static/js/correction.js?v=17"></script>
 {% endblock %}
 
 {% block content %}
@@ -509,6 +509,40 @@
           <p class="muted" x-show="copyViewerLoading">Chargement de la copie…</p>
           <p class="empty-state" x-show="copyViewerEmpty" x-text="copyViewerMessage"></p>
           <img :class="copyImgCls" x-show="copyViewerHasPage" :src="copyPageSrc" alt="Page numérisée de la copie">
+          <form class="card stack" x-show="manualEntryReady" x-cloak @submit.prevent="submitManualAnswers">
+            <h4 class="conception__subheading">Saisie des réponses de l'élève (feuille libre)</h4>
+            <p class="muted">Saisissez les réponses de l'élève ci-dessous puis cliquez sur <strong>Enregistrer &amp; pré-corriger</strong>.</p>
+            <div class="stack" x-show="hasCopyQcm">
+              <template x-for="q in copyQcmList" :key="q.qid">
+                <div class="cv-item">
+                  <div class="cv-item__head">
+                    <strong x-text="q.qid"></strong>
+                    <span :class="q.badgeCls" x-text="q.badgeText"></span>
+                  </div>
+                  <div class="letter-row letter-row--sm" role="group" :aria-label="q.groupLabel">
+                    <template x-for="l in q.letters" :key="l.key">
+                      <button type="button" :class="l.cls" :data-qid="q.qid" :data-letter="l.letter"
+                              :aria-pressed="l.pressed" :title="l.title" @click="toggleCopyLetter" x-text="l.letter"></button>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <div class="stack" x-show="hasCopyShort">
+              <template x-for="s in copyShortList" :key="s.qid">
+                <label class="field">
+                  <span class="field__label" x-text="s.label"></span>
+                  <input type="text" class="input input--sm" :data-qid="s.qid" :value="s.ai"
+                         placeholder="Réponse écrite par l'élève (ex. 9x^2 - 12x + 4, 3/4…)"
+                         :disabled="busy" @input="onManualShortInput">
+                </label>
+              </template>
+            </div>
+            <div class="cluster">
+              <button type="submit" class="btn btn--primary btn--sm" :disabled="busy">✓ Enregistrer &amp; pré-corriger</button>
+              <span class="muted" x-show="manualEntryMessage" x-text="manualEntryMessage"></span>
+            </div>
+          </form>
         </div>
       </section>
 
