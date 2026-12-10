@@ -704,6 +704,40 @@ def test_update_grade_scale_and_persistence(env) -> None:
     assert ov_raw["kpis"]["grade_max"] == 1.0
 
 
+def test_create_manual_copy_and_grade(env) -> None:
+    """Saisie d'une copie sur feuille libre : création, notation QCM/courte et conservation des notes."""
+    client, headers = env["client"], env["headers"]
+    eval_id = _create_tkinter_like_evaluation(env["tmp_path"])
+
+    r = client.post(
+        f"/api/correction/evaluations/{eval_id}/copies/manuelle",
+        headers=headers,
+        json={"student_id": "3", "include_names": True},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    new_cid = body["copy_id"]
+    assert new_cid == "4"
+    assert body["overview"]["kpis"]["count"] == 4
+
+    # La fiche de la nouvelle copie est accessible avec 0 page et la question courte en attente
+    detail = client.get(f"/api/correction/evaluations/{eval_id}/copies/{new_cid}?noms=1", headers=headers).json()
+    assert detail["pages"] == []
+    assert detail["student_id"] == "3"
+    assert len(detail["short_items"]) == 1
+    assert detail["short_items"][0]["qid"] == "q1"
+
+    # Notation de la réponse courte sur la copie feuille libre
+    r_grade = client.post(
+        f"/api/correction/evaluations/{eval_id}/copies/{new_cid}/courtes/q1",
+        headers=headers,
+        json={"points": 1.0},
+    )
+    assert r_grade.status_code == 200
+    assert r_grade.json()["short_items"][0]["status"] == "VALIDATED"
+
+
 def test_scan_pdf_rejects_non_pdf_file(env) -> None:
     client, headers, eval_id = env["client"], env["headers"], env["eval_id"]
     r = client.post(

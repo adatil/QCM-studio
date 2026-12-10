@@ -232,6 +232,10 @@
         customScaleValue: "",
         scaleBusy: false,
         scaleMessage: "",
+        manualCopyOpen: false,
+        manualCopyBusy: false,
+        manualCopyMessage: "",
+        manualCopyStudents: [],
         questions: [],
         questionsError: "",
         questionsLoading: false,
@@ -1463,6 +1467,9 @@
         },
         openCopyViewer: function (event) {
           var copyId = dataOf(event, "copy");
+          this._openCopyId(copyId);
+        },
+        _openCopyId: function (copyId) {
           if (!copyId || !this.evalId) {
             return;
           }
@@ -1473,6 +1480,78 @@
           this.copyViewerOpen = true;
           this.copyViewerRotate = 0;
           this._loadCopy(copyId, false);
+        },
+        get manualCopyStudentOptions() {
+          return (this.manualCopyStudents || []).map(function (st) {
+            var suffix = st.copy_ids && st.copy_ids.length ? " (déjà " + st.copy_ids.length + " copie)" : " (sans copie)";
+            return { id: st.id, label: st.label + suffix };
+          });
+        },
+        get manualCopyHasAb() {
+          var copies = (this.overview && this.overview.copies) || [];
+          return copies.some(function (c) {
+            return c.version === "A" || c.version === "B";
+          });
+        },
+        openManualCopyModal: function () {
+          if (!this.evalId) {
+            return;
+          }
+          var self = this;
+          this.manualCopyMessage = "";
+          this.manualCopyOpen = true;
+          send(this._evalUrl() + "/noms")
+            .then(function (data) {
+              var list = (data && data.students) || [];
+              /* Élèves sans copie en premier */
+              list.sort(function (a, b) {
+                var ha = a.copy_ids && a.copy_ids.length ? 1 : 0;
+                var hb = b.copy_ids && b.copy_ids.length ? 1 : 0;
+                return ha - hb;
+              });
+              self.manualCopyStudents = list;
+            })
+            .catch(function (err) {
+              self.manualCopyMessage = err.message;
+            });
+        },
+        closeManualCopyModal: function () {
+          this.manualCopyOpen = false;
+        },
+        submitManualCopy: function () {
+          if (!this.evalId || this.manualCopyBusy) {
+            return;
+          }
+          var self = this;
+          var sid = this.$refs.manualCopyStudent ? this.$refs.manualCopyStudent.value : "";
+          var ver = this.$refs.manualCopyVersion ? this.$refs.manualCopyVersion.value : "";
+          this.manualCopyBusy = true;
+          this.manualCopyMessage = "Création de la copie…";
+          send(this._evalUrl() + "/copies/manuelle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              student_id: sid || "",
+              version: ver || null,
+              include_names: !this.anonymous,
+            }),
+          })
+            .then(function (data) {
+              if (data && data.overview) {
+                self.overview = data.overview;
+                self._syncScaleFromOverview();
+              }
+              self.manualCopyOpen = false;
+              if (data && data.copy_id) {
+                self._openCopyId(data.copy_id);
+              }
+            })
+            .catch(function (err) {
+              self.manualCopyMessage = err.message;
+            })
+            .finally(function () {
+              self.manualCopyBusy = false;
+            });
         },
         _loadCopy: function (copyId, keepPage) {
           var self = this;

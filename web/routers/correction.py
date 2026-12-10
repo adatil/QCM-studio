@@ -255,6 +255,12 @@ class GradeScaleRequest(BaseModel):
     include_names: bool = False
 
 
+class ManualCopyRequest(BaseModel):
+    student_id: str = Field(default="", max_length=64)
+    version: str | None = Field(default=None, max_length=4)
+    include_names: bool = False
+
+
 @router.post("/api/correction/evaluations/{eval_id}/mosaique/confirmer-ia")
 async def api_confirm_all_ai(request: Request, eval_id: str) -> JSONResponse:
     payload = await _parse_body(request, ConfirmAiRequest, optional=True)
@@ -270,6 +276,20 @@ async def api_update_grade_scale(request: Request, eval_id: str) -> JSONResponse
         _base_dir(request),
         eval_id,
         grade_scale=payload.grade_scale,
+        include_names=payload.include_names,
+    )
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/correction/evaluations/{eval_id}/copies/manuelle")
+async def api_create_manual_copy(request: Request, eval_id: str) -> JSONResponse:
+    payload = await _parse_body(request, ManualCopyRequest)
+    data = await _call(
+        svc.create_manual_copy,
+        _base_dir(request),
+        eval_id,
+        payload.student_id,
+        version=payload.version,
         include_names=payload.include_names,
     )
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})

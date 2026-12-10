@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=13"></script>
+  <script src="/static/js/correction.js?v=14"></script>
 {% endblock %}
 
 {% block content %}
@@ -207,6 +207,10 @@
           <button type="button" class="btn btn--sm btn--primary" :disabled="scaleBusy" @click="applyCustomScale">Appliquer</button>
         </span>
         <span class="muted" x-show="scaleMessage" x-text="scaleMessage"></span>
+        <button type="button" class="btn btn--sm btn--ghost" @click="openManualCopyModal"
+                title="Ajouter et saisir manuellement une copie rédigée sur feuille libre">
+          + Saisir une copie (feuille libre)
+        </button>
       </div>
     </div>
 
@@ -577,6 +581,40 @@
         </p>
       </aside>
     </div>
+  </div>
+
+  <!-- Modale Saisie d'une copie sur feuille libre -->
+  <div class="backdrop" x-show="manualCopyOpen" x-cloak @click="closeManualCopyModal"></div>
+  <div class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="manual-copy-title" x-show="manualCopyOpen" x-cloak>
+    <div class="zoom-modal__head">
+      <h3 id="manual-copy-title" class="conception__heading">Saisir une copie sur feuille libre</h3>
+      <button type="button" class="icon-btn" aria-label="Fermer" @click="closeManualCopyModal">✕</button>
+    </div>
+    <form class="zoom-modal__body stack" @submit.prevent="submitManualCopy">
+      <p class="muted">Crée une copie vierge pour un élève ayant composé sur feuille libre, puis ouvre la fiche pour saisir ses réponses QCM et courtes.</p>
+      <label class="field">
+        <span class="field__label">Élève (students.csv)</span>
+        <select class="input input--sm" x-ref="manualCopyStudent" :disabled="manualCopyBusy">
+          <option value="">— Copie anonyme —</option>
+          <template x-for="st in manualCopyStudentOptions" :key="st.id">
+            <option :value="st.id" x-text="st.label"></option>
+          </template>
+        </select>
+      </label>
+      <label class="field" x-show="manualCopyHasAb">
+        <span class="field__label">Version du sujet</span>
+        <select class="input input--sm" x-ref="manualCopyVersion" :disabled="manualCopyBusy">
+          <option value="">Auto (première version)</option>
+          <option value="A">Version A</option>
+          <option value="B">Version B</option>
+        </select>
+      </label>
+      <p class="muted" x-show="manualCopyMessage" x-text="manualCopyMessage"></p>
+      <div class="cluster">
+        <button type="submit" class="btn btn--primary btn--sm" :disabled="manualCopyBusy">Créer &amp; saisir les réponses</button>
+        <button type="button" class="btn btn--ghost btn--sm" @click="closeManualCopyModal">Annuler</button>
+      </div>
+    </form>
   </div>
 
   <!-- Modale Export Éléa (CSV + ZIP manuel & Synchro Playwright/Chrome) -->

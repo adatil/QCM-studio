@@ -1281,6 +1281,151 @@ def update_grade_scale(
     }
 
 
+def create_manual_copy(
+    base_dir: Path,
+    eval_id: str,
+    student_id: str = "",
+    *,
+    version: str | None = None,
+    include_names: bool = False,
+) -> dict[str, Any]:
+    """Ajoute une copie vierge (feuille libre) pour saisir manuellement les réponses dans la visionneuse."""
+    from core.correction_pipeline import save_short_grades
+
+    eval_dir = resolve_eval_dir(base_dir, eval_id)
+    sid = _validate_student_id(student_id)
+    req_ver = str(version or "").strip().upper()
+    if req_ver not in ("", "A", "B"):
+        raise CorrectionError("Version invalide (attendu A ou B).")
+
+    with ProjectLock(eval_dir, owner="web"):
+        try:
+            payload, _source = session_store.load_session(str(eval_dir), with_blobs=True)
+        except session_store.SessionStoreError as exc:
+            raise CorrectionDataError(f"Session de correction illisible : {exc}") from exc
+
+        answer_key = _load_answer_key(eval_dir, payload)
+        if payload is None:
+            if not answer_key:
+                raise CorrectionNotFoundError("Aucune session ni corrigé (answer_key.json) pour cette évaluation.")
+            payload = {
+                "scan_results": {},
+                "all_scores": {},
+                "scoring_mode": "mz1",
+                "grade_scale": None,
+                "answer_key": answer_key,
+            }
+
+        scan_results = payload.setdefault("scan_results", {})
+        if not isinstance(payload.get("all_scores"), dict):
+            payload["all_scores"] = {}
+
+        # Clé de copie suivante (même type int/str que les clés existantes, défaut int)
+        existing_ints = [int(k) for k in scan_results if str(k).isdigit()]
+        next_num = max(existing_ints, default=0) + 1
+        use_str_keys = bool(scan_results) and all(isinstance(k, str) for k in scan_results)
+        new_key: int | str = str(next_num) if use_str_keys else next_num
+
+        # Gabarit de questions depuis une copie existante (en respectant A/B si demandé)
+        template_copy: dict[str, Any] | None = None
+        for cdata in scan_results.values():
+            if not isinstance(cdata, dict):
+                continue
+            if template_copy is None:
+                template_copy = cdata
+            if req_ver:
+                cver = str(cdata.get("version") or "").upper()
+                if not cver:
+                    qids = [str(b.get("qid") or "") for b in (cdata.get("boxes") or [])] + [
+                        str(s.get("qid") or "") for s in _short_list(cdata)
+                    ]
+                    if any(q.endswith(f"-{req_ver}") for q in qids):
+                        cver = req_ver
+                if cver == req_ver:
+                    template_copy = cdata
+                    break
+
+        new_boxes: list[dict[str, Any]] = []
+        new_short: list[dict[str, Any]] = []
+        if template_copy is not None:
+            for b in template_copy.get("boxes") or []:
+                if not isinstance(b, dict):
+                    continue
+                nb = dict(b)
+                nb["is_checked"] = False
+                nb["status"] = "UNCHECKED"
+                nb["fill_ratio"] = 0.0
+                new_boxes.append(nb)
+            for sa in _short_list(template_copy):
+                qid = str(sa.get("qid") or "")
+                if not qid:
+                    continue
+                new_short.append(
+                    {
+                        "qid": qid,
+                        "status": "PENDING",
+                        "is_correct": False,
+                        "points": 0.0,
+                        "max": float(sa.get("max") or 1.0),
+                        "ai_latex": "",
+                        "comment": "Feuille libre",
+                    }
+                )
+        elif isinstance(answer_key, dict):
+            for qid, entry in answer_key.items():
+                if not isinstance(entry, dict):
+                    continue
+                qtype = str(entry.get("type") or "qcm").lower()
+                if qtype == "short":
+                    new_short.append(
+                        {
+                            "qid": str(qid),
+                            "status": "PENDING",
+                            "is_correct": False,
+                            "points": 0.0,
+                            "max": 1.0,
+                            "ai_latex": "",
+                            "comment": "Feuille libre",
+                        }
+                    )
+                else:
+                    letters = [str(x).upper() for x in (entry.get("correct_letters") or []) if str(x).strip()]
+                    nb_choices = max(int(entry.get("num_choices") or 4), len(letters) or 4)
+                    for idx in range(nb_choices):
+                        letter = chr(ord("A") + idx)
+                        new_boxes.append(
+                            {
+                                "qid": str(qid),
+                                "choice_idx": idx,
+                                "is_checked": False,
+                                "status": "UNCHECKED",
+                                "fill_ratio": 0.0,
+                                "correct": 1 if letter in letters else 0,
+                            }
+                        )
+
+        new_entry: dict[str, Any] = {
+            "student_id": sid,
+            "copy_id": new_key,
+            "manual_copy": True,
+            "pages_unwarped": {},
+            "boxes": new_boxes,
+            "short_answers": new_short,
+        }
+        if req_ver:
+            new_entry["version"] = req_ver
+        scan_results[new_key] = new_entry
+        _rescore_copies(payload, [new_key])
+        session_store.save_session(str(eval_dir), payload)
+        save_short_grades(str(eval_dir / "short_answers_grades.json"), scan_results)
+
+    return {
+        "ok": True,
+        "copy_id": str(new_key),
+        "overview": load_evaluation_overview(base_dir, eval_id, include_names=include_names),
+    }
+
+
 def _unique_scan_pdf_path(scans_dir: Path, filename: str) -> Path:
     """Retourne un chemin PDF unique dans ``scans_web/`` sans écraser un scan précédent."""
     safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename or "scans.pdf").stem)[:48] or "scans"
