@@ -652,6 +652,24 @@ def load_evaluation_overview(base_dir: Path, eval_id: str, include_names: bool =
     }
     meta = _read_meta(eval_dir)
     classe, name = _split_eval_id(eval_id)
+    answer_key = _load_answer_key(eval_dir, payload)
+    from core.short_mosaic_helpers import detect_version_badge
+
+    has_ab = bool(meta.get("two_versions")) or any(
+        detect_version_badge(str(qid)) in ("A", "B") for qid in (answer_key or {})
+    )
+    if not has_ab and isinstance(payload, dict):
+        for _k, _cid, cdata in _iter_copies(payload):
+            if str(cdata.get("version") or "").upper() in ("A", "B"):
+                has_ab = True
+                break
+            qids = [str(b.get("qid") or "") for b in (cdata.get("boxes") or []) if isinstance(b, dict)] + [
+                str(s.get("qid") or "") for s in _short_list(cdata)
+            ]
+            if any(detect_version_badge(q) in ("A", "B") for q in qids):
+                has_ab = True
+                break
+
     return {
         "evaluation": {
             "id": make_eval_id(classe, name),
@@ -660,6 +678,7 @@ def load_evaluation_overview(base_dir: Path, eval_id: str, include_names: bool =
             "subject": meta.get("subject", ""),
             "date": meta.get("date", ""),
             "locked": is_project_locked(eval_dir) is not None,
+            "has_ab": has_ab,
             "scoring_mode": payload.get("scoring_mode") or scores_doc.get("scoring_mode"),
             "grade_scale": payload["grade_scale"] if "grade_scale" in payload else scores_doc.get("grade_scale"),
         },

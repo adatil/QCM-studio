@@ -1553,10 +1553,7 @@
           });
         },
         get manualCopyHasAb() {
-          var copies = (this.overview && this.overview.copies) || [];
-          return copies.some(function (c) {
-            return c.version === "A" || c.version === "B";
-          });
+          return Boolean(this.overview && this.overview.evaluation && this.overview.evaluation.has_ab);
         },
         openManualCopyModal: function () {
           if (!this.evalId) {
