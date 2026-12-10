@@ -44,6 +44,61 @@
     return encodeURIComponent(String(value));
   }
 
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderKatexExpr(expr) {
+    if (!window.katex || typeof window.katex.renderToString !== "function") {
+      return escapeHtml(expr);
+    }
+    try {
+      return window.katex.renderToString(expr, {
+        throwOnError: false,
+        strict: false,
+      });
+    } catch (_err) {
+      return escapeHtml(expr);
+    }
+  }
+
+  function renderMathHtml(raw) {
+    if (!raw) {
+      return "";
+    }
+    var s = String(raw).trim();
+    if (!s) {
+      return "";
+    }
+    if (/\$([^$]+)\$/.test(s)) {
+      var out = "";
+      var lastIndex = 0;
+      var re = /\$([^$]+)\$/g;
+      var match;
+      while ((match = re.exec(s)) !== null) {
+        if (match.index > lastIndex) {
+          out += escapeHtml(s.slice(lastIndex, match.index));
+        }
+        out += renderKatexExpr(match[1]);
+        lastIndex = re.lastIndex;
+      }
+      if (lastIndex < s.length) {
+        out += escapeHtml(s.slice(lastIndex));
+      }
+      return out;
+    }
+    var hasLatexSyntax = /[\\_{}^]/.test(s);
+    if (!hasLatexSyntax && /[A-Za-zÀ-ÿ]{3,}\s+[A-Za-zÀ-ÿ]{2,}/.test(s)) {
+      return escapeHtml(s);
+    }
+    return renderKatexExpr(s);
+  }
+
   function closestEl(target, selector) {
     return target && target.closest ? target.closest(selector) : null;
   }
@@ -925,6 +980,10 @@
         get mosaicExpected() {
           return (this.mosaic && (this.mosaic.expected || this.mosaic.expected_latex)) || "—";
         },
+        get mosaicExpectedHtml() {
+          var raw = (this.mosaic && (this.mosaic.expected_latex || this.mosaic.expected)) || "";
+          return raw ? renderMathHtml(raw) : "—";
+        },
         get mosaicMaxLabel() {
           return "barème : " + fmt(this.maxPoints) + " pt";
         },
@@ -1000,10 +1059,13 @@
               cls += " ai-pill--mixed";
               statusLabel = valCount + "/" + cids.length + " validé(s)";
             }
+            var rawText = String(g.text || "");
             return {
               key: g.norm || String(index),
               index: index,
-              text: "« " + g.text + " »",
+              rawText: rawText,
+              text: "« " + rawText + " »",
+              html: "«\u00a0" + renderMathHtml(rawText) + "\u00a0»",
               countLabel: "(" + g.count + ")",
               cls: cls,
               statusLabel: statusLabel,
@@ -1080,6 +1142,7 @@
                 noCrop: !item.has_crop,
                 src: base + seg(item.copy_id) + qidPart,
                 ai: item.ai_latex || "",
+                aiHtml: renderMathHtml(item.ai_latex || ""),
                 hasAi: Boolean(item.ai_latex),
                 aiHint: aiHint,
                 comment: item.comment || "",
@@ -1601,7 +1664,13 @@
           });
           this.copyQcmSel = sel;
           this.copyViewerRev += 1; /* force le rechargement de la page annotée */
-          this.copyViewerMessage = this.copyViewerPages.length ? "" : "Aucune page numérisée disponible pour cette copie.";
+          if (this.copyViewerPages.length) {
+            this.copyViewerMessage = "";
+          } else if (data && data.manual_copy) {
+            this.copyViewerMessage = "Copie sur feuille libre (aucune page scannée) — saisissez les réponses dans le panneau de droite.";
+          } else {
+            this.copyViewerMessage = "Aucune page numérisée disponible pour cette copie.";
+          }
         },
         closeCopyViewer: function () {
           this.copyViewerOpen = false;
@@ -1897,8 +1966,10 @@
                 badgeCls: look.badge,
                 badgeText: badgeText,
                 expected: s.expected || "",
+                expectedHtml: renderMathHtml(s.expected_latex || s.expected || ""),
                 hasExpected: Boolean(s.expected),
                 ai: s.ai_latex || "",
+                aiHtml: renderMathHtml(s.ai_latex || ""),
                 hasAi: Boolean(s.ai_latex),
                 comment: s.comment || "",
                 hasComment: Boolean(s.comment),
@@ -3234,6 +3305,9 @@
         },
         get zoomAi() {
           return this.activeItem ? this.activeItem.ai : "";
+        },
+        get zoomAiHtml() {
+          return this.activeItem ? this.activeItem.aiHtml : "";
         },
         get zoomHasAi() {
           return this.zoomAi !== "";

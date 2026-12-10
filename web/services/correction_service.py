@@ -1326,10 +1326,12 @@ def create_manual_copy(
         use_str_keys = bool(scan_results) and all(isinstance(k, str) for k in scan_results)
         new_key: int | str = str(next_num) if use_str_keys else next_num
 
-        # Gabarit de questions depuis une copie existante (en respectant A/B si demandé)
+        # Gabarit de questions depuis une copie existante non vide (en respectant A/B si demandé)
         template_copy: dict[str, Any] | None = None
         for cdata in scan_results.values():
             if not isinstance(cdata, dict):
+                continue
+            if not (cdata.get("boxes") or _short_list(cdata)):
                 continue
             if template_copy is None:
                 template_copy = cdata
@@ -2283,6 +2285,7 @@ def _copy_detail_from_payload(
     return {
         "eval_id": eval_id,
         **_copy_summary(copy_id, data, score, names, include_names),
+        "manual_copy": bool(data.get("manual_copy")),
         "locked": is_project_locked(eval_dir) is not None,
         "pages": _page_numbers(_copy_pages_dict(data)),
         "qcm_items": _qcm_items(data, score, answer_key, scoring_mode),

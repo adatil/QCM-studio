@@ -3,11 +3,13 @@
 {% block content_class %} content--fluid{% endblock %}
 
 {% block extra_styles %}
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/static/css/parity.css?v=3">
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/correction.js?v=14"></script>
+  <script src="/static/vendor/katex/katex.min.js"></script>
+  <script src="/static/js/correction.js?v=16"></script>
 {% endblock %}
 
 {% block content %}
@@ -298,7 +300,7 @@
           </h3>
           <p class="mosaic__statement" x-show="hasStatement" x-text="mosaicStatement"></p>
           <p class="mosaic__expected">
-            Attendu : <code x-text="mosaicExpected"></code>
+            Attendu : <span class="math-inline" x-html="mosaicExpectedHtml"></span>
             <span class="muted num" x-text="mosaicMaxLabel"></span>
           </p>
         </div>
@@ -361,7 +363,7 @@
         <span class="ai-groups__title muted">Groupes IA :</span>
         <template x-for="group in groupList" :key="group.key">
           <span :class="group.cls">
-            <span class="ai-pill__text" x-text="group.text"></span>
+            <span class="ai-pill__text" :title="group.rawText" x-html="group.html"></span>
             <span class="ai-pill__count num" x-text="group.countLabel"></span>
             <span class="ai-pill__status" x-show="group.statusLabel" x-text="group.statusLabel"></span>
             <button type="button" class="grade-btn grade-btn--ok" :data-index="group.index" data-grade="full"
@@ -404,7 +406,7 @@
             </button>
             <div class="vignette__noimg" x-show="item.noCrop">Pas d'image</div>
             <p class="vignette__ai" x-show="item.hasAi">
-              <span class="muted">IA :</span> <code x-text="item.ai"></code>
+              <span class="muted">IA :</span> <span class="math-inline" x-html="item.aiHtml"></span>
               <span class="vignette__hint" x-text="item.aiHint"></span>
             </p>
             <p class="vignette__comment muted" x-show="item.hasComment" x-text="item.comment"></p>
@@ -441,7 +443,7 @@
     <div class="zoom-modal__body">
       <img class="zoom-modal__img" x-show="zoomHasCrop" :src="zoomSrc" alt="Réponse manuscrite agrandie">
       <div class="vignette__noimg" x-show="zoomNoCrop">Pas d'image</div>
-      <p class="vignette__ai" x-show="zoomHasAi"><span class="muted">IA :</span> <code x-text="zoomAi"></code></p>
+      <p class="vignette__ai" x-show="zoomHasAi"><span class="muted">IA :</span> <span class="math-inline" x-html="zoomAiHtml"></span></p>
     </div>
     <div class="zoom-modal__foot">
       <label class="field zoom-modal__comment">
@@ -554,8 +556,8 @@
                           :title="s.pageTitle" @click="gotoCopyPage" x-text="s.label"></button>
                   <span :class="s.badgeCls" x-text="s.badgeText"></span>
                 </div>
-                <p class="cv-item__line" x-show="s.hasExpected"><span class="muted">Attendu :</span> <code x-text="s.expected"></code></p>
-                <p class="cv-item__line" x-show="s.hasAi"><span class="muted">Lu :</span> <code x-text="s.ai"></code></p>
+                <p class="cv-item__line" x-show="s.hasExpected"><span class="muted">Attendu :</span> <span class="math-inline" x-html="s.expectedHtml"></span></p>
+                <p class="cv-item__line" x-show="s.hasAi"><span class="muted">Lu :</span> <span class="math-inline" x-html="s.aiHtml"></span></p>
                 <p class="cv-item__line muted" x-show="s.hasComment" x-text="s.comment"></p>
                 <div class="cluster">
                   <button type="button" class="grade-btn grade-btn--ok" :data-qid="s.qid" data-grade="full"
