@@ -144,7 +144,7 @@ def generate_evaluation(
             fixed_selection=True,
             is_solution=is_solution,
             anonymous_mode=True if is_solution else bool(anonymous_mode),
-            anonymous_copies=1 if is_solution else (ANONYMOUS_COPIES if anonymous_mode else None),
+            anonymous_copies=1 if is_solution else (ANONYMOUS_COPIES if (anonymous_mode and students is None) else None),
             short_answer_mode=short_mode,
             paper_format="A4" if is_solution else paper,
             two_versions=bool(two_versions),

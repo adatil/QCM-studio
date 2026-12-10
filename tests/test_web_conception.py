@@ -1103,6 +1103,48 @@ def test_generate_evaluation_uses_workspace_banque_and_ab_targets(tmp_path: Path
     assert tex.count("\\begin{question}{q-4}") == 1
 
 
+def test_anonymous_copies_uses_class_size_plus_two(tmp_path, monkeypatch):
+    """En mode copies anonymes avec une classe de 35 élèves, on génère 35+2=37 copies (pas 30)."""
+    from core.generation import generate_evaluation
+
+    ws = tmp_path / "ws_anon35"
+    qdir = ws / "src" / "questions" / "2nde" / "automatismes"
+    qdir.mkdir(parents=True)
+    (qdir / "calc.tex").write_text(
+        "\\element{calc}{\n"
+        "  \\begin{question}{q-1} Q1 \\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    roster = ws / "1erespe1.csv"
+    rows = ["Nom;Prénom"] + [f"ELEVE{i};Prenom{i}" for i in range(1, 36)]
+    roster.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    captured_tex = []
+
+    def fake_compile(cmd, cwd=None, **_kwargs):
+        tex_name = cmd[-1]
+        p = Path(cwd) / tex_name
+        if tex_name == "main.tex":
+            captured_tex.append(p.read_text(encoding="utf-8"))
+        Path(cwd, tex_name.replace(".tex", ".pdf")).write_bytes(b"%PDF-1.4\n")
+        return 0, "", ""
+
+    monkeypatch.setenv("QCM_STUDIO_HOME", str(ws))
+    monkeypatch.setattr("core.generation.run_latex_compilation", fake_compile)
+    res = generate_evaluation(
+        ws,
+        classe="1erespe1",
+        level="2nde",
+        subject="automatismes",
+        selected_data=[("calc", ["q-1"])],
+        students_csv=roster,
+        anonymous_mode=True,
+    )
+    assert res["ok"] is True
+    assert "\\providecommand{\\anonymouscopies}{37}" in captured_tex[0]
+
+
 NEW_BLOCK = (
     "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
     "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"

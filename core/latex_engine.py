@@ -794,9 +794,10 @@ def build_monolithic_latex(
         students_csv = students_csv or os.path.join(base_dir, "students.csv")
         count_students = 0
         if os.path.exists(students_csv):
-            with open(students_csv, encoding="utf-8-sig") as sf:
-                lines = [ln for ln in sf.read().splitlines() if ln.strip()]
-                count_students = max(0, len(lines) - 1)
+            from utils.csv_helper import read_text_with_fallback
+
+            lines = [ln for ln in read_text_with_fallback(students_csv).splitlines() if ln.strip()]
+            count_students = max(0, len(lines) - 1)
         anonymous_copies = max(1, count_students + 2) if count_students > 0 else 30
 
     template = _sub_providecommand(template, "anonymousmode", anon_val)
