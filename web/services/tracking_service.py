@@ -1174,19 +1174,26 @@ def run_ai_sheet_job(reporter: Any, base_dir: Path, privacy_state: Any, plan: di
     sheets: dict[str, dict[str, Any]] = {}
     ai_errors: dict[str, str] = {}
     engine_info = eng
+    from concurrent.futures import ThreadPoolExecutor
+
+    prepared: list[tuple[int, dict[str, Any], list[dict[str, Any]], dict[str, str]]] = []
     for index, grp in enumerate(groups):
         if reporter.cancelled():
             raise TrackingGenerationError("Génération annulée.")
         ai_ctx = plan["ai_context"][grp["id"]]
-        reporter.update(3 + 57 * index / total, f"Conception IA « {grp['name']} » ({index + 1}/{total})…")
         questions, snippets = _missed_questions_payload(base_dir, plan, ai_ctx, cache)
         if eng in AI_REMOTE_ENGINES and privacy_state is not None:
             try:
                 privacy_state.record_call(eng, "Suivi · fiche de remédiation 100 % IA")
             except RuntimeError as exc:
                 raise TrackingForbiddenError(str(exc)) from exc
+        prepared.append((index, grp, questions, snippets))
+
+    def _run_group(item: tuple[int, dict[str, Any], list[dict[str, Any]], dict[str, str]]) -> tuple[dict[str, Any] | None, Exception | None]:
+        _idx, grp_item, questions, snippets = item
+        ai_ctx = plan["ai_context"][grp_item["id"]]
         try:
-            result = ai_service.generate_full_remediation_sheet(
+            res = ai_service.generate_full_remediation_sheet(
                 plan["base_dir"],
                 plan["level"],
                 plan["subject"],
@@ -1200,13 +1207,32 @@ def run_ai_sheet_job(reporter: Any, base_dir: Path, privacy_state: Any, plan: di
                 snippets=snippets,
                 on_status_callback=lambda message: reporter.log(str(message)),
             )
-        except ValueError as exc:
-            raise TrackingError(str(exc)) from exc
-        except Exception as exc:  # moteur indisponible, quota, délai…
+            return res, None
+        except Exception as exc:
+            return None, exc
+
+    if len(prepared) > 1 and eng != "ollama":
+        reporter.update(5, f"Conception IA en parallèle ({len(prepared)} groupes)…")
+        with ThreadPoolExecutor(max_workers=min(3, len(prepared))) as pool:
+            outcomes = list(pool.map(_run_group, prepared))
+    else:
+        outcomes = []
+        for item in prepared:
+            if reporter.cancelled():
+                raise TrackingGenerationError("Génération annulée.")
+            idx, grp_item, _q, _s = item
+            reporter.update(3 + 57 * idx / total, f"Conception IA « {grp_item['name']} » ({idx + 1}/{total})…")
+            outcomes.append(_run_group(item))
+
+    for (_index, grp, _q, _s), (result, exc) in zip(prepared, outcomes, strict=True):
+        if exc is not None:
+            if isinstance(exc, ValueError):
+                raise TrackingError(str(exc)) from exc
             logger.warning("[Suivi web] Fiche IA impossible (%s) : %s", grp["id"], exc)
             ai_errors[grp["id"]] = "Échec IA : " + ((str(exc).strip().splitlines() or [""])[0][:180])
             grp.update({"ai_only": True, "extra_blocks": [], "memo": ""})
             continue
+        assert result is not None
         engine_info = str(result.get("engine") or eng)[:80]
         sheet_id = f"s-{uuid.uuid4().hex[:10]}"
         stored = []

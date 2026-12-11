@@ -797,8 +797,10 @@ def test_full_sheet_prompt_is_rgpd_safe_and_cards_validated(workspace, monkeypat
     assert by_n["remediation-fiche-ia-01"]["valid"] is True
     assert by_n["remediation-fiche-ia-02"]["valid"] is False and "QCM" in by_n["remediation-fiche-ia-02"]["error"]
     assert by_n["remediation-fiche-ia-03"]["valid"] is False and "interdite" in by_n["remediation-fiche-ia-03"]["error"]
-    # Seuls les exercices structurellement sûrs passent par la sandbox pdflatex
-    assert len(sandboxed) == 2 and all("\\input" not in s for s in sandboxed)
+    # Les 2 exercices structurellement sûrs sont validés en 1 seule passe pdflatex
+    assert len(sandboxed) == 1
+    assert "remediation-fiche-ia-01" in sandboxed[0] and "remediation-fiche-ia-04" in sandboxed[0]
+    assert all("\\input" not in s for s in sandboxed)
 
 
 def test_sheet_memo_sanitizer_rejects_unsafe_content() -> None:

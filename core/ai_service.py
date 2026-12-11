@@ -1357,16 +1357,15 @@ def generate_similar_questions(
     raw, engine_info = (result[0], str(result[1])) if isinstance(result, tuple) else (result, str(engine))
     latex = sanitize_latex_code(str(raw or ""))
     cards = parse_questions_into_cards(latex, VARIANT_THEME, existing_ids=set())[: max(1, min(VARIANT_MAX_COUNT, int(count)))]
-    for card in cards:
-        card["valid"], card["error"] = True, None
-        forbidden = forbidden_tex_reason(card["raw_latex"])
-        if forbidden:
-            card["valid"], card["error"] = False, forbidden
-        elif validate:
-            ok, err = validate_questions_sandbox(
-                base_dir, card["raw_latex"], VARIANT_THEME, short_answer_mode=fmt == "short"
-            )
-            card["valid"], card["error"] = bool(ok), (None if ok else str(err or "Erreur LaTeX.")[-400:])
+    _validate_cards_sandbox(
+        base_dir,
+        cards,
+        VARIANT_THEME,
+        fmt,
+        validate=validate,
+        check_structure=False,
+        on_status_callback=on_status_callback,
+    )
     return {"engine": engine_info, "source_qid": question.get("qid") or qid, "format": fmt, "cards": cards}
 
 
@@ -1567,6 +1566,49 @@ def _card_structure_error(card, question_format):
     return None
 
 
+def _validate_cards_sandbox(
+    base_dir,
+    cards,
+    theme,
+    fmt,
+    *,
+    validate=True,
+    check_structure=True,
+    on_status_callback=None,
+):
+    """Valide les cartes en 1 seule passe ``pdflatex`` si tout compile, sinon isole carte par carte."""
+    candidates = []
+    for card in cards:
+        error = forbidden_tex_reason(card["raw_latex"])
+        if error is None and check_structure:
+            error = _card_structure_error(card, fmt)
+        if error is not None:
+            card["valid"], card["error"] = False, error
+        else:
+            card["valid"], card["error"] = True, None
+            candidates.append(card)
+    if not validate or not candidates:
+        return
+    short = fmt == "short"
+    if len(candidates) > 1:
+        if on_status_callback:
+            on_status_callback(f"Validation LaTeX groupée ({len(candidates)} exercices)…")
+        batch_ok, _batch_err = validate_questions_sandbox(
+            base_dir,
+            "\n\n".join(c["raw_latex"] for c in candidates),
+            theme,
+            short_answer_mode=short,
+        )
+        if batch_ok:
+            return
+    for idx, card in enumerate(candidates, start=1):
+        if on_status_callback:
+            on_status_callback(f"Validation LaTeX de l'exercice {idx}/{len(candidates)}…")
+        ok, err = validate_questions_sandbox(base_dir, card["raw_latex"], theme, short_answer_mode=short)
+        card["valid"] = bool(ok)
+        card["error"] = None if ok else str(err or "Erreur LaTeX.")[-400:]
+
+
 def generate_full_remediation_sheet(
     base_dir,
     level,
@@ -1611,16 +1653,15 @@ def generate_full_remediation_sheet(
     memo, rest = extract_sheet_memo(str(raw or ""))
     latex = sanitize_latex_code(rest)
     cards = parse_questions_into_cards(latex, FULL_SHEET_THEME, existing_ids=set())[:count]
-    for idx, card in enumerate(cards, start=1):
-        if on_status_callback:
-            on_status_callback(f"Validation LaTeX de l'exercice {idx}/{len(cards)}…")
-        error = forbidden_tex_reason(card["raw_latex"]) or _card_structure_error(card, fmt)
-        if error is None and validate:
-            ok, err = validate_questions_sandbox(
-                base_dir, card["raw_latex"], FULL_SHEET_THEME, short_answer_mode=fmt == "short"
-            )
-            error = None if ok else str(err or "Erreur LaTeX.")[-400:]
-        card["valid"], card["error"] = error is None, error
+    _validate_cards_sandbox(
+        base_dir,
+        cards,
+        FULL_SHEET_THEME,
+        fmt,
+        validate=validate,
+        check_structure=True,
+        on_status_callback=on_status_callback,
+    )
     return {
         "engine": engine_info,
         "format": fmt,
