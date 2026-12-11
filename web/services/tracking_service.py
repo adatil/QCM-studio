@@ -1441,14 +1441,21 @@ def _remediation_student_assignments(
     from core.roster import read_roster
 
     groups, _customized = _current_groups(ctx)
-    pdf_by_gid: dict[str, Path] = {}
+    pdf_by_gid: dict[str, dict[str, Path]] = {}
     for g in manifest.get("groups") or []:
         gid = str(g.get("id") or "")
-        fname = str((g.get("files") or {}).get("fiche") or "")
+        files = g.get("files") or {}
+        fname = str(files.get("fiche") or "")
         if gid and fname:
             pdf = (lot_dir / fname).resolve()
             if pdf.parent == lot_dir.resolve() and pdf.is_file():
-                pdf_by_gid[gid] = pdf
+                entry_files: dict[str, Path] = {"fiche": pdf}
+                cname = str(files.get("corrige") or "")
+                if cname:
+                    cpdf = (lot_dir / cname).resolve()
+                    if cpdf.parent == lot_dir.resolve() and cpdf.is_file():
+                        entry_files["corrige"] = cpdf
+                pdf_by_gid[gid] = entry_files
 
     roster = ctx["raw"].get("roster") or {}
     emails: dict[str, str] = {}
@@ -1470,8 +1477,8 @@ def _remediation_student_assignments(
 
     assignments: list[dict[str, str]] = []
     for grp in groups:
-        pdf_path = pdf_by_gid.get(str(grp.get("id") or ""))
-        if pdf_path is None:
+        grp_files = pdf_by_gid.get(str(grp.get("id") or ""))
+        if not grp_files:
             continue
         for sid in grp.get("student_ids") or []:
             display = str(roster.get(sid) or "").strip()
@@ -1482,7 +1489,8 @@ def _remediation_student_assignments(
                     "nom": display,
                     "prenom": "",
                     "email": emails.get(sid, ""),
-                    "pdf_path": str(pdf_path),
+                    "pdf_path": str(grp_files["fiche"]),
+                    "corrige_path": str(grp_files["corrige"]) if "corrige" in grp_files else "",
                 }
             )
     return assignments
@@ -1498,6 +1506,7 @@ def run_remediation_elea_sync_job(
     target_url: str,
     create_title: str = "",
     section: str = "",
+    include_corrige: bool = True,
 ) -> dict[str, Any]:
     """Diffuse un lot de fiches d'entraînement vers un devoir Éléa (ZIP ciblé par élève, sans notes)."""
     import json
@@ -1545,7 +1554,12 @@ def run_remediation_elea_sync_job(
     def _build_bundle(downloaded_csv: str, _out_csv: str, out_zip: str) -> dict[str, Any]:
         if reporter is not None:
             reporter.update(55, "Préparation du ZIP ciblé par élève…")
-        return build_remediation_elea_zip(downloaded_csv, assignments, out_zip)
+        return build_remediation_elea_zip(
+            downloaded_csv,
+            assignments,
+            out_zip,
+            include_corrige=bool(include_corrige),
+        )
 
     res = sync_to_elea(
         target_url.strip(),

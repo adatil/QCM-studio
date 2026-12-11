@@ -570,6 +570,9 @@
               <span class="field__label">Section (optionnel)</span>
               <input type="text" class="input input--sm" maxlength="120" placeholder="ex. Entraînement" x-ref="remEleaSection">
             </label>
+            <label class="check">
+              <input type="checkbox" x-ref="remEleaCorrige" checked> Inclure le corrigé
+            </label>
           </div>
           <div class="cluster">
             <button type="button" class="btn btn--primary btn--sm" :disabled="remEleaBusy" @click="launchRemElea">Lancer la diffusion Éléa</button>

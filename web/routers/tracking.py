@@ -108,6 +108,7 @@ class RemediationEleaSyncRequest(BaseModel):
     target_url: str = Field(min_length=8, max_length=500)
     create_title: str = Field(default="", max_length=150)
     section: str = Field(default="", max_length=120)
+    include_corrige: bool = True
     subject: str | None = Field(default=None, max_length=80)
     eval: str | None = Field(default=None, max_length=81)
 
@@ -427,6 +428,7 @@ async def api_remediation_elea_sync(request: Request, classe: str) -> JSONRespon
         payload.target_url,
         payload.create_title,
         payload.section,
+        payload.include_corrige,
         label=f"Diffusion Éléa · {classe}",
     )
     return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})

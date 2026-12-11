@@ -1521,6 +1521,7 @@
           var url = (this.$refs.remEleaUrl && this.$refs.remEleaUrl.value || "").trim();
           var title = (this.$refs.remEleaTitle && this.$refs.remEleaTitle.value || "").trim();
           var section = (this.$refs.remEleaSection && this.$refs.remEleaSection.value || "").trim();
+          var includeCorrige = !(this.$refs.remEleaCorrige && this.$refs.remEleaCorrige.checked === false);
           if (!url) {
             this.remEleaMessage = "Saisissez l'URL du cours ou du devoir Éléa.";
             return;
@@ -1534,6 +1535,7 @@
             target_url: url,
             create_title: title,
             section: section,
+            include_corrige: includeCorrige,
           });
           sendJson(this._groupsBase() + "/elea/sync", "POST", body)
             .then(function (data) {

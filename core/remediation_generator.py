@@ -838,11 +838,11 @@ def _norm_elea_tokens(text):
     return tuple(sorted(tokens))
 
 
-def build_remediation_elea_zip(elea_worksheet_csv_path, student_assignments, output_zip_path):
-    """Construit un ZIP de feedback Éléa associant chaque élève à la fiche PDF de son groupe.
+def build_remediation_elea_zip(elea_worksheet_csv_path, student_assignments, output_zip_path, include_corrige=True):
+    """Construit un ZIP de feedback Éléa associant chaque élève à la fiche PDF (+ corrigé) de son groupe.
 
-    ``student_assignments`` : liste de dicts ``{nom, prenom, email?, pdf_path}``.
-    Format Moodle : ``<Nom complet>_<id_participant>_assignsubmission_file_fiche_entrainement.pdf``.
+    ``student_assignments`` : liste de dicts ``{nom, prenom, email?, pdf_path, corrige_path?}``.
+    Format Moodle : ``<Nom complet>_<id_participant>_assignsubmission_file_<nom>.pdf``.
     """
     import csv
 
@@ -928,6 +928,13 @@ def build_remediation_elea_zip(elea_worksheet_csv_path, student_assignments, out
                     zf.write(entry["pdf_path"], arcname=arcname)
                     used_arcnames.add(arcname)
                     pdfs_added += 1
+                corrige_path = str(entry.get("corrige_path") or "") if include_corrige else ""
+                if corrige_path and os.path.exists(corrige_path):
+                    corr_arc = f"{safe_name}_{safe_pid}_assignsubmission_file_fiche_entrainement_corrige.pdf"
+                    if corr_arc not in used_arcnames:
+                        zf.write(corrige_path, arcname=corr_arc)
+                        used_arcnames.add(corr_arc)
+                        pdfs_added += 1
 
     return {
         "elea_total": elea_total,

@@ -1070,8 +1070,10 @@ def test_build_remediation_elea_zip_matches_students_to_group_pdfs(tmp_path: Pat
     from core.remediation_generator import build_remediation_elea_zip
 
     pdf_a = tmp_path / "groupe_a.pdf"
+    corr_a = tmp_path / "groupe_a_corrige.pdf"
     pdf_b = tmp_path / "groupe_b.pdf"
     pdf_a.write_bytes(b"%PDF-GROUP-A")
+    corr_a.write_bytes(b"%PDF-CORR-A")
     pdf_b.write_bytes(b"%PDF-GROUP-B")
 
     worksheet = tmp_path / "elea.csv"
@@ -1085,20 +1087,22 @@ def test_build_remediation_elea_zip_matches_students_to_group_pdfs(tmp_path: Pat
     res = build_remediation_elea_zip(
         str(worksheet),
         [
-            {"nom": "DUPONT", "prenom": "Alice", "email": "alice.dupont@ecole.fr", "pdf_path": str(pdf_a)},
+            {"nom": "DUPONT", "prenom": "Alice", "email": "alice.dupont@ecole.fr", "pdf_path": str(pdf_a), "corrige_path": str(corr_a)},
             {"nom": "MARTIN", "prenom": "Bob", "email": "", "pdf_path": str(pdf_b)},
         ],
         str(out_zip),
     )
-    assert res == {"elea_total": 2, "matched_count": 2, "pdfs_added": 2}
+    assert res == {"elea_total": 2, "matched_count": 2, "pdfs_added": 3}
     with zipfile.ZipFile(out_zip) as zf:
         names = sorted(zf.namelist())
         assert names == [
             "Alice Dupont_101_assignsubmission_file_fiche_entrainement.pdf",
+            "Alice Dupont_101_assignsubmission_file_fiche_entrainement_corrige.pdf",
             "Martin Bob_202_assignsubmission_file_fiche_entrainement.pdf",
         ]
         assert zf.read(names[0]) == b"%PDF-GROUP-A"
-        assert zf.read(names[1]) == b"%PDF-GROUP-B"
+        assert zf.read(names[1]) == b"%PDF-CORR-A"
+        assert zf.read(names[2]) == b"%PDF-GROUP-B"
 
 
 def test_remediation_elea_config_and_sync_job(web, monkeypatch) -> None:
@@ -1165,7 +1169,7 @@ def test_remediation_elea_config_and_sync_job(web, monkeypatch) -> None:
     assert captured["upload_grades"] is False
     assert captured["create_title"] == "Entraînement 1NSI"
     res = web["app"].state.job_manager.get(sync_resp.json()["job_id"]).result
-    assert res["assign_url"].endswith("id=99") and res["pdfs_added"] == 1
+    assert res["assign_url"].endswith("id=99") and res["pdfs_added"] == 2
 
     html = client.get("/suivi", headers=headers).text
     assert "Diffuser sur Éléa" in html and "launchRemElea" in html
