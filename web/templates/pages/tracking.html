@@ -351,7 +351,27 @@
           </ul>
           <div class="cluster">
             <button type="button" class="btn btn--xs btn--ghost" :data-gid="grp.id" @click="previewGroup">👁 Aperçu des exercices</button>
+            <button type="button" class="btn btn--xs btn--ghost" :data-gid="grp.id" :disabled="sheetBusy || lotBusy"
+                    @click="generateGroupSheet" x-text="grp.sheetBtnLabel"
+                    title="Remplace les exercices banque/dynamiques par des exercices entièrement conçus par l'IA">🤖 Fiche 100 % IA</button>
             <button type="button" class="btn btn--xs btn--ghost" :data-gid="grp.id" @click="deleteGroup">🗑 Supprimer</button>
+          </div>
+          <div class="stack group-card__sheet" x-show="grp.sheet.hasSheet">
+            <div class="cluster">
+              <span class="badge" x-text="grp.sheet.label"></span>
+              <a class="btn btn--xs btn--ghost" x-show="grp.sheet.hasFiche" :href="grp.sheet.fiche_url" target="_blank" rel="noopener">📄 Fiche IA</a>
+              <a class="btn btn--xs btn--ghost" x-show="grp.sheet.hasCorrige" :href="grp.sheet.corrige_url" target="_blank" rel="noopener">✅ Corrigé IA</a>
+            </div>
+            <p class="muted" x-show="grp.sheet.warning" x-text="grp.sheet.warning"></p>
+            <ol class="group-card__preview" x-show="grp.sheet.hasExercises">
+              <template x-for="ex in grp.sheet.exercises" :key="ex.key">
+                <li>
+                  <span class="badge" :class="ex.badgeCls" x-text="ex.badge"></span>
+                  <span x-text="ex.preview"></span>
+                  <span class="muted" x-show="ex.error" x-text="ex.error"></span>
+                </li>
+              </template>
+            </ol>
           </div>
           <ol class="group-card__preview" x-show="grp.hasPreview">
             <template x-for="it in grp.previewItems" :key="it.key">
@@ -428,6 +448,15 @@
         <p class="muted" x-show="noAiSkills">Aucune question ratée sur cette sélection.</p>
       </div>
       <p class="muted" x-show="aiMessage" x-text="aiMessage" role="status"></p>
+      <div class="remediation-bar" x-show="hasAiVariants">
+        <label class="field field--inline">
+          <span class="field__label">Thème de banque</span>
+          <input type="text" class="input input--sm" x-ref="bankTheme" maxlength="60" :value="defaultBankTheme"
+                 aria-label="Thème de la banque pour l'enregistrement des exercices IA">
+        </label>
+        <span class="muted">Fichier <code>&lt;niveau&gt;/&lt;matière&gt;/&lt;thème&gt;.tex</code> de la banque (préfixe de matière conseillé).</span>
+      </div>
+      <p class="muted" x-show="bankMessage" x-text="bankMessage" role="status"></p>
       <ul class="group-card__variants" x-show="hasAiVariants">
         <template x-for="v in aiVariants" :key="v.key">
           <li class="group-card__member">
@@ -439,6 +468,9 @@
                 <option :value="opt.value" :selected="opt.selected" x-text="opt.label"></option>
               </template>
             </select>
+            <button type="button" class="btn btn--xs btn--ghost" x-show="v.canSave" :data-vid="v.id" :disabled="bankBusy"
+                    @click="saveVariantToBank">💾 Banque</button>
+            <span class="muted" x-show="v.savedLabel" x-text="v.savedLabel"></span>
           </li>
         </template>
       </ul>
@@ -468,11 +500,48 @@
             <option value="qcm">QCM</option>
           </select>
         </label>
+        <label class="field field--inline">
+          <span class="field__label">Exercices</span>
+          <select class="input input--sm" x-ref="lotSource" @change="onLotSourceChange" aria-label="Source des exercices du lot">
+            <option value="bank" selected>Banque + générateurs</option>
+            <option value="ai">🤖 Fiche 100 % IA</option>
+          </select>
+        </label>
         <button type="button" class="btn btn--primary btn--sm" :disabled="lotBusy" @click="generateLot"
                 x-text="lotBtnLabel">📦 Générer le lot PDF</button>
         <progress class="ai-run-bar__progress" max="100" :value="lotPct" x-show="lotBusy"></progress>
       </div>
       <p class="muted" x-show="lotMessage" x-text="lotMessage" role="status"></p>
+      <fieldset class="stack groups-ai">
+        <legend class="conception__subheading">🤖 Options « Fiche 100 % IA » (bouton d'un groupe ou lot complet)</legend>
+        <p class="rgpd-warning rgpd-warning--local">
+          Déclenchement explicite uniquement : l'IA conçoit tous les exercices du groupe (aucune question de la
+          banque). Seuls le niveau, la matière, les intitulés de compétences, les énoncés des questions ratées et des
+          taux de réussite agrégés sont transmis : jamais de nom ni d'identifiant d'élève. Chaque exercice est
+          validé par pdflatex avant d'entrer dans la fiche (12 exercices maximum).
+        </p>
+        <div class="remediation-bar">
+          <label class="field field--inline">
+            <span class="field__label">Moteur</span>
+            <select class="input input--sm" x-ref="sheetEngine" @change="onSheetEngineChange" aria-label="Moteur d'IA de la fiche">
+              <option value="ollama" selected>🟢 Ollama local</option>
+              <option value="lmstudio">🟢 LM Studio (local)</option>
+              <option value="albert">🟡 Albert (DINUM)</option>
+              <option value="mistral">🟡 Mistral AI (UE)</option>
+              <option value="auto">🔴 Auto (Claude puis agy)</option>
+              <option value="claude">🔴 Claude</option>
+            </select>
+          </label>
+          <label class="check">
+            <input type="checkbox" x-ref="sheetMemo" checked> Encadré mémo / méthode si utile
+          </label>
+          <label class="check" x-show="sheetRemote">
+            <input type="checkbox" x-ref="sheetConsent"> J'accepte l'envoi des énoncés et statistiques agrégées à un service en ligne
+          </label>
+          <span class="badge" x-text="sheetEngineBadge"></span>
+        </div>
+        <p class="muted" x-show="sheetMessage" x-text="sheetMessage" role="status"></p>
+      </fieldset>
       <div class="stack" x-show="hasLotResult">
         <div class="cluster">
           <a class="btn btn--sm btn--ghost" :href="lotZipUrl" download>⬇ Archive ZIP</a>

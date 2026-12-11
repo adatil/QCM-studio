@@ -73,6 +73,20 @@ class LotRequest(BaseModel):
     nb_questions: int = Field(default=6, ge=1, le=30)
     answer_format: Literal["short", "qcm"] = "short"
     group_ids: list[str] | None = Field(default=None, max_length=12)
+    # « ai » : fiche 100 % IA (option explicite, jamais automatique) ; « bank » : banque + générateurs
+    source: Literal["bank", "ai"] = "bank"
+    engine: str = Field(default="ollama", max_length=20)
+    consent: bool = False
+    include_memo: bool = True
+
+
+class BankSaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+    variant_id: str = Field(min_length=1, max_length=64)
+    theme: str = Field(min_length=2, max_length=60)
 
 
 class AIVariantRequest(BaseModel):
@@ -271,6 +285,30 @@ async def api_remediation_preview(request: Request, classe: str) -> JSONResponse
 @router.post("/api/suivi/classes/{classe}/remediation/lot", status_code=202)
 async def api_remediation_lot(request: Request, classe: str) -> JSONResponse:
     payload = await _parse_body(request, LotRequest)
+    if payload.source == "ai":
+        privacy_state = request.app.state.privacy_state
+        ai_plan = await _call(
+            svc.check_ai_sheet_request,
+            _base_dir(request),
+            privacy_state,
+            classe,
+            payload.subject,
+            payload.eval,
+            payload.nb_questions,
+            payload.answer_format,
+            payload.group_ids,
+            payload.engine,
+            payload.consent,
+            payload.include_memo,
+        )
+        job_id = request.app.state.job_manager.submit(
+            svc.run_ai_sheet_job,
+            _base_dir(request),
+            privacy_state,
+            ai_plan,
+            label=f"Fiches 100 % IA · {ai_plan['classe']}",
+        )
+        return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})
     plan = await _call(
         svc.prepare_remediation_lot,
         _base_dir(request),
@@ -325,3 +363,19 @@ async def api_remediation_ai_variant(request: Request, classe: str) -> JSONRespo
         label=f"Variantes IA · {payload.qid}",
     )
     return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/suivi/classes/{classe}/remediation/ia/banque")
+async def api_remediation_ai_to_bank(request: Request, classe: str) -> JSONResponse:
+    """Enregistre un exercice IA validé (variante ou fiche 100 % IA) dans la banque de questions."""
+    payload = await _parse_body(request, BankSaveRequest)
+    data = await _call(
+        svc.save_ai_variant_to_bank,
+        _base_dir(request),
+        classe,
+        payload.subject,
+        payload.eval,
+        payload.variant_id,
+        payload.theme,
+    )
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})

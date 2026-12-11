@@ -384,8 +384,21 @@ def _escape_tex(text):
     return out
 
 
+def _memo_box(memo):
+    """Encadré « Mémo / méthode » (contenu déjà assaini par :func:`core.ai_service.sanitize_sheet_memo`)."""
+    memo = str(memo or "").strip()
+    if not memo:
+        return ""
+    return (
+        "\\par\\medskip\\noindent\\fbox{\\parbox{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}{%\n"
+        "\\textbf{Mémo / méthode}\\par\\smallskip\n"
+        f"{memo}\n"
+        "}}\\par\\medskip\n"
+    )
+
+
 def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format="short", is_solution=False,
-                           title="Fiche de Remédiation", subtitle=""):
+                           title="Fiche de Remédiation", subtitle="", memo=""):
     sol_cmd = r"\setProfessorSolution" if is_solution else ""
     short_cmd = r"\setShortAnswerMode" if answer_format == "short" else ""
     title_suffix = " — CORRIGÉ" if is_solution else ""
@@ -414,7 +427,7 @@ def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format
 \hrule
 \vspace{{0.6ex}}
 {{\small\itshape Notions ciblées : {notions_str}}}
-\vspace{{1.2ex}}
+{_memo_box(memo)}\vspace{{1.2ex}}
 
 {body}
 
@@ -645,7 +658,10 @@ def generate_remediation_lot(
     """Génère un lot de fiches de remédiation par groupe de besoins.
 
     ``groups`` : liste de dicts ``{id, name, kind, skills: [target_skill...], member_labels: [...],
-    extra_blocks: [latex...]}`` (``extra_blocks`` : variantes IA validées par l'enseignant).
+    extra_blocks: [latex...], ai_only: bool, memo: str}`` (``extra_blocks`` : variantes IA validées par
+    l'enseignant). Avec ``ai_only=True`` (fiche 100 % IA), **aucun** exercice n'est pioché dans la
+    banque ni les générateurs : la fiche ne contient que ``extra_blocks`` et l'encadré ``memo``
+    éventuel (retiré automatiquement s'il empêche la compilation).
 
     Produit dans ``<eval_dir>/exports/remediation/<lot_id>/`` une fiche + corrigé par groupe,
     ``recapitulatif_enseignant.pdf`` et ``lot.zip``. Retourne un manifeste JSON-sérialisable.
@@ -686,8 +702,10 @@ def generate_remediation_lot(
             _progress(5 + 80 * index / total, f"Groupe « {name} » ({index + 1}/{total})…")
             skills = list(grp.get("skills") or [])
             extra = [b for b in (grp.get("extra_blocks") or []) if isinstance(b, str) and b.strip()]
+            ai_only = bool(grp.get("ai_only"))
+            memo = str(grp.get("memo") or "") if ai_only else ""
             items = []
-            if skills:
+            if skills and not ai_only:  # fiche 100 % IA : aucune question de la banque
                 items = _select_remediation_items(
                     base_dir,
                     skills,
@@ -707,15 +725,23 @@ def generate_remediation_lot(
                 "skills_labels": labels,
                 "member_labels": list(grp.get("member_labels") or []),
                 "count": len(blocks),
+                "source": "ai" if ai_only else "bank",
                 "files": {},
             }
             if not blocks:
-                entry["warning"] = "Aucun exercice inédit disponible dans la banque pour ce groupe."
+                entry["warning"] = (
+                    "Aucun exercice IA valide pour ce groupe."
+                    if ai_only
+                    else "Aucun exercice inédit disponible dans la banque pour ce groupe."
+                )
                 groups_out.append(entry)
                 continue
             stem = f"{index + 1:02d}_{_safe_name(name, 'groupe')}"[:60]
-            try:
-                produced = []
+            title = "Fiche de Remédiation (conçue par IA)" if ai_only else "Fiche de Remédiation"
+
+            def _compile_group(memo_text, blocks=blocks, labels=labels, title=title, name=name, stem=stem,
+                               index=index):
+                produced = {}
                 for is_sol, suffix in ((False, ""), (True, "_corrige")):
                     tex = _build_remediation_tex(
                         blocks,
@@ -724,15 +750,28 @@ def generate_remediation_lot(
                         skills_labels=labels,
                         answer_format=answer_format,
                         is_solution=is_sol,
-                        title="Fiche de Remédiation",
+                        title=title,
                         subtitle=name,
+                        memo=memo_text,
                     )
                     pdf_tmp = _compile_tex(temp_dir, f"g{index + 1}{suffix}", tex)
                     fname = f"{stem}{suffix}.pdf"
                     shutil.copy2(pdf_tmp, os.path.join(lot_dir, fname))
-                    entry["files"]["corrige" if is_sol else "fiche"] = fname
-                    produced.append(fname)
-                files.extend(produced)
+                    produced["corrige" if is_sol else "fiche"] = fname
+                return produced
+
+            try:
+                try:
+                    produced = _compile_group(memo)
+                except RuntimeError:
+                    if not memo:
+                        raise
+                    # Encadré mémo IA non compilable : on garde les exercices validés, sans mémo
+                    produced = _compile_group("")
+                    entry["memo_dropped"] = True
+                entry["files"] = produced
+                entry["has_memo"] = bool(memo) and not entry.get("memo_dropped")
+                files.extend([produced["fiche"], produced["corrige"]])
             except RuntimeError as exc:
                 entry["files"] = {}
                 entry["error"] = (str(exc).strip().splitlines() or ["Erreur LaTeX."])[0][:200]

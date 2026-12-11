@@ -1359,9 +1359,272 @@ def generate_similar_questions(
     cards = parse_questions_into_cards(latex, VARIANT_THEME, existing_ids=set())[: max(1, min(VARIANT_MAX_COUNT, int(count)))]
     for card in cards:
         card["valid"], card["error"] = True, None
-        if validate:
+        forbidden = forbidden_tex_reason(card["raw_latex"])
+        if forbidden:
+            card["valid"], card["error"] = False, forbidden
+        elif validate:
             ok, err = validate_questions_sandbox(
                 base_dir, card["raw_latex"], VARIANT_THEME, short_answer_mode=fmt == "short"
             )
             card["valid"], card["error"] = bool(ok), (None if ok else str(err or "Erreur LaTeX.")[-400:])
     return {"engine": engine_info, "source_qid": question.get("qid") or qid, "format": fmt, "cards": cards}
+
+
+# --------------------------------------------------------------------------- remédiation : fiche 100 % IA
+
+FULL_SHEET_MAX_COUNT = 12
+FULL_SHEET_THEME = "remediation-fiche-ia"
+FULL_SHEET_MAX_QUESTIONS_IN_PROMPT = 8
+MEMO_MAX_CHARS = 1500
+_MEMO_RE = re.compile(r"%\s*MEMO-DEBUT[^\n]*\n([\s\S]*?)%\s*MEMO-FIN", re.IGNORECASE)
+# Primitives d'E/S, redéfinitions et structure de document interdites dans le code produit par l'IA
+_AI_FORBIDDEN_TEX_RE = re.compile(
+    r"\\(?:input|include|includeonly|write|openout|openin|immediate|catcode|read|special|directlua"
+    r"|usepackage|documentclass|def|gdef|edef|xdef|let|newcommand|renewcommand|providecommand"
+    r"|snippetpath|codeSNT|lstinputlisting|includegraphics)(?![A-Za-z])|\\(?:begin|end)\{document\}"
+)
+# Environnements autorisés dans l'encadré mémo (texte simple, listes, maths)
+_MEMO_ALLOWED_ENVS = frozenset({"itemize", "enumerate", "center", "align*", "pmatrix", "tabular", "array", "cases"})
+_MEMO_ENV_RE = re.compile(r"\\(?:begin|end)\{([^}]*)\}")
+
+
+def forbidden_tex_reason(latex):
+    """Message d'erreur si ``latex`` contient une commande interdite (E/S, redéfinitions…), sinon ``None``."""
+    m = _AI_FORBIDDEN_TEX_RE.search(str(latex or ""))
+    return f"Commande LaTeX interdite : {m.group(0)}" if m else None
+
+
+def _braces_balanced(text):
+    depth = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+        i += 1
+    return depth == 0
+
+
+def sanitize_sheet_memo(memo):
+    """Nettoie l'encadré mémo produit par l'IA ; renvoie ``""`` s'il est inutilisable ou dangereux."""
+    text = str(memo or "").replace("\r\n", "\n")
+    text = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("%")).strip()
+    if not text or len(text) > MEMO_MAX_CHARS:
+        return ""
+    if forbidden_tex_reason(text) or "\\element" in text or "\\begin{question" in text:
+        return ""
+    if any(env not in _MEMO_ALLOWED_ENVS for env in _MEMO_ENV_RE.findall(text)):
+        return ""
+    if not _braces_balanced(text) or text.count("$") % 2:
+        return ""
+    # Lignes vides => paragraphes (\par) : interdits dans l'argument d'une \parbox fragile
+    return re.sub(r"\n\s*\n+", "\n\\\\par\n", text)
+
+
+def extract_sheet_memo(raw):
+    """Sépare l'encadré mémo (``% MEMO-DEBUT`` … ``% MEMO-FIN``) du reste de la réponse de l'IA."""
+    raw = str(raw or "")
+    m = _MEMO_RE.search(raw)
+    if not m:
+        return "", raw
+    return sanitize_sheet_memo(m.group(1)), raw[: m.start()] + raw[m.end():]
+
+
+def _fmt_rate(value):
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return f"{value:g} %"
+    return "—"
+
+
+_KIND_GOALS = {
+    "need": "REMÉDIATION : les élèves n'ont PAS acquis ces compétences. Commence par des exercices très guidés "
+    "et progressifs (application directe), puis consolide.",
+    "fragile": "CONSOLIDATION : compétences fragiles. Exercices d'application puis de transfert, difficulté croissante.",
+    "deepening": "APPROFONDISSEMENT : compétences acquises. Propose des exercices plus exigeants (transfert, "
+    "mise en relation de notions), toujours dans le programme.",
+    "catchup": "RATTRAPAGE : élèves absents à l'évaluation. Couvre l'essentiel de chaque compétence, du plus "
+    "simple au plus complet.",
+}
+
+
+def build_full_sheet_prompt(
+    level,
+    subject,
+    skills,
+    missed_questions=None,
+    count=6,
+    question_format="short",
+    group_kind="need",
+    include_memo=True,
+    snippets=None,
+    theme_name=FULL_SHEET_THEME,
+):
+    """Prompt de conception **complète** d'une fiche de remédiation par l'IA pour un groupe de besoins.
+
+    RGPD : seuls le niveau, la matière, les intitulés de compétences, des taux de réussite agrégés et
+    les énoncés des questions ratées sont transmis — jamais de nom ni d'identifiant d'élève.
+
+    ``skills`` : ``[{"label", "class_rate", "group_rate"}]`` ; ``missed_questions`` :
+    ``[{"statement_tex", "correct_choices"|"expected_answers", "wrong_choices", "skill_label"}]``.
+    """
+    count = max(1, min(FULL_SHEET_MAX_COUNT, int(count)))
+    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format)
+    skill_lines = []
+    for sk in skills or []:
+        label = " ".join(str(sk.get("label") or "").split())[:120]
+        if not label:
+            continue
+        skill_lines.append(
+            f"- {label} (réussite classe : {_fmt_rate(sk.get('class_rate'))} ; "
+            f"réussite moyenne du groupe : {_fmt_rate(sk.get('group_rate'))})"
+        )
+    skills_block = "\n".join(skill_lines) or "- (compétences non précisées : reprends les notions des questions ci-dessous)"
+
+    q_lines = []
+    for i, q in enumerate((missed_questions or [])[:FULL_SHEET_MAX_QUESTIONS_IN_PROMPT], start=1):
+        stmt = str(q.get("statement_tex") or "").strip()[:900]
+        if not stmt:
+            continue
+        correct = [str(c)[:200] for c in q.get("correct_choices") or q.get("expected_answers") or []]
+        wrong = [str(c)[:200] for c in q.get("wrong_choices") or []]
+        skill_label = str(q.get("skill_label") or "").strip()[:120]
+        q_lines.append(
+            f"[Q{i}]{(' — ' + skill_label) if skill_label else ''}\n{stmt}\n"
+            f"Réponse(s) attendue(s) : {' | '.join(correct) or '—'}\n"
+            f"Erreurs proposées : {' | '.join(wrong) or '—'}"
+        )
+    questions_block = (
+        "QUESTIONS DE L'ÉVALUATION RATÉES PAR CE GROUPE (à NE PAS recopier : s'en inspirer pour cibler les erreurs) :\n"
+        + "\n\n".join(q_lines)
+        + "\n"
+        if q_lines
+        else ""
+    )
+    code_block = "".join(f"\nCODE PYTHON ASSOCIÉ ({sid}) :\n{code}\n" for sid, code in snippets or [])
+
+    if question_format == "short":
+        fmt_rule = (
+            "Chaque exercice est à réponse courte : \\begin{question}{ID} énoncé \\reponsecourte{réponse attendue} "
+            "\\end{question} (aucun choix, réponse brève et non ambiguë)."
+        )
+    else:
+        fmt_rule = (
+            "Chaque exercice est un QCM : \\begin{question}{ID}, 1 \\correctchoice et 3 \\wrongchoice crédibles "
+            "(erreurs classiques d'élèves) dans \\begin{choices} ... \\end{choices}."
+        )
+    prefix = sanitize_theme_name(theme_name)
+    memo_rule = (
+        "\nENCADRÉ MÉMO (facultatif, seulement s'il aide vraiment) : AVANT les exercices, un rappel de méthode de "
+        "3 à 6 lignes maximum, en LaTeX simple (texte, $maths$, itemize), sans titre ni commande de mise en page, "
+        "encadré EXACTEMENT ainsi :\n% MEMO-DEBUT\n...rappel...\n% MEMO-FIN\n"
+        if include_memo
+        else "\nN'écris AUCUN rappel de cours : uniquement les exercices.\n"
+    )
+    goal = _KIND_GOALS.get(str(group_kind or ""), _KIND_GOALS["need"])
+    prompt = f"""Tu es un enseignant de {subject or 'la matière'} en classe de {level or 'collège/lycée'}.
+Conçois ENTIÈREMENT une fiche de travail de {count} exercice(s) pour un groupe de besoins d'élèves.
+{goal}
+Répartis les exercices entre les compétences ci-dessous (priorité aux plus faibles), du plus simple au plus difficile.
+Chaque exercice est NOUVEAU (valeurs, contexte et formulation différents des questions d'origine).
+
+COMPÉTENCES DU GROUPE (statistiques agrégées, anonymes) :
+{skills_block}
+
+{questions_block}{code_block}
+{('CONTRAINTES OFFICIELLES DU PROGRAMME :' + chr(10) + pedagogical) if pedagogical else ''}
+{memo_rule}
+FORMAT STRICT DES EXERCICES :
+1. Chaque exercice dans son propre bloc, \\begin{{question}} sur une NOUVELLE ligne :
+\\element{{{theme_name}}}{{
+  \\begin{{question}}{{{prefix}-01}}
+    ...
+  \\end{{question}}}}
+2. IDs uniques {prefix}-01, {prefix}-02… sans underscore.
+3. {fmt_rule}
+4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim, lstlisting ni \\codeSNT : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne.
+5. Ne JAMAIS utiliser \\input, \\include, \\def, \\newcommand, \\usepackage ni d'image externe.
+6. Ne JAMAIS ajouter $\\clubsuit$ manuellement.
+7. N'utilise AUCUN outil. Réponds UNIQUEMENT avec l'encadré mémo éventuel puis les blocs \\element{{{theme_name}}}{{...}}, sans commentaire ni markdown.
+"""
+    return prompt.strip()
+
+
+def _card_structure_error(card, question_format):
+    if question_format == "short":
+        if not card.get("is_short"):
+            return "Format attendu : réponse courte (\\reponsecourte)."
+    elif card.get("is_short"):
+        return "Format attendu : QCM (\\correctchoice / \\wrongchoice)."
+    elif not card.get("correct_choices"):
+        return "QCM sans bonne réponse (\\correctchoice)."
+    return None
+
+
+def generate_full_remediation_sheet(
+    base_dir,
+    level,
+    subject,
+    skills,
+    missed_questions=None,
+    count=6,
+    engine="auto",
+    question_format="short",
+    group_kind="need",
+    include_memo=True,
+    snippets=None,
+    validate=True,
+    on_status_callback=None,
+    timeout_seconds=240,
+):
+    """Conçoit par IA l'intégralité des exercices d'une fiche de remédiation (aucune question de la banque).
+
+    Déclenchement **explicite** par l'enseignant uniquement. Chaque exercice passe par
+    :func:`sanitize_latex_code`, :func:`parse_questions_into_cards` puis
+    :func:`validate_questions_sandbox` (``pdflatex -no-shell-escape``).
+
+    Retourne ``{"engine", "format", "memo", "prompt_chars", "cards": [{qid, raw_latex, statement, valid, error, …}]}``.
+    """
+    fmt = "qcm" if question_format == "qcm" else "short"
+    count = max(1, min(FULL_SHEET_MAX_COUNT, int(count)))
+    prompt = build_full_sheet_prompt(
+        level,
+        subject,
+        skills,
+        missed_questions=missed_questions,
+        count=count,
+        question_format=fmt,
+        group_kind=group_kind,
+        include_memo=include_memo,
+        snippets=snippets,
+    )
+    result = run_unified_ai_generation(
+        prompt, engine=engine, timeout_seconds=timeout_seconds, on_status_callback=on_status_callback
+    )
+    raw, engine_info = (result[0], str(result[1])) if isinstance(result, tuple) else (result, str(engine))
+    memo, rest = extract_sheet_memo(str(raw or ""))
+    latex = sanitize_latex_code(rest)
+    cards = parse_questions_into_cards(latex, FULL_SHEET_THEME, existing_ids=set())[:count]
+    for idx, card in enumerate(cards, start=1):
+        if on_status_callback:
+            on_status_callback(f"Validation LaTeX de l'exercice {idx}/{len(cards)}…")
+        error = forbidden_tex_reason(card["raw_latex"]) or _card_structure_error(card, fmt)
+        if error is None and validate:
+            ok, err = validate_questions_sandbox(
+                base_dir, card["raw_latex"], FULL_SHEET_THEME, short_answer_mode=fmt == "short"
+            )
+            error = None if ok else str(err or "Erreur LaTeX.")[-400:]
+        card["valid"], card["error"] = error is None, error
+    return {
+        "engine": engine_info,
+        "format": fmt,
+        "memo": memo if include_memo else "",
+        "prompt_chars": len(prompt),
+        "cards": cards,
+    }

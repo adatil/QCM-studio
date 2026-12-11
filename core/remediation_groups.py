@@ -415,3 +415,51 @@ def append_ai_variants(eval_dir: str | os.PathLike[str], variants: list[dict[str
     current = current[-MAX_STORED_VARIANTS:]
     _atomic_write_json(ai_variants_path(eval_dir), {"version": 1, "variants": current})
     return current
+
+
+def update_ai_variant(eval_dir: str | os.PathLike[str], variant_id: str, **changes: Any) -> dict[str, Any] | None:
+    """Met à jour une variante IA stockée (ex. ``saved_qid`` après sauvegarde en banque)."""
+    current = load_ai_variants(eval_dir)
+    found = None
+    for v in current:
+        if str(v.get("id")) == variant_id:
+            v.update(changes)
+            found = v
+    if found is not None:
+        _atomic_write_json(ai_variants_path(eval_dir), {"version": 1, "variants": current})
+    return found
+
+
+# --------------------------------------------------------------------------- fiches 100 % IA stockées
+
+AI_SHEETS_FILENAME = "ai_sheets.json"
+MAX_STORED_SHEETS = 60
+
+
+def ai_sheets_path(eval_dir: str | os.PathLike[str]) -> str:
+    return os.path.join(os.fspath(eval_dir), "exports", "remediation", AI_SHEETS_FILENAME)
+
+
+def load_ai_sheets(eval_dir: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    data = _read_json(ai_sheets_path(eval_dir))
+    items = data.get("sheets")
+    return [s for s in items if isinstance(s, dict)] if isinstance(items, list) else []
+
+
+def append_ai_sheets(eval_dir: str | os.PathLike[str], sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Enregistre des fiches 100 % IA (identifiants de groupe, de compétences et de variantes, mémo :
+    aucune donnée d'élève) ; conserve les plus récentes."""
+    current = load_ai_sheets(eval_dir)
+    current.extend(sheets)
+    current = current[-MAX_STORED_SHEETS:]
+    _atomic_write_json(ai_sheets_path(eval_dir), {"version": 1, "sheets": current})
+    return current
+
+
+def latest_ai_sheets(eval_dir: str | os.PathLike[str], scope: str) -> dict[str, dict[str, Any]]:
+    """Dernière fiche 100 % IA par identifiant de groupe pour une portée donnée."""
+    out: dict[str, dict[str, Any]] = {}
+    for sheet in load_ai_sheets(eval_dir):
+        if sheet.get("scope") == scope and sheet.get("group_id"):
+            out[str(sheet["group_id"])] = sheet
+    return out

@@ -548,11 +548,17 @@ def get_remediation_groups(
             variants[str(v.get("id"))] = v
     except OSError:
         variants = {}
+    try:
+        sheets = rg.latest_ai_sheets(ctx["eval_dir"], ctx["storage_scope"])
+    except (OSError, rg.GroupsValidationError):
+        sheets = {}
     out_groups = []
     for g in groups:
+        sheet = sheets.get(g["id"])
         out_groups.append(
             {
                 **g,
+                "ai_sheet": _ai_sheet_summary(ctx["classe"], sheet) if sheet else None,
                 "members": [
                     {
                         "id": sid,
@@ -585,9 +591,13 @@ def get_remediation_groups(
                 "skill_id": v.get("skill_id", ""),
                 "preview": v.get("preview", ""),
                 "valid": bool(v.get("valid")),
+                "origin": v.get("origin") or "variant",
+                "group_id": v.get("group_id", ""),
+                "saved_qid": v.get("saved_qid", ""),
             }
             for v in variants.values()
         ][-40:],
+        "ai_sheet_max": AI_SHEET_MAX,
     }
 
 
@@ -687,23 +697,16 @@ def preview_group_exercises(
     }
 
 
-def prepare_remediation_lot(
+def _build_lot_plan(
     base_dir: Path,
-    classe: str,
-    subject: str | None,
-    eval_name: str | None,
-    nb_questions: int = 6,
-    answer_format: str = "short",
-    group_ids: list[str] | None = None,
-) -> dict[str, Any]:
-    """Valide une demande de lot (synchrone, sans compilation) et prépare le plan de génération."""
+    ctx: dict[str, Any],
+    nb_questions: int,
+    answer_format: str,
+    group_ids: list[str] | None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Plan de génération d'un lot + groupes bruts correspondants (IDs d'élèves inclus, usage local)."""
     from core import remediation_groups as rg
 
-    if isinstance(nb_questions, bool) or not isinstance(nb_questions, int) or not 1 <= nb_questions <= 30:
-        raise TrackingError("Nombre de questions invalide (1 à 30).")
-    if answer_format not in ANSWER_FORMATS:
-        raise TrackingError("Format de réponse invalide.")
-    ctx = _scope_data(base_dir, classe, subject, eval_name)
     raw = ctx["raw"]
     roster = raw.get("roster") or {}
     groups, _customized = _current_groups(ctx)
@@ -731,7 +734,7 @@ def prepare_remediation_lot(
                 "seed": _stable_seed(ctx["storage_scope"], *(g.get("skill_ids") or [])),
             }
         )
-    return {
+    plan = {
         "base_dir": str(Path(base_dir).resolve()),
         "eval_dir": str(ctx["eval_dir"]),
         "classe": ctx["classe"],
@@ -742,6 +745,54 @@ def prepare_remediation_lot(
         "answer_format": answer_format,
         "exclude_qids": list(raw.get("seen_qids") or []),
         "groups": plan_groups,
+    }
+    return plan, groups
+
+
+def prepare_remediation_lot(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    nb_questions: int = 6,
+    answer_format: str = "short",
+    group_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Valide une demande de lot (synchrone, sans compilation) et prépare le plan de génération."""
+    if isinstance(nb_questions, bool) or not isinstance(nb_questions, int) or not 1 <= nb_questions <= 30:
+        raise TrackingError("Nombre de questions invalide (1 à 30).")
+    if answer_format not in ANSWER_FORMATS:
+        raise TrackingError("Format de réponse invalide.")
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    plan, _groups = _build_lot_plan(base_dir, ctx, nb_questions, answer_format, group_ids)
+    return plan
+
+
+def _lot_result(classe: str, manifest: dict[str, Any]) -> dict[str, Any]:
+    """Résultat JSON d'un lot (URLs de téléchargement confinées à la classe)."""
+    from urllib.parse import quote
+
+    base_url = f"/api/suivi/classes/{quote(classe, safe='')}/remediation/lots/{manifest['lot_id']}"
+    groups = []
+    for g in manifest.get("groups", []):
+        files = g.get("files") or {}
+        groups.append(
+            {
+                "id": g.get("id"),
+                "name": g.get("name"),
+                "count": g.get("count", 0),
+                "source": g.get("source") or "bank",
+                "has_memo": bool(g.get("has_memo")),
+                "warning": g.get("warning") or g.get("error") or "",
+                "fiche_url": f"{base_url}/{files['fiche']}" if files.get("fiche") else "",
+                "corrige_url": f"{base_url}/{files['corrige']}" if files.get("corrige") else "",
+            }
+        )
+    return {
+        "lot_id": manifest["lot_id"],
+        "groups": groups,
+        "recap_url": f"{base_url}/{manifest['recap']}",
+        "zip_url": f"{base_url}/{manifest['zip']}",
     }
 
 
@@ -767,28 +818,7 @@ def run_remediation_lot_job(reporter: Any, plan: dict[str, Any]) -> dict[str, An
         logger.warning("[Suivi web] Lot de remédiation impossible : %s", exc)
         first_line = (str(exc).strip().splitlines() or [""])[0][:200]
         raise TrackingGenerationError(f"Échec de la génération du lot. {first_line}".strip()) from exc
-    from urllib.parse import quote
-
-    base_url = f"/api/suivi/classes/{quote(plan['classe'], safe='')}/remediation/lots/{manifest['lot_id']}"
-    groups = []
-    for g in manifest.get("groups", []):
-        files = g.get("files") or {}
-        groups.append(
-            {
-                "id": g.get("id"),
-                "name": g.get("name"),
-                "count": g.get("count", 0),
-                "warning": g.get("warning") or g.get("error") or "",
-                "fiche_url": f"{base_url}/{files['fiche']}" if files.get("fiche") else "",
-                "corrige_url": f"{base_url}/{files['corrige']}" if files.get("corrige") else "",
-            }
-        )
-    return {
-        "lot_id": manifest["lot_id"],
-        "groups": groups,
-        "recap_url": f"{base_url}/{manifest['recap']}",
-        "zip_url": f"{base_url}/{manifest['zip']}",
-    }
+    return _lot_result(plan["classe"], manifest)
 
 
 def resolve_lot_file(base_dir: Path, classe: str, lot_id: str, filename: str) -> Path:
@@ -810,6 +840,23 @@ def resolve_lot_file(base_dir: Path, classe: str, lot_id: str, filename: str) ->
 # --------------------------------------------------------------------------- variantes IA (option explicite)
 
 
+def _check_ai_engine(privacy_state: Any, engine: str, consent: bool, consent_message: str) -> str:
+    """Moteur d'IA autorisé : verrou « local uniquement » (403) et confirmation explicite si distant."""
+    from web.services.conception_service import AI_ENGINES, AI_REMOTE_ENGINES
+
+    eng = str(engine or "").strip().lower()
+    if eng not in AI_ENGINES:
+        raise TrackingError("Moteur d'IA inconnu.")
+    if eng in AI_REMOTE_ENGINES:
+        if privacy_state is not None and privacy_state.local_only:
+            raise TrackingForbiddenError(
+                "Mode « local uniquement » actif : moteur d'IA distant refusé (RGPD). Utilisez Ollama local."
+            )
+        if not consent:
+            raise TrackingError(consent_message)
+    return eng
+
+
 def check_ai_variant_request(
     base_dir: Path,
     privacy_state: Any,
@@ -822,21 +869,13 @@ def check_ai_variant_request(
     consent: bool = False,
 ) -> dict[str, Any]:
     """Contrôles synchrones avant génération IA : moteur, verrou local, confirmation RGPD, question."""
-    from web.services.conception_service import AI_ENGINES, AI_REMOTE_ENGINES
-
-    eng = str(engine or "").strip().lower()
-    if eng not in AI_ENGINES:
-        raise TrackingError("Moteur d'IA inconnu.")
-    if eng in AI_REMOTE_ENGINES:
-        if privacy_state is not None and privacy_state.local_only:
-            raise TrackingForbiddenError(
-                "Mode « local uniquement » actif : moteur d'IA distant refusé (RGPD). Utilisez Ollama local."
-            )
-        if not consent:
-            raise TrackingError(
-                "Confirmation requise : l'énoncé de la question sera envoyé à un service d'IA en ligne "
-                "(aucune donnée d'élève)."
-            )
+    eng = _check_ai_engine(
+        privacy_state,
+        engine,
+        consent,
+        "Confirmation requise : l'énoncé de la question sera envoyé à un service d'IA en ligne "
+        "(aucune donnée d'élève).",
+    )
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= AI_VARIANT_MAX:
         raise TrackingError(f"Nombre de variantes invalide (1 à {AI_VARIANT_MAX}).")
     clean_qid = (qid or "").strip()
@@ -956,3 +995,378 @@ def run_ai_variant_job(
             {k: v[k] for k in ("id", "source_qid", "skill_id", "preview", "valid", "error")} for v in stored
         ],
     }
+
+
+# --------------------------------------------------------------------------- fiches 100 % IA (option explicite)
+
+LOT_SOURCES = frozenset({"bank", "ai"})
+AI_SHEET_MAX = 12
+AI_SHEET_MAX_QUESTIONS = 8
+_BANK_THEME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,59}$")
+_VARIANT_ID_RE = re.compile(r"^[a-z0-9-]{1,64}$")
+
+
+class _ScaledReporter:
+    """Projette la progression d'une sous-étape sur ``[start, start + span]`` du reporter parent."""
+
+    def __init__(self, inner: Any, start: float, span: float) -> None:
+        self._inner, self._start, self._span = inner, start, span
+
+    def update(self, pct: float, message: str = "", **data: Any) -> None:
+        self._inner.update(self._start + self._span * max(0.0, min(100.0, float(pct))) / 100.0, message)
+
+    def log(self, line: str, level: str = "info") -> None:
+        self._inner.log(line, level)
+
+    def cancelled(self) -> bool:
+        return bool(self._inner.cancelled())
+
+
+def _ai_group_context(raw: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:
+    """Contexte pédagogique **agrégé** d'un groupe pour l'IA (aucun nom ni identifiant d'élève).
+
+    Compétences (intitulé, taux classe, taux moyen du groupe) et questions ratées par le groupe,
+    classées par fréquence (identifiants de questions uniquement, résolus en énoncés dans la tâche)."""
+    from core.short_mosaic_helpers import normalize_skill_id
+
+    by_id = {sk["skill_id"]: sk for sk in raw.get("skills", [])}
+    rates = raw.get("student_rates") or {}
+    student_qids = raw.get("student_qids") or {}
+    members = list(group.get("student_ids") or [])
+    skills = []
+    qid_skill: dict[str, str] = {}
+    for sid in group.get("skill_ids") or []:
+        sk = by_id.get(sid)
+        if sk is None:
+            continue
+        vals = [rates.get(m, {}).get(sid) for m in members]
+        vals = [v for v in vals if isinstance(v, int | float)]
+        label = sk.get("label") or sid
+        skills.append(
+            {
+                "skill_id": sid,
+                "label": label,
+                "class_rate": sk.get("rate"),
+                "group_rate": round(sum(vals) / len(vals), 1) if vals else None,
+            }
+        )
+        for q in sk.get("qids") or []:
+            qid_skill.setdefault(normalize_skill_id(str(q)) or str(q), label)
+    counts: dict[str, int] = {}
+    for m in members:
+        for q in (student_qids.get(m) or {}).get("missed") or []:
+            norm = normalize_skill_id(str(q)) or str(q)
+            if norm in qid_skill:
+                counts[norm] = counts.get(norm, 0) + 1
+    ranked = sorted(counts, key=lambda q: (-counts[q], q))
+    if not ranked and group.get("kind") != "deepening":
+        # Groupe sans réponse propre (ex. absents) : questions ratées par la classe sur ces compétences
+        for sid in group.get("skill_ids") or []:
+            for q in (by_id.get(sid) or {}).get("missed_qids") or []:
+                if q not in ranked:
+                    ranked.append(q)
+    return {
+        "kind": group.get("kind") or "custom",
+        "skills": skills,
+        "missed_qids": ranked[:AI_SHEET_MAX_QUESTIONS],
+        "qid_skill": {q: qid_skill.get(q, "") for q in ranked[:AI_SHEET_MAX_QUESTIONS]},
+    }
+
+
+def check_ai_sheet_request(
+    base_dir: Path,
+    privacy_state: Any,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    nb_questions: int = 6,
+    answer_format: str = "short",
+    group_ids: list[str] | None = None,
+    engine: str = "ollama",
+    consent: bool = False,
+    include_memo: bool = True,
+) -> dict[str, Any]:
+    """Contrôles synchrones d'une fiche 100 % IA (un groupe ou tout le lot) et plan de génération.
+
+    Garde RGPD : verrou « local uniquement » (403) et confirmation explicite pour un moteur en ligne."""
+    eng = _check_ai_engine(
+        privacy_state,
+        engine,
+        consent,
+        "Confirmation requise : niveau, matière, compétences, énoncés des questions ratées et taux agrégés "
+        "seront envoyés à un service d'IA en ligne (aucune donnée d'élève).",
+    )
+    if isinstance(nb_questions, bool) or not isinstance(nb_questions, int) or not 1 <= nb_questions <= AI_SHEET_MAX:
+        raise TrackingError(f"Nombre d'exercices IA invalide (1 à {AI_SHEET_MAX}).")
+    if answer_format not in ANSWER_FORMATS:
+        raise TrackingError("Format de réponse invalide.")
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    plan, groups = _build_lot_plan(base_dir, ctx, nb_questions, answer_format, group_ids)
+    by_id = {g["id"]: g for g in groups}
+    plan["groups"] = [g for g in plan["groups"] if g["skills"]]
+    if not plan["groups"]:
+        raise TrackingError("Aucun groupe avec des compétences à travailler : la fiche IA a besoin de compétences.")
+    raw = ctx["raw"]
+    plan.update(
+        {
+            "source": "ai",
+            "engine": eng,
+            "include_memo": bool(include_memo),
+            "storage_scope": ctx["storage_scope"],
+            "available": [ev["name"] for ev in reversed(raw.get("available_evaluations") or [])],
+            "ai_context": {g["id"]: _ai_group_context(raw, by_id[g["id"]]) for g in plan["groups"]},
+        }
+    )
+    return plan
+
+
+def _missed_questions_payload(base_dir: Path, plan: dict[str, Any], ai_ctx: dict[str, Any], cache: dict[str, Any]):
+    """Énoncés (LaTeX) et réponses des questions ratées, + code des snippets cités (contenu pédagogique)."""
+    from core import ai_service
+
+    questions = []
+    snippets: list[tuple[str, str]] = []
+    for qid in ai_ctx.get("missed_qids") or []:
+        if qid not in cache:
+            cache[qid] = None
+            src = _eval_dir_with_question(base_dir, plan["classe"], plan["available"], qid)
+            if src is not None:
+                try:
+                    _data, q = ai_service._find_evaluation_question(str(src), qid)
+                except (OSError, ValueError) as exc:
+                    logger.info("[Suivi web] Énoncé illisible pour %s : %s", qid, exc)
+                    q = None
+                if q:
+                    cache[qid] = {
+                        "statement_tex": q.get("statement_tex") or "",
+                        "correct_choices": list(q.get("correct_choices") or q.get("expected_answers") or []),
+                        "wrong_choices": list(q.get("wrong_choices") or []),
+                    }
+        q = cache[qid]
+        if q:
+            questions.append({**q, "skill_label": (ai_ctx.get("qid_skill") or {}).get(qid, "")})
+            for sn in ai_service._snippet_sources(plan["base_dir"], q["statement_tex"]):
+                if sn not in snippets:
+                    snippets.append(sn)
+    return questions, snippets[:3]
+
+
+def run_ai_sheet_job(reporter: Any, base_dir: Path, privacy_state: Any, plan: dict[str, Any]) -> dict[str, Any]:
+    """Tâche de fond : conçoit par IA chaque fiche de groupe, valide chaque exercice puis compile le lot.
+
+    Aucune question n'est piochée dans la banque. Les exercices sont enregistrés comme variantes IA
+    (aperçu, affectation, sauvegarde en banque) et la fiche est tracée dans ``ai_sheets.json``."""
+    import uuid
+    from datetime import datetime
+
+    from core import ai_service
+    from core import remediation_groups as rg
+    from core.latex_engine import latex_to_plain_display
+    from core.remediation_generator import generate_remediation_lot
+    from web.services.conception_service import AI_REMOTE_ENGINES
+
+    eng = plan["engine"]
+    groups = plan["groups"]
+    total = len(groups)
+    cache: dict[str, Any] = {}
+    now = datetime.now().isoformat(timespec="seconds")
+    exercises: dict[str, list[dict[str, Any]]] = {}
+    sheets: dict[str, dict[str, Any]] = {}
+    ai_errors: dict[str, str] = {}
+    engine_info = eng
+    for index, grp in enumerate(groups):
+        if reporter.cancelled():
+            raise TrackingGenerationError("Génération annulée.")
+        ai_ctx = plan["ai_context"][grp["id"]]
+        reporter.update(3 + 57 * index / total, f"Conception IA « {grp['name']} » ({index + 1}/{total})…")
+        questions, snippets = _missed_questions_payload(base_dir, plan, ai_ctx, cache)
+        if eng in AI_REMOTE_ENGINES and privacy_state is not None:
+            try:
+                privacy_state.record_call(eng, "Suivi · fiche de remédiation 100 % IA")
+            except RuntimeError as exc:
+                raise TrackingForbiddenError(str(exc)) from exc
+        try:
+            result = ai_service.generate_full_remediation_sheet(
+                plan["base_dir"],
+                plan["level"],
+                plan["subject"],
+                ai_ctx["skills"],
+                missed_questions=questions,
+                count=plan["nb_questions"],
+                engine=eng,
+                question_format=plan["answer_format"],
+                group_kind=ai_ctx["kind"],
+                include_memo=plan["include_memo"],
+                snippets=snippets,
+                on_status_callback=lambda message: reporter.log(str(message)),
+            )
+        except ValueError as exc:
+            raise TrackingError(str(exc)) from exc
+        except Exception as exc:  # moteur indisponible, quota, délai…
+            logger.warning("[Suivi web] Fiche IA impossible (%s) : %s", grp["id"], exc)
+            ai_errors[grp["id"]] = "Échec IA : " + ((str(exc).strip().splitlines() or [""])[0][:180])
+            grp.update({"ai_only": True, "extra_blocks": [], "memo": ""})
+            continue
+        engine_info = str(result.get("engine") or eng)[:80]
+        sheet_id = f"s-{uuid.uuid4().hex[:10]}"
+        stored = []
+        for card in result.get("cards") or []:
+            preview = re.sub(r"\s+", " ", str(latex_to_plain_display(card.get("statement", "")))).strip()[:200]
+            stored.append(
+                {
+                    "id": f"v-{uuid.uuid4().hex[:10]}",
+                    "source_qid": "",
+                    "origin": "sheet",
+                    "sheet_id": sheet_id,
+                    "group_id": grp["id"],
+                    "skill_id": "",
+                    "latex": card.get("raw_latex", ""),
+                    "preview": preview,
+                    "valid": bool(card.get("valid")),
+                    "error": card.get("error") or "",
+                    "engine": engine_info,
+                    "format": result.get("format") or plan["answer_format"],
+                    "created_at": now,
+                }
+            )
+        if stored:
+            rg.append_ai_variants(plan["eval_dir"], stored)
+        valid = [v for v in stored if v["valid"]]
+        if not stored:
+            ai_errors[grp["id"]] = "L'IA n'a renvoyé aucun exercice exploitable."
+        elif not valid:
+            ai_errors[grp["id"]] = "Aucun exercice IA n'a passé la validation LaTeX."
+        grp.update({"ai_only": True, "extra_blocks": [v["latex"] for v in valid], "memo": result.get("memo") or ""})
+        exercises[grp["id"]] = [
+            {k: v[k] for k in ("id", "preview", "valid", "error")} for v in stored
+        ]
+        sheets[grp["id"]] = {
+            "id": sheet_id,
+            "scope": plan["storage_scope"],
+            "group_id": grp["id"],
+            "group_name": grp["name"],
+            "skill_ids": [sk["skill_id"] for sk in grp["skills"]],
+            "variant_ids": [v["id"] for v in stored],
+            "valid_count": len(valid),
+            "memo": result.get("memo") or "",
+            "engine": engine_info,
+            "format": result.get("format") or plan["answer_format"],
+            "created_at": now,
+        }
+
+    reporter.update(60, "Compilation des fiches IA…")
+    manifest = None
+    try:
+        manifest = generate_remediation_lot(
+            plan["base_dir"],
+            plan["eval_dir"],
+            plan["classe"],
+            plan["subject"],
+            plan["groups"],
+            nb_questions=plan["nb_questions"],
+            answer_format=plan["answer_format"],
+            level=plan["level"],
+            exclude_qids=plan["exclude_qids"],
+            scope_label=plan["scope_label"],
+            reporter=_ScaledReporter(reporter, 60, 40),
+        )
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        logger.warning("[Suivi web] Lot de fiches IA impossible : %s", exc)
+        details = "; ".join(dict.fromkeys(ai_errors.values())) or (str(exc).strip().splitlines() or [""])[0][:200]
+        raise TrackingGenerationError(f"Échec de la fiche 100 % IA. {details}".strip()) from exc
+    finally:
+        if sheets:
+            lot_files = {g.get("id"): g for g in (manifest or {}).get("groups", [])}
+            for gid, sheet in sheets.items():
+                files = (lot_files.get(gid) or {}).get("files") or {}
+                if manifest and files:
+                    sheet.update({"lot_id": manifest["lot_id"], "files": files})
+            rg.append_ai_sheets(plan["eval_dir"], list(sheets.values()))
+
+    out = _lot_result(plan["classe"], manifest)
+    out["source"] = "ai"
+    out["engine"] = engine_info
+    for g in out["groups"]:
+        g["exercises"] = exercises.get(g["id"], [])
+        if g["id"] in ai_errors and not g["fiche_url"]:
+            g["warning"] = ai_errors[g["id"]]
+    return out
+
+
+def _ai_sheet_summary(classe: str, sheet: dict[str, Any]) -> dict[str, Any]:
+    from urllib.parse import quote
+
+    files = sheet.get("files") or {}
+    lot_id = str(sheet.get("lot_id") or "")
+    base_url = f"/api/suivi/classes/{quote(classe, safe='')}/remediation/lots/{lot_id}"
+    ok = bool(lot_id) and _LOT_ID_RE.fullmatch(lot_id) is not None
+    return {
+        "id": sheet.get("id"),
+        "created_at": sheet.get("created_at", ""),
+        "engine": sheet.get("engine", ""),
+        "count": len(sheet.get("variant_ids") or []),
+        "valid_count": int(sheet.get("valid_count") or 0),
+        "has_memo": bool(sheet.get("memo")),
+        "fiche_url": f"{base_url}/{files['fiche']}" if ok and files.get("fiche") else "",
+        "corrige_url": f"{base_url}/{files['corrige']}" if ok and files.get("corrige") else "",
+    }
+
+
+def _rewrite_variant_for_bank(latex: str, theme: str, qid: str) -> str:
+    """Bloc de variante IA réécrit pour la banque : groupe ``\\element{theme}`` et nouvel identifiant."""
+    block = latex.strip()
+    block = re.sub(r"^\\element\s*\{[^{}]*\}", lambda _m: f"\\element{{{theme}}}", block, count=1)
+    return re.sub(
+        r"\\begin\{(question(?:mult)?)\}\{[^}]*\}",
+        lambda m: f"\\begin{{{m.group(1)}}}{{{qid}}}",
+        block,
+        count=1,
+    )
+
+
+def save_ai_variant_to_bank(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    variant_id: str,
+    theme: str,
+) -> dict[str, Any]:
+    """Enregistre un exercice IA validé dans la banque (``<niveau>/<matière>/<thème>.tex``)."""
+    import json
+    import uuid
+
+    from core import remediation_groups as rg
+    from web.services.conception_service import ConceptionError, save_generated_question
+
+    vid = (variant_id or "").strip()
+    if not _VARIANT_ID_RE.fullmatch(vid):
+        raise TrackingError("Exercice IA invalide.")
+    clean_theme = (theme or "").strip().lower()
+    if not _BANK_THEME_RE.fullmatch(clean_theme):
+        raise TrackingError("Thème invalide (minuscules, chiffres et tirets, sans underscore).")
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    variant = next((v for v in rg.load_ai_variants(ctx["eval_dir"]) if str(v.get("id")) == vid), None)
+    if variant is None:
+        raise TrackingNotFoundError("Exercice IA introuvable.")
+    if not variant.get("valid") or not isinstance(variant.get("latex"), str):
+        raise TrackingError("Seul un exercice dont le LaTeX est valide peut être enregistré dans la banque.")
+    if variant.get("saved_qid"):
+        raise TrackingError(f"Exercice déjà enregistré dans la banque ({variant['saved_qid']}).")
+    try:
+        meta = json.loads((Path(ctx["eval_dir"]) / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    level = str(ctx["raw"].get("level") or meta.get("level") or "")
+    subj = str(ctx["subject"] or meta.get("subject") or "")
+    if not level or not subj:
+        raise TrackingError("Niveau ou matière de l'évaluation inconnus : impossible de choisir le dossier de banque.")
+    qid = f"{clean_theme}-ia-{uuid.uuid4().hex[:6]}"
+    block = _rewrite_variant_for_bank(variant["latex"], clean_theme, qid)
+    try:
+        saved = save_generated_question(Path(base_dir), level, subj, clean_theme, block)
+    except ConceptionError as exc:
+        raise TrackingError(str(exc)) from exc
+    rg.update_ai_variant(ctx["eval_dir"], vid, saved_qid=saved["id"], saved_theme=clean_theme)
+    return {"ok": True, "qid": saved["id"], "theme": clean_theme, "level": level, "subject": subj,
+            "created": bool(saved.get("created"))}

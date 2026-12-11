@@ -715,3 +715,287 @@ def test_suivi_page_has_groups_tab_and_strict_csp(web) -> None:
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.IGNORECASE)
     assert not re.search(r"\son[a-z]+\s*=", html, re.IGNORECASE)
     assert "DUPONT" not in html
+
+
+# --------------------------------------------------------------------------- fiche 100 % IA
+
+NAMES = ("DUPONT", "MARTIN", "CURIE", "BERNARD", "Alice", "Bruno", "Chloe", "David")
+_AI_SHEET_MEMO = "% MEMO-DEBUT\nPour lire une valeur : on écrit $d[k]$ avec la clé $k$.\n% MEMO-FIN\n"
+
+
+def _ai_qcm(n: int, body: str = "") -> str:
+    return (
+        "\\element{remediation-fiche-ia}{\n"
+        f"  \\begin{{question}}{{remediation-fiche-ia-0{n}}}\n"
+        f"    {body or f'Exercice IA numéro {n} ?'}\n"
+        "    \\begin{choices}\n      \\correctchoice{1}\n      \\wrongchoice{2}\n    \\end{choices}\n"
+        "  \\end{question}}\n"
+    )
+
+
+def _ai_short(n: int) -> str:
+    return (
+        "\\element{remediation-fiche-ia}{\n"
+        f"  \\begin{{question}}{{remediation-fiche-ia-0{n}}}\n"
+        f"    Exercice court {n} ?\n    \\reponsecourte{{{n}}}\n"
+        "  \\end{question}}\n"
+    )
+
+
+def _capture_compile(texts: list[str], fail_if: str | None = None):
+    def fake_run(cmd, cwd, timeout=None, env=None):
+        tex = (Path(cwd) / cmd[-1]).read_text(encoding="utf-8")
+        texts.append(tex)
+        if fail_if and fail_if in tex:
+            return 1, "! LaTeX Error: mémo invalide.", ""
+        (Path(cwd) / f"{Path(cmd[-1]).stem}.pdf").write_bytes(FAKE_PDF)
+        return 0, "", ""
+
+    return fake_run
+
+
+def test_full_sheet_prompt_is_rgpd_safe_and_cards_validated(workspace, monkeypatch) -> None:
+    from core import ai_service
+
+    prompts: list[str] = []
+    sandboxed: list[str] = []
+
+    def fake_ai(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
+        prompts.append(prompt)
+        dangerous = _ai_qcm(3, "Lis \\input{/etc/passwd} puis réponds.")
+        return _AI_SHEET_MEMO + _ai_qcm(1) + _ai_short(2) + dangerous + _ai_qcm(4) + _ai_qcm(5), "fake-engine"
+
+    def fake_sandbox(base_dir, latex, theme, short_answer_mode=False):
+        sandboxed.append(latex)
+        return True, None
+
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake_ai)
+    monkeypatch.setattr(ai_service, "validate_questions_sandbox", fake_sandbox)
+    result = ai_service.generate_full_remediation_sheet(
+        str(workspace["base"]),
+        "1ere",
+        "nsi",
+        [{"label": "Dictionnaires", "class_rate": 33.3, "group_rate": 0.0}],
+        missed_questions=[{"statement_tex": "Que vaut d['a'] ?", "correct_choices": ["1"], "wrong_choices": ["a"],
+                           "skill_label": "Dictionnaires"}],
+        count=4,
+        engine="ollama",
+        question_format="qcm",
+        group_kind="need",
+    )
+    prompt = prompts[0]
+    assert "Dictionnaires" in prompt and "33.3 %" in prompt and "0 %" in prompt
+    assert "Que vaut d['a'] ?" in prompt and "1ere" in prompt and "REMÉDIATION" in prompt
+    assert "MEMO-DEBUT" in prompt and "De Morgan" in prompt
+    for forbidden in NAMES:
+        assert forbidden not in prompt
+    assert result["engine"] == "fake-engine" and result["format"] == "qcm"
+    assert "$d[k]$" in result["memo"]
+    cards = result["cards"]
+    assert len(cards) == 4  # plafonné à ``count``
+    by_n = {c["qid"]: c for c in cards}
+    assert by_n["remediation-fiche-ia-01"]["valid"] is True
+    assert by_n["remediation-fiche-ia-02"]["valid"] is False and "QCM" in by_n["remediation-fiche-ia-02"]["error"]
+    assert by_n["remediation-fiche-ia-03"]["valid"] is False and "interdite" in by_n["remediation-fiche-ia-03"]["error"]
+    # Seuls les exercices structurellement sûrs passent par la sandbox pdflatex
+    assert len(sandboxed) == 2 and all("\\input" not in s for s in sandboxed)
+
+
+def test_sheet_memo_sanitizer_rejects_unsafe_content() -> None:
+    from core import ai_service
+
+    assert ai_service.sanitize_sheet_memo("Rappel : $a^2$.") == "Rappel : $a^2$."
+    assert "\\par" in ai_service.sanitize_sheet_memo("Ligne 1.\n\nLigne 2.")
+    for bad in (
+        "\\input{/etc/passwd}",
+        "\\immediate\\write18{ls}",
+        "\\begin{verbatim}x\\end{verbatim}",
+        "Accolade {non fermée",
+        "Dollar $ seul",
+        "x" * (ai_service.MEMO_MAX_CHARS + 1),
+    ):
+        assert ai_service.sanitize_sheet_memo(bad) == "", bad
+    memo, rest = ai_service.extract_sheet_memo("% MEMO-DEBUT\nMéthode.\n% MEMO-FIN\n\\element{x}{y}")
+    assert memo == "Méthode." and "MEMO" not in rest and "\\element{x}{y}" in rest
+    assert ai_service.forbidden_tex_reason("\\codeSNT{x}") and ai_service.forbidden_tex_reason("ok $x$") is None
+
+
+def test_lot_ai_only_group_never_uses_bank_and_drops_bad_memo(workspace, monkeypatch) -> None:
+    texts: list[str] = []
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _capture_compile(texts, fail_if="BOUM"))
+    eval_dir = workspace["evals"]["2026-12-01_ds2"]
+    base_group = {
+        "id": "need-dict",
+        "name": "Non acquis — Dictionnaires",
+        "kind": "need",
+        "skills": [{"skill_id": DICT, "theme": "nsi-dict"}],
+        "member_labels": ["MARTIN Bruno"],
+        "ai_only": True,
+        "extra_blocks": [_ai_qcm(1), _ai_qcm(2)],
+    }
+    manifest = rgen.generate_remediation_lot(
+        str(workspace["base"]), str(eval_dir), CLASSE, "nsi",
+        [{**base_group, "memo": "Pour lire une valeur : $d[k]$."}],
+        nb_questions=6,
+    )
+    entry = manifest["groups"][0]
+    assert entry["source"] == "ai" and entry["count"] == 2 and entry["has_memo"] is True
+    sheet_tex = [t for t in texts if "Exercice IA numéro 1" in t]
+    assert len(sheet_tex) == 2  # fiche + corrigé
+    for tex in sheet_tex:
+        assert "Mémo / méthode" in tex and "conçue par IA" in tex
+        # Aucune question de la banque ni des générateurs
+        assert "nsi-dict-0" not in tex and "Accès à une clé" not in tex and "Parcours des clés" not in tex
+
+    # Mémo non compilable : la fiche est quand même produite, sans l'encadré
+    texts.clear()
+    manifest = rgen.generate_remediation_lot(
+        str(workspace["base"]), str(eval_dir), CLASSE, "nsi", [{**base_group, "memo": "BOUM"}], nb_questions=6
+    )
+    entry = manifest["groups"][0]
+    assert entry["memo_dropped"] is True and entry["has_memo"] is False and entry["files"]["fiche"]
+
+    # Fiche IA sans exercice valide : avertissement explicite, pas de repli sur la banque
+    with pytest.raises(RuntimeError, match="Aucune fiche"):
+        rgen.generate_remediation_lot(
+            str(workspace["base"]), str(eval_dir), CLASSE, "nsi", [{**base_group, "extra_blocks": []}], nb_questions=6
+        )
+
+
+def _ai_lot_body(**extra: Any) -> dict[str, Any]:
+    body = {"source": "ai", "engine": "ollama", "nb_questions": 2, "answer_format": "qcm",
+            "group_ids": [f"need-{DICT}"]}
+    body.update(extra)
+    return body
+
+
+def test_full_ai_sheet_endpoint_generates_group_sheet(web, monkeypatch) -> None:
+    from core import ai_service
+
+    client, headers = web["client"], web["headers"]
+    prompts: list[str] = []
+    texts: list[str] = []
+
+    def fake_ai(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
+        prompts.append(prompt)
+        return _AI_SHEET_MEMO + _ai_qcm(1) + _ai_qcm(2), "fake-engine"
+
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake_ai)
+    monkeypatch.setattr(ai_service, "validate_questions_sandbox", lambda *a, **k: (True, None))
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _capture_compile(texts))
+    selected: list[Any] = []
+    monkeypatch.setattr(rgen, "_select_remediation_items", lambda *a, **k: selected.append(a) or [])
+
+    r = client.post(_url("/lot"), headers=headers, json=_ai_lot_body())
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, headers, r.json()["job_id"])
+    assert job["status"] == "done", job
+    result = web["app"].state.job_manager.get(r.json()["job_id"]).result
+    assert result["source"] == "ai" and result["engine"] == "fake-engine"
+    (grp,) = result["groups"]
+    assert grp["id"] == f"need-{DICT}" and grp["source"] == "ai" and grp["count"] == 2 and grp["has_memo"]
+    assert [e["valid"] for e in grp["exercises"]] == [True, True]
+    assert client.get(grp["fiche_url"], headers=headers).status_code == 200
+    assert client.get(grp["corrige_url"], headers=headers).status_code == 200
+    assert selected == []  # jamais de pioche dans la banque / les générateurs
+
+    # RGPD : niveau, matière, compétences, énoncé raté et taux agrégés uniquement
+    prompt = prompts[0]
+    assert len(prompts) == 1
+    assert "Énoncé de nsi-dict-02" in prompt and "1ere" in prompt and "nsi" in prompt
+    for forbidden in NAMES:
+        assert forbidden not in prompt
+    sheet_tex = [t for t in texts if "Exercice IA numéro 1" in t]
+    assert len(sheet_tex) == 2 and all("Accès à une clé" not in t for t in sheet_tex)
+
+    remed = web["evals"]["2026-12-01_ds2"] / "exports" / "remediation"
+    stored = (remed / "ai_sheets.json").read_text(encoding="utf-8") + (remed / "ai_variants.json").read_text(
+        encoding="utf-8"
+    )
+    for forbidden in NAMES:
+        assert forbidden not in stored
+
+    data = client.get(_url("/groupes"), headers=headers).json()
+    sheet = next(g for g in data["groups"] if g["id"] == f"need-{DICT}")["ai_sheet"]
+    assert sheet["valid_count"] == 2 and sheet["fiche_url"] == grp["fiche_url"] and sheet["has_memo"]
+    variants = [v for v in data["ai_variants"] if v["origin"] == "sheet"]
+    assert len(variants) == 2
+
+    # Un exercice IA validé peut être enregistré dans la banque (thème préfixé, ID sans underscore)
+    vid = variants[0]["id"]
+    r = client.post(_url("/ia/banque"), headers=headers, json={"variant_id": vid, "theme": "nsi-remediation"})
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    assert saved["level"] == "1ere" and saved["subject"] == "nsi" and "_" not in saved["qid"]
+    bank_file = web["bank"] / "1ere" / "nsi" / "nsi-remediation.tex"
+    content = bank_file.read_text(encoding="utf-8")
+    assert "\\element{nsi-remediation}" in content and f"{{{saved['qid']}}}" in content
+    again = client.post(_url("/ia/banque"), headers=headers, json={"variant_id": vid, "theme": "nsi-remediation"})
+    assert again.status_code == 400
+    bad = client.post(_url("/ia/banque"), headers=headers, json={"variant_id": vid, "theme": "Bad_Theme"})
+    assert bad.status_code == 400
+
+
+def test_full_ai_lot_for_all_groups(web, monkeypatch) -> None:
+    from core import ai_service
+
+    client, headers = web["client"], web["headers"]
+    calls: list[str] = []
+
+    def fake_ai(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
+        calls.append(prompt)
+        return _ai_short(1) + _ai_short(2), "fake-engine"
+
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake_ai)
+    monkeypatch.setattr(ai_service, "validate_questions_sandbox", lambda *a, **k: (True, None))
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _capture_compile([]))
+    r = client.post(_url("/lot"), headers=headers,
+                    json=_ai_lot_body(group_ids=None, answer_format="short", include_memo=False))
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, headers, r.json()["job_id"])
+    assert job["status"] == "done", job
+    result = web["app"].state.job_manager.get(r.json()["job_id"]).result
+    groups_with_skills = [g for g in client.get(_url("/groupes"), headers=headers).json()["groups"] if g["skill_ids"]]
+    assert len(calls) == len(groups_with_skills) == len(result["groups"])
+    assert all(g["source"] == "ai" and g["fiche_url"] and not g["has_memo"] for g in result["groups"])
+    assert all("MEMO-DEBUT" not in p for p in calls)
+    assert result["zip_url"].endswith("/lot.zip")
+
+
+def test_full_ai_sheet_rgpd_guards(web, monkeypatch) -> None:
+    from core import ai_service
+
+    client, headers = web["client"], web["headers"]
+    called: list[str] = []
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", lambda prompt, **k: called.append(prompt))
+
+    # Moteur en ligne sans case de confirmation → refus explicite
+    r = client.post(_url("/lot"), headers=headers, json=_ai_lot_body(engine="claude"))
+    assert r.status_code == 400 and "Confirmation" in r.json()["detail"]
+    assert client.post(_url("/lot"), headers=headers, json=_ai_lot_body(engine="pirate")).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json=_ai_lot_body(nb_questions=13)).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json=_ai_lot_body(source="web")).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json=_ai_lot_body(group_ids=["inexistant"])).status_code == 400
+
+    # Verrou « local uniquement » : moteur distant refusé (403) même avec confirmation
+    web["app"].state.privacy_state.lock_local_only()
+    r = client.post(_url("/lot"), headers=headers, json=_ai_lot_body(engine="claude", consent=True))
+    assert r.status_code == 403
+    assert called == []  # aucun appel d'IA déclenché
+    assert client.post(_url("/ia/banque"), json={"variant_id": "v-x", "theme": "nsi-x"}).status_code == 403
+
+
+def test_full_ai_sheet_ui_is_csp_compatible(web) -> None:
+    import re
+
+    html = web["client"].get("/suivi", headers=web["headers"]).text
+    for marker in ("Fiche 100 % IA", "generateGroupSheet", "sheetConsent", "lotSource", "saveVariantToBank"):
+        assert marker in html
+    assert "<style" not in html.lower()
+    assert not re.search(r"\sstyle\s*=", html, re.IGNORECASE)
+    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.IGNORECASE)
+    assert not re.search(r"\son[a-z]+\s*=", html, re.IGNORECASE)
+    js = (Path(__file__).resolve().parent.parent / "web" / "static" / "js" / "tracking.js").read_text(encoding="utf-8")
+    assert "generateGroupSheet" in js and 'source: "ai"' in js
+    for forbidden in ("eval(", "new Function", "innerHTML", ".style.", "setAttribute(\"style\""):
+        assert forbidden not in js, forbidden

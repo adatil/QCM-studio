@@ -131,6 +131,14 @@
         lotPct: 0,
         lotMessage: "",
         lotResult: null,
+        sheetEngine: "ollama",
+        sheetBusy: false,
+        sheetBusyGid: "",
+        sheetMessage: "",
+        sheetResults: {},
+        lotSource: "bank",
+        bankBusy: false,
+        bankMessage: "",
 
         init: function () {
           var sel = this.$refs.classSelect;
@@ -631,6 +639,9 @@
           this.lotResult = null;
           this.lotMessage = "";
           this.aiMessage = "";
+          this.sheetResults = {};
+          this.sheetMessage = "";
+          this.bankMessage = "";
         },
         _groupsQuery: function () {
           var params = ["eval=" + encodeURIComponent(this.groupsEval || "latest")];
@@ -768,8 +779,56 @@
           });
           return opts;
         },
+        get _storedSheets() {
+          var map = {};
+          ((this.groupsData && this.groupsData.groups) || []).forEach(function (g) {
+            if (g.ai_sheet) {
+              map[g.id] = g.ai_sheet;
+            }
+          });
+          return map;
+        },
+        _sheetView: function (gid, stored) {
+          var fresh = this.sheetResults[gid];
+          var src = fresh || stored;
+          if (!src) {
+            return { hasSheet: false, fiche_url: "#", corrige_url: "#", hasFiche: false, hasCorrige: false,
+              label: "", warning: "", exercises: [], hasExercises: false };
+          }
+          var exercises = (fresh && fresh.exercises) || [];
+          var valid = fresh
+            ? exercises.filter(function (e) {
+                return e.valid;
+              }).length
+            : src.valid_count || 0;
+          var total = fresh ? exercises.length : src.count || 0;
+          var label = "🤖 Fiche 100 % IA : " + valid + "/" + total + " exercice(s) validé(s)";
+          if (src.has_memo) {
+            label += " · mémo inclus";
+          }
+          return {
+            hasSheet: true,
+            fiche_url: src.fiche_url || "#",
+            corrige_url: src.corrige_url || "#",
+            hasFiche: Boolean(src.fiche_url),
+            hasCorrige: Boolean(src.corrige_url),
+            label: label,
+            warning: (fresh && fresh.warning) || "",
+            exercises: exercises.map(function (e) {
+              return {
+                key: gid + ":x:" + e.id,
+                preview: e.preview || e.id,
+                badge: e.valid ? "✓ LaTeX valide" : "✗ Rejeté",
+                badgeCls: e.valid ? "badge--ok" : "badge--ko",
+                error: e.valid ? "" : e.error || "",
+              };
+            }),
+            hasExercises: exercises.length > 0,
+          };
+        },
         get groupCards() {
           var self = this;
+          var stored = this._storedSheets;
           var labels = this._studentLabels;
           var skillMap = this._skillMap;
           var rates = this._studentRates;
@@ -827,6 +886,8 @@
               members: members,
               variants: vlist,
               hasVariants: vlist.length > 0,
+              sheet: self._sheetView(g.id, stored[g.id]),
+              sheetBtnLabel: self.sheetBusyGid === g.id ? "Conception IA…" : "🤖 Fiche 100 % IA",
               hasPreview: Boolean(preview && preview.length),
               previewEmpty: Boolean(preview && !preview.length),
               previewItems: (preview || []).map(function (it, idx) {
@@ -1132,10 +1193,13 @@
             self.groupsEdit.forEach(function (g) {
               opts.push({ key: v.id + ":" + g.id, value: g.id, label: "→ " + g.name, selected: g.id === current });
             });
+            var tag = v.origin === "sheet" ? "[Fiche IA] " : v.source_qid ? "[" + v.source_qid + "] " : "";
             return {
               key: "v:" + v.id,
               id: v.id,
-              preview: (v.source_qid ? "[" + v.source_qid + "] " : "") + (v.preview || ""),
+              preview: tag + (v.preview || ""),
+              canSave: Boolean(v.valid && !v.saved_qid),
+              savedLabel: v.saved_qid ? "En banque : " + v.saved_qid : "",
               badge: v.valid ? "✓ LaTeX valide" : "✗ À revoir",
               badgeCls: v.valid ? "badge--ok" : "badge--ko",
               invalid: !v.valid,
@@ -1165,9 +1229,171 @@
           this._touchGroups();
         },
 
+        get defaultBankTheme() {
+          var subj = this.subject && this.subject !== "Toutes" ? this.subject : "";
+          var slug = String(subj || "remediation")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9-]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+          return (slug || "remediation") + (slug === "remediation" ? "-ia" : "-remediation");
+        },
+        saveVariantToBank: function (event) {
+          var self = this;
+          var el = event && event.currentTarget;
+          var vid = el ? el.getAttribute("data-vid") : "";
+          var themeInput = this.$refs.bankTheme;
+          var theme = String((themeInput && themeInput.value) || "").trim().toLowerCase();
+          if (!vid || this.bankBusy) {
+            return;
+          }
+          if (!/^[a-z0-9][a-z0-9-]{1,59}$/.test(theme)) {
+            this.bankMessage = "Thème invalide : minuscules, chiffres et tirets uniquement (préfixe de matière conseillé).";
+            return;
+          }
+          this.bankBusy = true;
+          this.bankMessage = "Enregistrement dans la banque…";
+          sendJson(this._groupsBase() + "/ia/banque", "POST", this._groupsBody({ variant_id: vid, theme: theme }))
+            .then(function (data) {
+              self.bankMessage =
+                "Exercice ajouté à la banque : " + data.level + "/" + data.subject + "/" + data.theme + ".tex (" + data.qid + ").";
+              return self._refreshGroupsKeepEdit();
+            })
+            .catch(function (err) {
+              self.bankMessage = err && err.message ? err.message : "Échec de l'enregistrement en banque.";
+            })
+            .finally(function () {
+              self.bankBusy = false;
+            });
+        },
+        _refreshGroupsKeepEdit: function () {
+          var self = this;
+          var keepEdit = this.groupsEdit;
+          var dirty = this.groupsDirty;
+          var keepPreviews = this.groupPreviews;
+          return fetchJson(this._groupsBase() + "/groupes" + this._groupsQuery()).then(function (payload) {
+            self._applyGroups(payload);
+            self.groupPreviews = keepPreviews;
+            if (dirty) {
+              self.groupsEdit = keepEdit;
+              self.groupsDirty = true;
+            }
+          });
+        },
+
+        /* ------------------------------------------------ fiche 100 % IA (option explicite) */
+        onSheetEngineChange: function () {
+          var sel = this.$refs.sheetEngine;
+          this.sheetEngine = sel ? sel.value : "ollama";
+        },
+        get sheetRemote() {
+          return Boolean(REMOTE_ENGINES[this.sheetEngine]);
+        },
+        get sheetEngineBadge() {
+          return this.sheetRemote ? "Service en ligne : confirmation requise" : "100 % local";
+        },
+        onLotSourceChange: function () {
+          var sel = this.$refs.lotSource;
+          this.lotSource = sel && sel.value === "ai" ? "ai" : "bank";
+        },
+        get lotIsAi() {
+          return this.lotSource === "ai";
+        },
+        _sheetOptions: function () {
+          var consentBox = this.$refs.sheetConsent;
+          var memoBox = this.$refs.sheetMemo;
+          var consent = Boolean(consentBox && consentBox.checked);
+          if (this.sheetRemote && !consent) {
+            return { error: "Cochez la confirmation avant tout envoi à un service d'IA en ligne." };
+          }
+          return {
+            source: "ai",
+            engine: this.sheetEngine,
+            consent: consent,
+            include_memo: Boolean(memoBox ? memoBox.checked : true),
+          };
+        },
+        _lotParams: function () {
+          var countSel = this.$refs.lotCount;
+          var formatSel = this.$refs.lotFormat;
+          return {
+            nb_questions: parseInt((countSel && countSel.value) || "6", 10) || 6,
+            answer_format: (formatSel && formatSel.value) || "short",
+          };
+        },
+        generateGroupSheet: function (event) {
+          var self = this;
+          var el = event && event.currentTarget;
+          var grp = el ? this._findGroup(el.getAttribute("data-gid")) : null;
+          if (!grp || this.sheetBusy || this.lotBusy) {
+            return;
+          }
+          if (!grp.skill_ids.length) {
+            this.groupsMessage = "Ajoutez au moins une compétence à ce groupe avant la fiche IA.";
+            return;
+          }
+          var opts = this._sheetOptions();
+          if (opts.error) {
+            this.sheetMessage = opts.error;
+            return;
+          }
+          var params = this._lotParams();
+          var body = this._groupsBody({
+            nb_questions: params.nb_questions,
+            answer_format: params.answer_format,
+            group_ids: [grp.id],
+            source: opts.source,
+            engine: opts.engine,
+            consent: opts.consent,
+            include_memo: opts.include_memo,
+          });
+          var gid = grp.id;
+          this.sheetBusy = true;
+          this.sheetBusyGid = gid;
+          this.sheetMessage = "Fiche 100 % IA « " + grp.name + " » : préparation…";
+          var ready = this.groupsDirty ? this.saveGroups() : Promise.resolve(true);
+          ready
+            .then(function (ok) {
+              if (!ok) {
+                throw new Error("Enregistrez d'abord des groupes valides.");
+              }
+              return sendJson(self._groupsBase() + "/lot", "POST", body);
+            })
+            .then(function (data) {
+              return listenJob(data.job_id, function (p) {
+                if (p.message) {
+                  self.sheetMessage = p.message;
+                }
+              });
+            })
+            .then(function (result) {
+              var next = {};
+              Object.keys(self.sheetResults).forEach(function (k) {
+                next[k] = self.sheetResults[k];
+              });
+              (result.groups || []).forEach(function (g) {
+                next[g.id] = g;
+              });
+              self.sheetResults = next;
+              self.sheetMessage = "Fiche 100 % IA prête (moteur : " + (result.engine || self.sheetEngine) + ").";
+              return self._refreshGroupsKeepEdit();
+            })
+            .catch(function (err) {
+              self.sheetMessage = err && err.message ? err.message : "Échec de la fiche 100 % IA.";
+            })
+            .finally(function () {
+              self.sheetBusy = false;
+              self.sheetBusyGid = "";
+            });
+        },
+
         /* ------------------------------------------------ lot PDF par groupe */
         get lotBtnLabel() {
-          return this.lotBusy ? "Compilation du lot…" : "📦 Générer le lot PDF";
+          if (this.lotBusy) {
+            return this.lotIsAi ? "Conception IA du lot…" : "Compilation du lot…";
+          }
+          return this.lotIsAi ? "🤖 Générer le lot 100 % IA" : "📦 Générer le lot PDF";
         },
         get hasLotResult() {
           return Boolean(this.lotResult);
@@ -1186,7 +1412,7 @@
             return {
               key: "lot:" + idx,
               name: g.name,
-              countLabel: g.count + " exercice(s)",
+              countLabel: g.count + " exercice(s)" + (g.source === "ai" ? " · 🤖 IA" : ""),
               fiche_url: g.fiche_url || "#",
               corrige_url: g.corrige_url || "#",
               hasFiche: Boolean(g.fiche_url),
@@ -1197,15 +1423,24 @@
         },
         generateLot: function () {
           var self = this;
-          if (!this.classe || this.lotBusy) {
+          if (!this.classe || this.lotBusy || this.sheetBusy) {
             return;
           }
-          var countSel = this.$refs.lotCount;
-          var formatSel = this.$refs.lotFormat;
-          var body = this._groupsBody({
-            nb_questions: parseInt((countSel && countSel.value) || "6", 10) || 6,
-            answer_format: (formatSel && formatSel.value) || "short",
-          });
+          var params = this._lotParams();
+          var extra = { nb_questions: params.nb_questions, answer_format: params.answer_format };
+          if (this.lotIsAi) {
+            var opts = this._sheetOptions();
+            if (opts.error) {
+              this.lotMessage = opts.error;
+              return;
+            }
+            extra.source = opts.source;
+            extra.engine = opts.engine;
+            extra.consent = opts.consent;
+            extra.include_memo = opts.include_memo;
+          }
+          var isAi = this.lotIsAi;
+          var body = this._groupsBody(extra);
           this.lotBusy = true;
           this.lotPct = 0;
           this.lotResult = null;
@@ -1229,6 +1464,15 @@
             .then(function (result) {
               self.lotResult = result;
               self.lotMessage = "Lot prêt (" + (result.groups || []).length + " groupe(s)).";
+              if (isAi) {
+                var next = {};
+                (result.groups || []).forEach(function (g) {
+                  next[g.id] = g;
+                });
+                self.sheetResults = next;
+                return self._refreshGroupsKeepEdit();
+              }
+              return null;
             })
             .catch(function (err) {
               self.lotMessage = err && err.message ? err.message : "Échec de la génération du lot.";
