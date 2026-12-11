@@ -412,7 +412,7 @@ def _unwrap_element_block(block):
 
 
 def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format="short", is_solution=False,
-                           title="Fiche de Remédiation", subtitle="", memo=""):
+                           title="Fiche d'entraînement", subtitle="", memo=""):
     sol_cmd = r"\setProfessorSolution" if is_solution else ""
     short_cmd = r"\setShortAnswerMode" if answer_format == "short" else ""
     title_suffix = " — CORRIGÉ" if is_solution else ""
@@ -751,7 +751,7 @@ def generate_remediation_lot(
                 groups_out.append(entry)
                 continue
             stem = f"{index + 1:02d}_{_safe_name(name, 'groupe')}"[:60]
-            title = "Fiche de Remédiation"
+            title = "Fiche d'entraînement"
 
             def _compile_group(memo_text, blocks=blocks, labels=labels, title=title, name=name, stem=stem,
                                index=index):
