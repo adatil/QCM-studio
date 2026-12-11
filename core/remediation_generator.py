@@ -751,7 +751,7 @@ def generate_remediation_lot(
                 groups_out.append(entry)
                 continue
             stem = f"{index + 1:02d}_{_safe_name(name, 'groupe')}"[:60]
-            title = "Fiche de Remédiation (conçue par IA)" if ai_only else "Fiche de Remédiation"
+            title = "Fiche de Remédiation"
 
             def _compile_group(memo_text, blocks=blocks, labels=labels, title=title, name=name, stem=stem,
                                index=index):

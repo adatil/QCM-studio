@@ -843,7 +843,7 @@ def test_lot_ai_only_group_never_uses_bank_and_drops_bad_memo(workspace, monkeyp
     sheet_tex = [t for t in texts if "Exercice IA numéro 1" in t]
     assert len(sheet_tex) == 2  # fiche + corrigé
     for tex in sheet_tex:
-        assert "Mémo / méthode" in tex and "conçue par IA" in tex
+        assert "Mémo / méthode" in tex and "Fiche de Remédiation" in tex and "conçue par IA" not in tex
         # Aucune question de la banque ni des générateurs
         assert "nsi-dict-0" not in tex and "Accès à une clé" not in tex and "Parcours des clés" not in tex
 
