@@ -1396,3 +1396,175 @@ def save_ai_variant_to_bank(
     rg.update_ai_variant(ctx["eval_dir"], vid, saved_qid=saved["id"], saved_theme=clean_theme)
     return {"ok": True, "qid": saved["id"], "theme": clean_theme, "level": level, "subject": subj,
             "created": bool(saved.get("created"))}
+
+
+def get_remediation_elea_defaults(
+    base_dir: Path,
+    classe: str,
+    subject: str | None = None,
+    eval_name: str | None = None,
+) -> dict[str, Any]:
+    """Valeurs par défaut pour la diffusion d'un lot de remédiation sur Éléa."""
+    import json
+
+    from core import config
+    from web.services.correction_service import validate_elea_url
+
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    try:
+        meta = json.loads((Path(ctx["eval_dir"]) / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    saved_url = str(meta.get("elea_url") or "").strip()
+    default_url = saved_url or str(config.get("integrations", "elea_url", "") or "").strip()
+    url_kind = None
+    if default_url:
+        try:
+            url_kind = validate_elea_url(default_url)["kind"]
+        except ValueError:
+            url_kind = None
+    scope_label = ctx["scope"] or "Entraînement"
+    return {
+        "default_url": default_url,
+        "url_kind": url_kind,
+        "suggested_title": f"Entraînement — {ctx['classe']} ({scope_label})"[:120],
+    }
+
+
+def _remediation_student_assignments(
+    ctx: dict[str, Any],
+    lot_dir: Path,
+    manifest: dict[str, Any],
+) -> list[dict[str, str]]:
+    """Associe chaque élève des groupes à la fiche PDF de son groupe dans ``lot_dir``."""
+    from core.grader import read_csv_rows
+    from core.roster import read_roster
+
+    groups, _customized = _current_groups(ctx)
+    pdf_by_gid: dict[str, Path] = {}
+    for g in manifest.get("groups") or []:
+        gid = str(g.get("id") or "")
+        fname = str((g.get("files") or {}).get("fiche") or "")
+        if gid and fname:
+            pdf = (lot_dir / fname).resolve()
+            if pdf.parent == lot_dir.resolve() and pdf.is_file():
+                pdf_by_gid[gid] = pdf
+
+    roster = ctx["raw"].get("roster") or {}
+    emails: dict[str, str] = {}
+    students_csv = Path(ctx["eval_dir"]) / "students.csv"
+    if students_csv.is_file():
+        try:
+            r_rows = read_roster(str(students_csv), sort=False, format_names=False, keep_raw_ids=True)
+            _sep, raw_rows = read_csv_rows(str(students_csv))
+            if raw_rows:
+                hdr = [str(c).strip().lower() for c in raw_rows[0]]
+                email_col = next((i for i, h in enumerate(hdr) if h in ("email", "courriel", "mail")), -1)
+                if email_col >= 0:
+                    for idx, st in enumerate(r_rows, start=1):
+                        sid = str(st.get("id") or "").strip()
+                        if sid and idx < len(raw_rows) and email_col < len(raw_rows[idx]):
+                            emails[sid] = str(raw_rows[idx][email_col] or "").strip().lower()
+        except Exception:
+            pass
+
+    assignments: list[dict[str, str]] = []
+    for grp in groups:
+        pdf_path = pdf_by_gid.get(str(grp.get("id") or ""))
+        if pdf_path is None:
+            continue
+        for sid in grp.get("student_ids") or []:
+            display = str(roster.get(sid) or "").strip()
+            if not display:
+                continue
+            assignments.append(
+                {
+                    "nom": display,
+                    "prenom": "",
+                    "email": emails.get(sid, ""),
+                    "pdf_path": str(pdf_path),
+                }
+            )
+    return assignments
+
+
+def run_remediation_elea_sync_job(
+    reporter: Any,
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    lot_id: str,
+    target_url: str,
+    create_title: str = "",
+    section: str = "",
+) -> dict[str, Any]:
+    """Diffuse un lot de fiches d'entraînement vers un devoir Éléa (ZIP ciblé par élève, sans notes)."""
+    import json
+
+    from core.elea_client import sync_to_elea
+    from core.remediation_generator import build_remediation_elea_zip
+    from web.services.correction_service import _save_meta_elea_url, validate_elea_url
+
+    lid = (lot_id or "").strip()
+    if not _LOT_ID_RE.fullmatch(lid):
+        raise TrackingError("Identifiant de lot invalide.")
+    try:
+        info = validate_elea_url(target_url)
+    except ValueError as exc:
+        raise TrackingError(str(exc)) from exc
+    if info["kind"] in ("course", "section") and not (create_title or "").strip():
+        raise TrackingError("Indiquez un titre de devoir à créer sur Éléa.")
+
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    rem_root = (Path(ctx["eval_dir"]) / "exports" / "remediation").resolve()
+    lot_dir = (rem_root / lid).resolve()
+    if lot_dir.parent != rem_root or not lot_dir.is_dir():
+        raise TrackingNotFoundError("Lot d'entraînement introuvable.")
+    manifest_path = lot_dir / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TrackingNotFoundError("Manifeste du lot introuvable.") from exc
+
+    assignments = _remediation_student_assignments(ctx, lot_dir, manifest)
+    if not assignments:
+        raise TrackingError("Aucune fiche élève exploitable dans ce lot pour Éléa.")
+
+    _save_meta_elea_url(Path(ctx["eval_dir"]), target_url.strip())
+    profile_dir = str(Path(base_dir).resolve() / "data" / "elea_chrome_profile")
+    out_dir = str(lot_dir / "elea_export")
+
+    def _status(msg: str) -> None:
+        if reporter is not None:
+            reporter.log(str(msg))
+
+    if reporter is not None:
+        reporter.update(10, "Connexion à Éléa…")
+
+    def _build_bundle(downloaded_csv: str, _out_csv: str, out_zip: str) -> dict[str, Any]:
+        if reporter is not None:
+            reporter.update(55, "Préparation du ZIP ciblé par élève…")
+        return build_remediation_elea_zip(downloaded_csv, assignments, out_zip)
+
+    res = sync_to_elea(
+        target_url.strip(),
+        profile_dir,
+        out_dir,
+        _build_bundle,
+        create_title=(create_title or "").strip() or None,
+        section=(section or "").strip() or None,
+        max_grade=0.0,
+        upload_grades=False,
+        status_cb=_status,
+    )
+    bundle = res.get("bundle") or {}
+    if reporter is not None:
+        reporter.update(100, "Diffusion Éléa terminée.")
+    return {
+        "assign_url": res.get("assign_url") or target_url.strip(),
+        "elea_total": int(bundle.get("elea_total") or 0),
+        "matched_count": int(bundle.get("matched_count") or 0),
+        "pdfs_added": int(bundle.get("pdfs_added") or 0),
+        "zip_summary": res.get("zip_summary") or "",
+    }

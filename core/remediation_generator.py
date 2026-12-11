@@ -827,3 +827,110 @@ def generate_remediation_lot(
         raise
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def _norm_elea_tokens(text):
+    """Normalise un nom complet en tuple trié de tokens ASCII pour apparier le CSV Éléa."""
+    import unicodedata
+
+    norm = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode("ascii").lower()
+    tokens = [t for t in re.split(r"[^a-z0-9]+", norm) if t]
+    return tuple(sorted(tokens))
+
+
+def build_remediation_elea_zip(elea_worksheet_csv_path, student_assignments, output_zip_path):
+    """Construit un ZIP de feedback Éléa associant chaque élève à la fiche PDF de son groupe.
+
+    ``student_assignments`` : liste de dicts ``{nom, prenom, email?, pdf_path}``.
+    Format Moodle : ``<Nom complet>_<id_participant>_assignsubmission_file_fiche_entrainement.pdf``.
+    """
+    import csv
+
+    by_email = {}
+    by_tokens = {}
+    for entry in student_assignments or []:
+        pdf_path = str(entry.get("pdf_path") or "")
+        if not pdf_path or not os.path.exists(pdf_path):
+            continue
+        email = str(entry.get("email") or "").strip().lower()
+        if email:
+            by_email.setdefault(email, entry)
+        tok = _norm_elea_tokens(f"{entry.get('nom', '')} {entry.get('prenom', '')}")
+        if tok:
+            by_tokens.setdefault(tok, []).append(entry)
+
+    raw_text = None
+    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
+        try:
+            with open(elea_worksheet_csv_path, encoding=enc) as f:
+                raw_text = f.read()
+            break
+        except UnicodeDecodeError:
+            continue
+    if raw_text is None:
+        raise ValueError("Impossible de décoder le CSV Éléa (encodage inconnu).")
+
+    first_line = raw_text.splitlines()[0] if raw_text.splitlines() else ""
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+    rows = list(csv.reader(raw_text.splitlines(), delimiter=delimiter))
+    if not rows:
+        raise ValueError("La feuille d'évaluation Éléa est vide.")
+
+    headers = rows[0]
+    header_map = {h.strip().lower(): i for i, h in enumerate(headers)}
+
+    def _col(*candidates):
+        for c in candidates:
+            if c.lower() in header_map:
+                return header_map[c.lower()]
+        return None
+
+    idx_id = _col("Identifiant", "Identifier")
+    idx_name = _col("Nom complet", "Full name")
+    idx_email = _col("Adresse de courriel", "Email address", "Courriel", "Email")
+    if idx_name is None:
+        raise ValueError(
+            "Colonne 'Nom complet' introuvable dans le CSV Éléa.\n"
+            f"Colonnes détectées : {', '.join(headers)}"
+        )
+
+    matched_count = 0
+    pdfs_added = 0
+    elea_total = 0
+    used_arcnames = set()
+    os.makedirs(os.path.dirname(os.path.abspath(output_zip_path)), exist_ok=True)
+    with zipfile.ZipFile(output_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for r in rows[1:]:
+            if not any(cell.strip() for cell in r):
+                continue
+            elea_total += 1
+            while len(r) < len(headers):
+                r.append("")
+            full_name = r[idx_name].strip()
+            email_val = r[idx_email].strip().lower() if idx_email is not None else ""
+            raw_ident = r[idx_id].strip() if idx_id is not None else ""
+            m_pid = re.search(r"(\d+)", raw_ident)
+            participant_id = m_pid.group(1) if m_pid else raw_ident
+
+            entry = by_email.get(email_val) if email_val else None
+            if entry is None:
+                cands = by_tokens.get(_norm_elea_tokens(full_name), [])
+                if len(cands) == 1:
+                    entry = cands[0]
+            if entry is None:
+                continue
+            matched_count += 1
+            if participant_id:
+                safe_name = re.sub(r'[:*?"<>|/\\]+', "-", full_name).strip() or "eleve"
+                safe_pid = re.sub(r'[:*?"<>|/\\]+', "-", str(participant_id)).strip()
+                arcname = f"{safe_name}_{safe_pid}_assignsubmission_file_fiche_entrainement.pdf"
+                if arcname not in used_arcnames:
+                    zf.write(entry["pdf_path"], arcname=arcname)
+                    used_arcnames.add(arcname)
+                    pdfs_added += 1
+
+    return {
+        "elea_total": elea_total,
+        "matched_count": matched_count,
+        "pdfs_added": pdfs_added,
+    }

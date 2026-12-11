@@ -139,6 +139,11 @@
         lotSource: "bank",
         bankBusy: false,
         bankMessage: "",
+        remEleaOpen: false,
+        remEleaBusy: false,
+        remEleaPct: 0,
+        remEleaMessage: "",
+        remEleaAssignUrl: "",
 
         init: function () {
           var sel = this.$refs.classSelect;
@@ -642,6 +647,9 @@
           this.sheetResults = {};
           this.sheetMessage = "";
           this.bankMessage = "";
+          this.remEleaOpen = false;
+          this.remEleaMessage = "";
+          this.remEleaAssignUrl = "";
         },
         _groupsQuery: function () {
           var params = ["eval=" + encodeURIComponent(this.groupsEval || "latest")];
@@ -1479,6 +1487,79 @@
             })
             .finally(function () {
               self.lotBusy = false;
+            });
+        },
+        get remEleaHasAssignUrl() {
+          return Boolean(this.remEleaAssignUrl);
+        },
+        openRemElea: function () {
+          var self = this;
+          if (!this.classe || !this.lotResult) {
+            return;
+          }
+          this.remEleaOpen = true;
+          this.remEleaMessage = "";
+          fetchJson(this._groupsBase() + "/elea/config" + this._groupsQuery())
+            .then(function (cfg) {
+              if (self.$refs.remEleaUrl && !self.$refs.remEleaUrl.value && cfg.default_url) {
+                self.$refs.remEleaUrl.value = cfg.default_url;
+              }
+              if (self.$refs.remEleaTitle && !self.$refs.remEleaTitle.value && cfg.suggested_title) {
+                self.$refs.remEleaTitle.value = cfg.suggested_title;
+              }
+            })
+            .catch(function () {});
+        },
+        closeRemElea: function () {
+          this.remEleaOpen = false;
+        },
+        launchRemElea: function () {
+          var self = this;
+          if (!this.classe || !this.lotResult || !this.lotResult.lot_id || this.remEleaBusy) {
+            return;
+          }
+          var url = (this.$refs.remEleaUrl && this.$refs.remEleaUrl.value || "").trim();
+          var title = (this.$refs.remEleaTitle && this.$refs.remEleaTitle.value || "").trim();
+          var section = (this.$refs.remEleaSection && this.$refs.remEleaSection.value || "").trim();
+          if (!url) {
+            this.remEleaMessage = "Saisissez l'URL du cours ou du devoir Éléa.";
+            return;
+          }
+          this.remEleaBusy = true;
+          this.remEleaPct = 0;
+          this.remEleaAssignUrl = "";
+          this.remEleaMessage = "Connexion à Éléa…";
+          var body = this._groupsBody({
+            lot_id: this.lotResult.lot_id,
+            target_url: url,
+            create_title: title,
+            section: section,
+          });
+          sendJson(this._groupsBase() + "/elea/sync", "POST", body)
+            .then(function (data) {
+              return listenJob(data.job_id, function (p) {
+                self.remEleaPct = p.pct || 0;
+                if (p.message) {
+                  self.remEleaMessage = p.message;
+                }
+              });
+            })
+            .then(function (res) {
+              self.remEleaAssignUrl = res.assign_url || "";
+              self.remEleaMessage =
+                "Diffusion terminée : " +
+                (res.pdfs_added || 0) +
+                " fiche(s) envoyée(s) (" +
+                (res.matched_count || 0) +
+                "/" +
+                (res.elea_total || 0) +
+                " élève(s) apparié(s)).";
+            })
+            .catch(function (err) {
+              self.remEleaMessage = err && err.message ? err.message : "Échec de la diffusion Éléa.";
+            })
+            .finally(function () {
+              self.remEleaBusy = false;
             });
         },
 

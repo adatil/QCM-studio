@@ -101,6 +101,17 @@ class AIVariantRequest(BaseModel):
     answer_format: Literal["short", "qcm"] | None = None
 
 
+class RemediationEleaSyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lot_id: str = Field(min_length=1, max_length=60)
+    target_url: str = Field(min_length=8, max_length=500)
+    create_title: str = Field(default="", max_length=150)
+    section: str = Field(default="", max_length=120)
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -379,3 +390,43 @@ async def api_remediation_ai_to_bank(request: Request, classe: str) -> JSONRespo
         payload.theme,
     )
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.get("/api/suivi/classes/{classe}/remediation/elea/config")
+async def api_remediation_elea_config(
+    request: Request,
+    classe: str,
+    subject: str | None = None,
+    eval: str | None = None,
+) -> JSONResponse:
+    """Valeurs par défaut pour diffuser un lot d'entraînement sur Éléa."""
+    data = await _call(svc.get_remediation_elea_defaults, _base_dir(request), classe, subject, eval)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/suivi/classes/{classe}/remediation/elea/sync", status_code=202)
+async def api_remediation_elea_sync(request: Request, classe: str) -> JSONResponse:
+    """Lance en arrière-plan la diffusion d'un lot d'entraînement vers un Devoir Éléa."""
+    payload = await _parse_body(request, RemediationEleaSyncRequest)
+    base = _base_dir(request)
+    from web.services.correction_service import validate_elea_url
+
+    try:
+        info = validate_elea_url(payload.target_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if info["kind"] in ("course", "section") and not payload.create_title.strip():
+        raise HTTPException(status_code=400, detail="Indiquez un titre de devoir à créer sur Éléa.")
+    job_id = request.app.state.job_manager.submit(
+        svc.run_remediation_elea_sync_job,
+        base,
+        classe,
+        payload.subject,
+        payload.eval,
+        payload.lot_id,
+        payload.target_url,
+        payload.create_title,
+        payload.section,
+        label=f"Diffusion Éléa · {classe}",
+    )
+    return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})

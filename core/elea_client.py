@@ -612,6 +612,7 @@ def sync_to_elea(
     create_title=None,
     section=None,
     max_grade=20.0,
+    upload_grades=True,
     status_cb=None,
 ):
     """Orchestre la synchronisation complète avec Éléa dans une seule session Chrome.
@@ -670,7 +671,9 @@ def sync_to_elea(
                 status_cb("Génération du CSV de notes et du ZIP des copies...")
             bundle_res = build_bundle_fn(downloaded_csv, out_csv, out_zip)
 
-            grades_summary = upload_elea_worksheet(page, assign_info, out_csv, status_cb=status_cb)
+            grades_summary = ""
+            if upload_grades:
+                grades_summary = upload_elea_worksheet(page, assign_info, out_csv, status_cb=status_cb)
             zip_summary = ""
             if bundle_res.get("pdfs_added", 0) > 0 and os.path.exists(out_zip):
                 zip_summary = upload_elea_feedback_zip(page, assign_info, out_zip, status_cb=status_cb)

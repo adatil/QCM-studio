@@ -546,6 +546,37 @@
         <div class="cluster">
           <a class="btn btn--sm btn--ghost" :href="lotZipUrl" download>⬇ Archive ZIP</a>
           <a class="btn btn--sm btn--ghost" :href="lotRecapUrl" target="_blank" rel="noopener">📋 Récapitulatif enseignant</a>
+          <button type="button" class="btn btn--sm btn--primary" @click="openRemElea" :disabled="remEleaBusy">📤 Diffuser sur Éléa</button>
+        </div>
+        <div class="card stack" x-show="remEleaOpen" x-cloak aria-label="Diffusion Éléa">
+          <div class="cluster">
+            <strong class="conception__subheading">📤 Diffuser les fiches sur Éléa (ZIP ciblé par élève, sans note)</strong>
+            <button type="button" class="btn btn--xs btn--ghost" @click="closeRemElea">Fermer</button>
+          </div>
+          <p class="muted">
+            Chaque élève reçoit uniquement la fiche PDF de son groupe dans un Devoir Éléa.
+          </p>
+          <div class="remediation-bar">
+            <label class="field">
+              <span class="field__label">URL du cours, de la section ou du devoir Éléa</span>
+              <input type="url" class="input input--sm" maxlength="500" autocomplete="off"
+                     placeholder="URL du cours ou devoir Éléa (/course/view.php?id=…)" x-ref="remEleaUrl">
+            </label>
+            <label class="field">
+              <span class="field__label">Titre du devoir (si URL de cours/section)</span>
+              <input type="text" class="input input--sm" maxlength="150" x-ref="remEleaTitle">
+            </label>
+            <label class="field">
+              <span class="field__label">Section (optionnel)</span>
+              <input type="text" class="input input--sm" maxlength="120" placeholder="ex. Entraînement" x-ref="remEleaSection">
+            </label>
+          </div>
+          <div class="cluster">
+            <button type="button" class="btn btn--primary btn--sm" :disabled="remEleaBusy" @click="launchRemElea">Lancer la diffusion Éléa</button>
+            <a class="btn btn--sm btn--ghost" x-show="remEleaHasAssignUrl" :href="remEleaAssignUrl" target="_blank" rel="noopener">🔗 Ouvrir le devoir Éléa</a>
+          </div>
+          <progress class="ai-run-bar__progress" max="100" :value="remEleaPct" x-show="remEleaBusy"></progress>
+          <p class="muted" x-show="remEleaMessage" x-text="remEleaMessage" role="status"></p>
         </div>
         <ul class="group-card__variants">
           <template x-for="g in lotGroups" :key="g.key">

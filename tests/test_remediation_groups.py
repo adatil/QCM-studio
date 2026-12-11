@@ -1062,3 +1062,112 @@ def test_remediation_unwraps_element_wrapper_in_tex_and_pdf(tmp_path: Path) -> N
         text = "\n".join(page.get_text() for page in doc)
     assert "Penser à additionner." in text
     assert "Calculer la valeur de" in text
+
+
+def test_build_remediation_elea_zip_matches_students_to_group_pdfs(tmp_path: Path) -> None:
+    import zipfile
+
+    from core.remediation_generator import build_remediation_elea_zip
+
+    pdf_a = tmp_path / "groupe_a.pdf"
+    pdf_b = tmp_path / "groupe_b.pdf"
+    pdf_a.write_bytes(b"%PDF-GROUP-A")
+    pdf_b.write_bytes(b"%PDF-GROUP-B")
+
+    worksheet = tmp_path / "elea.csv"
+    worksheet.write_text(
+        "Identifiant;Nom complet;Adresse de courriel;Note\n"
+        "Participant 101;Alice Dupont;alice.dupont@ecole.fr;\n"
+        "Participant 202;Martin Bob;;\n",
+        encoding="utf-8-sig",
+    )
+    out_zip = tmp_path / "feedback.zip"
+    res = build_remediation_elea_zip(
+        str(worksheet),
+        [
+            {"nom": "DUPONT", "prenom": "Alice", "email": "alice.dupont@ecole.fr", "pdf_path": str(pdf_a)},
+            {"nom": "MARTIN", "prenom": "Bob", "email": "", "pdf_path": str(pdf_b)},
+        ],
+        str(out_zip),
+    )
+    assert res == {"elea_total": 2, "matched_count": 2, "pdfs_added": 2}
+    with zipfile.ZipFile(out_zip) as zf:
+        names = sorted(zf.namelist())
+        assert names == [
+            "Alice Dupont_101_assignsubmission_file_fiche_entrainement.pdf",
+            "Martin Bob_202_assignsubmission_file_fiche_entrainement.pdf",
+        ]
+        assert zf.read(names[0]) == b"%PDF-GROUP-A"
+        assert zf.read(names[1]) == b"%PDF-GROUP-B"
+
+
+def test_remediation_elea_config_and_sync_job(web, monkeypatch) -> None:
+    from core import elea_client
+
+    client, headers = web["client"], web["headers"]
+    cfg = client.get(_url("/elea/config"), headers=headers)
+    assert cfg.status_code == 200
+    assert "Entraînement" in cfg.json()["suggested_title"]
+
+    # Générer d'abord un lot
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _capture_compile([]))
+    lot_resp = client.post(_url("/lot"), headers=headers, json={"nb_questions": 2, "answer_format": "short"})
+    assert lot_resp.status_code == 202
+    lot_job = _wait_job(client, headers, lot_resp.json()["job_id"])
+    assert lot_job["status"] == "done"
+    lot_id = web["app"].state.job_manager.get(lot_resp.json()["job_id"]).result["lot_id"]
+
+    # Validation URL / titre
+    bad_url = client.post(
+        _url("/elea/sync"),
+        headers=headers,
+        json={"lot_id": lot_id, "target_url": "https://elea.example.fr/login/index.php", "create_title": "Test"},
+    )
+    assert bad_url.status_code == 400
+    no_title = client.post(
+        _url("/elea/sync"),
+        headers=headers,
+        json={"lot_id": lot_id, "target_url": "https://elea.example.fr/course/view.php?id=12", "create_title": ""},
+    )
+    assert no_title.status_code == 400
+
+    captured: dict[str, Any] = {}
+
+    def fake_sync(target_url, profile_dir, out_dir, build_bundle_fn, create_title=None, section=None,
+                  max_grade=20.0, upload_grades=True, status_cb=None):
+        captured["upload_grades"] = upload_grades
+        captured["create_title"] = create_title
+        ws = Path(out_dir) / "ws.csv"
+        ws.parent.mkdir(parents=True, exist_ok=True)
+        ws.write_text("Identifiant,Nom complet\nParticipant 77,Alice Dupont\n", encoding="utf-8")
+        out_zip = str(Path(out_dir) / "elea_feedback.zip")
+        bundle = build_bundle_fn(str(ws), str(Path(out_dir) / "unused.csv"), out_zip)
+        return {
+            "assign_url": "https://elea.example.fr/mod/assign/view.php?id=99",
+            "bundle": bundle,
+            "zip_summary": "1 fichier envoyé",
+        }
+
+    monkeypatch.setattr(elea_client, "sync_to_elea", fake_sync)
+    sync_resp = client.post(
+        _url("/elea/sync"),
+        headers=headers,
+        json={
+            "lot_id": lot_id,
+            "target_url": "https://elea.example.fr/course/view.php?id=12",
+            "create_title": "Entraînement 1NSI",
+            "section": "Remédiation",
+        },
+    )
+    assert sync_resp.status_code == 202, sync_resp.text
+    job = _wait_job(client, headers, sync_resp.json()["job_id"])
+    assert job["status"] == "done", job
+    assert captured["upload_grades"] is False
+    assert captured["create_title"] == "Entraînement 1NSI"
+    res = web["app"].state.job_manager.get(sync_resp.json()["job_id"]).result
+    assert res["assign_url"].endswith("id=99") and res["pdfs_added"] == 1
+
+    html = client.get("/suivi", headers=headers).text
+    assert "Diffuser sur Éléa" in html and "launchRemElea" in html
+    js = (Path(__file__).resolve().parent.parent / "web" / "static" / "js" / "tracking.js").read_text(encoding="utf-8")
+    assert "openRemElea" in js and "/elea/sync" in js
