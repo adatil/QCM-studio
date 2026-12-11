@@ -5,10 +5,18 @@
 :func:`core.student_tracker.collect_class_skills_tracking`) :
 
 - **non acquis** : taux < 40 % ; **fragile** : 40 % ≤ taux < 70 % ; **acquis** : taux ≥ 70 % ;
-- chaque élève évalué ayant au moins une compétence non acquise ou fragile rejoint le groupe de
-  sa compétence la plus faible (groupes disjoints, utilisables directement en classe) ;
-- les élèves dont toutes les compétences sont acquises forment le groupe « Approfondissement » ;
-- les élèves absents / non évalués forment le groupe « À rattraper ».
+- chaque élève évalué reçoit un **profil de gravité** (nombre de compétences non acquises et
+  fragiles) qui détermine un groupe unique (groupes disjoints, utilisables directement en classe) :
+
+  * « Remise à niveau globale » (``need-global``) : élèves en difficulté sur l'ensemble du
+    programme (≥ 3 compétences non acquises représentant au moins la moitié de leurs compétences
+    évaluées, lorsque la classe a au moins 3 compétences évaluées). Le groupe couvre les
+    compétences non acquises les plus fréquentes / faibles de ces élèves (jusqu'à 6) ;
+  * « Non acquis — X » (``need-*``) : 1 ou 2 lacunes ciblées, regroupées par compétence non
+    acquise principale ;
+  * « Fragile — X » (``fragile-*``) : aucune compétence non acquise, au moins une fragile ;
+  * « Approfondissement » : toutes les compétences sont acquises ;
+  * « À rattraper » : élèves absents / non évalués.
 
 Les groupes personnalisés par l'enseignant sont persistés dans
 ``<eval_dir>/exports/remediation/groups.json`` avec **uniquement des identifiants** (élèves,
@@ -29,6 +37,9 @@ THRESHOLD_ACQUIRED = 70.0
 MAX_AUTO_GROUPS = 6
 MAX_GROUPS = 12
 MAX_SKILLS_PER_GROUP = 4
+MAX_SKILLS_GLOBAL_GROUP = 6
+GLOBAL_MIN_NOT_ACQUIRED = 3
+GLOBAL_MIN_CLASS_SKILLS = 3
 GROUP_KINDS = ("need", "fragile", "deepening", "catchup", "custom")
 GROUPS_FILENAME = "groups.json"
 GROUPS_VERSION = 1
@@ -73,19 +84,23 @@ def build_need_groups(
     skill_by_id = {sk["skill_id"]: sk for sk in skills if sk.get("skill_id")}
     class_rate = {sid: float(sk.get("rate") or 0.0) for sid, sk in skill_by_id.items()}
     evaluated = [sid for sid, rates in student_rates.items() if any(k in skill_by_id for k in rates)]
+    global_enabled = len(skill_by_id) >= GLOBAL_MIN_CLASS_SKILLS
 
+    global_members: list[str] = []
     buckets: dict[tuple[str, str], list[str]] = {}
     deepening: list[str] = []
     for sid in sorted(evaluated):
-        rates = {k: v for k, v in student_rates[sid].items() if k in skill_by_id and v is not None}
-        weak = sorted(
-            ((v, class_rate.get(k, 0.0), k) for k, v in rates.items() if v < THRESHOLD_ACQUIRED),
-        )
-        if not weak:
+        profile = severity_profile(student_rates[sid], skill_by_id)
+        if profile["total"] == 0:
             deepening.append(sid)
             continue
-        rate, _cr, skill_id = weak[0]
-        kind = "need" if rate < THRESHOLD_NOT_ACQUIRED else "fragile"
+        if global_enabled and _is_global_difficulty(profile):
+            global_members.append(sid)
+            continue
+        # Besoin ciblé : compétence non acquise principale ; sinon compétence fragile principale
+        pool = profile["not_acquired"] or profile["fragile"]
+        kind = "need" if profile["not_acquired"] else "fragile"
+        skill_id = min(pool, key=lambda k: (profile["rates"][k], class_rate.get(k, 0.0), k))
         buckets.setdefault((skill_id, kind), []).append(sid)
 
     # Ordre : non acquis avant fragile, puis compétence la plus faible de la classe, puis effectif
@@ -94,16 +109,36 @@ def build_need_groups(
         key=lambda kv: (0 if kv[0][1] == "need" else 1, class_rate.get(kv[0][0], 0.0), -len(kv[1]), kv[0][0]),
     )
     limit = max(1, int(max_groups))
+    if global_members:
+        limit = max(0, limit - 1)  # la remise à niveau globale est toujours conservée
     kept = ordered[:limit]
     overflow = ordered[limit:]
 
     groups: list[dict[str, Any]] = []
+    used_ids = {"need-global", "need-mixed", "deepening", "catchup"}
+    if global_members:
+        groups.append(
+            {
+                "id": "need-global",
+                "name": "Remise à niveau globale",
+                "kind": "need",
+                "skill_ids": _global_skills(global_members, student_rates, skill_by_id, class_rate),
+                "student_ids": list(global_members),
+                "auto": True,
+            }
+        )
     for (skill_id, kind), members in kept:
         label = skill_by_id[skill_id].get("label") or skill_id
         prefix = "Non acquis" if kind == "need" else "Fragile"
+        gid = base_id = f"{kind}-{_slug(skill_id)}"
+        n = 2
+        while gid in used_ids:
+            gid = f"{base_id}-{n}"
+            n += 1
+        used_ids.add(gid)
         groups.append(
             {
-                "id": f"{kind}-{_slug(skill_id)}",
+                "id": gid,
                 "name": f"{prefix} — {label}"[:80],
                 "kind": kind,
                 "skill_ids": _group_skills(skill_id, members, student_rates, skill_by_id),
@@ -160,15 +195,57 @@ def _group_skills(
     student_rates: dict[str, dict[str, float]],
     skill_by_id: dict[str, dict[str, Any]],
 ) -> list[str]:
-    """Compétence principale + compétences non acquises/fragiles pour la majorité du groupe."""
+    """Compétence principale + compétences non acquises/fragiles partagées par au moins 1/3 du groupe."""
     counts: dict[str, int] = {}
+    worst: dict[str, float] = {}
     for sid in members:
         for k, v in (student_rates.get(sid) or {}).items():
             if k != main_skill and k in skill_by_id and v is not None and v < THRESHOLD_ACQUIRED:
                 counts[k] = counts.get(k, 0) + 1
-    half = len(members) / 2.0
-    extra = sorted((k for k, c in counts.items() if c > half), key=lambda k: (-counts[k], k))
+                worst[k] = min(worst.get(k, 100.0), float(v))
+    extra = sorted(
+        (k for k, c in counts.items() if c * 3 >= len(members)),
+        key=lambda k: (-counts[k], worst[k], k),
+    )
     return [main_skill, *extra][:MAX_SKILLS_PER_GROUP]
+
+
+def severity_profile(rates: dict[str, float], skill_by_id: dict[str, Any]) -> dict[str, Any]:
+    """Profil de gravité d'un élève : compétences non acquises (< 40 %) et fragiles (40–70 %)."""
+    clean = {k: float(v) for k, v in (rates or {}).items() if k in skill_by_id and v is not None}
+    not_acquired = sorted(k for k, v in clean.items() if v < THRESHOLD_NOT_ACQUIRED)
+    fragile = sorted(k for k, v in clean.items() if THRESHOLD_NOT_ACQUIRED <= v < THRESHOLD_ACQUIRED)
+    return {
+        "rates": clean,
+        "evaluated": len(clean),
+        "not_acquired": not_acquired,
+        "fragile": fragile,
+        "total": len(not_acquired) + len(fragile),
+    }
+
+
+def _is_global_difficulty(profile: dict[str, Any]) -> bool:
+    """Difficulté globale : ≥ 3 compétences non acquises, soit au moins la moitié des évaluées."""
+    n_na = len(profile["not_acquired"])
+    return n_na >= GLOBAL_MIN_NOT_ACQUIRED and n_na * 2 >= profile["evaluated"]
+
+
+def _global_skills(
+    members: list[str],
+    student_rates: dict[str, dict[str, float]],
+    skill_by_id: dict[str, dict[str, Any]],
+    class_rate: dict[str, float],
+) -> list[str]:
+    """Compétences non acquises les plus fréquentes puis les plus faibles des élèves en difficulté globale."""
+    counts: dict[str, int] = {}
+    totals: dict[str, float] = {}
+    for sid in members:
+        for k, v in (student_rates.get(sid) or {}).items():
+            if k in skill_by_id and v is not None and v < THRESHOLD_NOT_ACQUIRED:
+                counts[k] = counts.get(k, 0) + 1
+                totals[k] = totals.get(k, 0.0) + float(v)
+    ordered = sorted(counts, key=lambda k: (-counts[k], totals[k] / counts[k], class_rate.get(k, 0.0), k))
+    return ordered[:MAX_SKILLS_GLOBAL_GROUP]
 
 
 # --------------------------------------------------------------------------- validation & persistance

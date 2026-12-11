@@ -344,6 +344,81 @@ def test_build_need_groups_overflow_merges_extra_groups() -> None:
     assert sorted(sid for g in groups for sid in g["student_ids"]) == ["0", "1", "2", "3", "4"]
 
 
+def _five_skills() -> list[dict[str, Any]]:
+    class_rates = (20.0, 35.0, 45.0, 55.0, 80.0)
+    return [{"skill_id": k, "label": k.upper(), "rate": r} for k, r in zip("abcde", class_rates, strict=True)]
+
+
+def test_student_failing_everything_goes_to_global_group() -> None:
+    skills = _five_skills()
+    rates = {
+        "zero5": {k: 0.0 for k in "abcde"},  # 0 % partout (5 compétences)
+        "zero4": {"a": 0.0, "b": 0.0, "c": 0.0, "d": 0.0},  # 0 % sur 4 compétences évaluées
+        "one": {"a": 10.0, "b": 90.0, "c": 85.0, "d": 80.0, "e": 95.0},  # une seule lacune (A)
+        "ok": {k: 90.0 for k in "abcde"},
+    }
+    groups = rg.build_need_groups(skills, rates, roster_ids=["zero5", "zero4", "one", "ok", "abs"])
+    by_id = {g["id"]: g for g in groups}
+
+    glob = by_id["need-global"]
+    assert glob["kind"] == "need" and glob["name"] == "Remise à niveau globale"
+    assert glob["student_ids"] == ["zero4", "zero5"]
+    # Plusieurs compétences à retravailler, au moins autant que le groupe des absents
+    assert len(glob["skill_ids"]) >= 4
+    assert len(glob["skill_ids"]) >= len(by_id["catchup"]["skill_ids"])
+    assert len(glob["skill_ids"]) <= rg.MAX_SKILLS_GLOBAL_GROUP
+    # Compétences partagées par les deux élèves en premier
+    assert set(glob["skill_ids"][:4]) == {"a", "b", "c", "d"}
+
+    # L'élève qui n'a raté qu'une notion est séparé, dans un besoin ciblé
+    assert by_id["need-a"]["student_ids"] == ["one"]
+    assert by_id["need-a"]["skill_ids"] == ["a"]
+    assert by_id["deepening"]["student_ids"] == ["ok"]
+    assert by_id["catchup"]["student_ids"] == ["abs"]
+    members = [sid for g in groups for sid in g["student_ids"]]
+    assert sorted(members) == sorted(set(members)) == ["abs", "ok", "one", "zero4", "zero5"]
+
+
+def test_global_group_thresholds_and_targeted_needs() -> None:
+    skills = _five_skills()
+    rates = {
+        # 2 non acquis seulement → besoin ciblé (pas de remise à niveau globale)
+        "two": {"a": 0.0, "b": 20.0, "c": 50.0, "d": 90.0, "e": 90.0},
+        # 3 non acquis sur 5 évaluées (≥ 50 %) → remise à niveau globale
+        "three": {"a": 30.0, "b": 30.0, "c": 30.0, "d": 90.0, "e": 90.0},
+        # fragile uniquement → consolidation
+        "frag": {"a": 50.0, "b": 75.0, "c": 80.0, "d": 90.0, "e": 90.0},
+    }
+    by_id = {g["id"]: g for g in rg.build_need_groups(skills, rates)}
+    assert by_id["need-global"]["student_ids"] == ["three"]
+    assert by_id["need-a"]["student_ids"] == ["two"]
+    # Compétences fragiles / non acquises partagées ajoutées au besoin ciblé
+    assert by_id["need-a"]["skill_ids"][0] == "a" and {"b", "c"} <= set(by_id["need-a"]["skill_ids"])
+    assert by_id["fragile-a"]["kind"] == "fragile" and by_id["fragile-a"]["student_ids"] == ["frag"]
+
+    # Moins de 50 % des compétences évaluées non acquises → pas de remise à niveau globale
+    many = [{"skill_id": f"s{i}", "label": f"S{i}", "rate": 50.0} for i in range(8)]
+    rates_many = {"x": {f"s{i}": (0.0 if i < 3 else 90.0) for i in range(8)}}
+    ids = [g["id"] for g in rg.build_need_groups(many, rates_many)]
+    assert "need-global" not in ids and ids[0].startswith("need-s")
+
+    # Classe avec moins de 3 compétences évaluées → pas de remise à niveau globale
+    two_skills = skills[:2]
+    ids = [g["id"] for g in rg.build_need_groups(two_skills, {"y": {"a": 0.0, "b": 0.0}})]
+    assert ids == ["need-a"]
+
+
+def test_global_group_kept_when_max_groups_reached() -> None:
+    skills = [{"skill_id": f"s{i}", "label": f"S{i}", "rate": float(i)} for i in range(6)]
+    rates = {str(i): {f"s{i}": 10.0, f"s{(i + 1) % 6}": 90.0} for i in range(5)}
+    rates["g"] = {f"s{i}": 0.0 for i in range(6)}
+    groups = rg.build_need_groups(skills, rates, max_groups=3)
+    ids = [g["id"] for g in groups]
+    assert ids[0] == "need-global" and ids[-1] == "need-mixed"
+    assert len(ids) == 4  # global + 2 ciblés + besoins variés
+    assert sorted(sid for g in groups for sid in g["student_ids"]) == ["0", "1", "2", "3", "4", "g"]
+
+
 def test_validate_and_persist_groups_ids_only(tmp_path: Path) -> None:
     known_sk, known_st = {"a", "b"}, {"1", "2"}
     good = [{"id": "custom-x", "name": "Atelier", "kind": "custom", "skill_ids": ["a"], "student_ids": ["1"]}]
