@@ -31,6 +31,7 @@ from core.latex_engine import (
     _wrap_snippet_path,
     escape_latex,
     extract_all_elements,
+    extract_balanced_block,
     is_question_compatible,
     latex_to_plain_display,
     resolve_qcmoucourt,
@@ -397,6 +398,19 @@ def _memo_box(memo):
     )
 
 
+_ELEMENT_PREFIX_RE = re.compile(r"^\s*\\element\{[^}]*\}")
+
+
+def _unwrap_element_block(block):
+    """Retire l'enveloppe ``\\element{theme}{...}`` pour composer directement la question."""
+    text = str(block or "")
+    m = _ELEMENT_PREFIX_RE.match(text)
+    if not m:
+        return text
+    inner, _ = extract_balanced_block(text, m.end())
+    return inner.strip() if inner else text
+
+
 def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format="short", is_solution=False,
                            title="Fiche de Remédiation", subtitle="", memo=""):
     sol_cmd = r"\setProfessorSolution" if is_solution else ""
@@ -407,7 +421,7 @@ def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format
     date_str = datetime.now().strftime("%d/%m/%Y")
     subtitle_line = rf"{{\normalsize\itshape {_escape_tex(subtitle)}}}\\[0.3ex]" if subtitle else ""
 
-    body = "\n\n".join(blocks)
+    body = "\n\n".join(_unwrap_element_block(b) for b in blocks)
     return rf"""\documentclass[a4paper,11pt]{{article}}
 \input{{src/preamble.tex}}
 \usepackage{{core/qcm_engine}}

@@ -999,3 +999,64 @@ def test_full_ai_sheet_ui_is_csp_compatible(web) -> None:
     assert "generateGroupSheet" in js and 'source: "ai"' in js
     for forbidden in ("eval(", "new Function", "innerHTML", ".style.", "setAttribute(\"style\""):
         assert forbidden not in js, forbidden
+
+
+def test_remediation_unwraps_element_wrapper_in_tex_and_pdf(tmp_path: Path) -> None:
+    import shutil
+
+    import pymupdf
+
+    from core.remediation_generator import (
+        _build_remediation_tex,
+        _unwrap_element_block,
+        generate_remediation_lot,
+    )
+
+    wrapped = (
+        "\\element{remediation-ia}{\n"
+        "  \\begin{question}{rem-ia-01}\n"
+        "    Calculer la valeur de $2 + 3$.\n"
+        "    \\reponsecourte{5}\n"
+        "  \\end{question}\n"
+        "}"
+    )
+    unwrapped = _unwrap_element_block(wrapped)
+    assert not unwrapped.startswith("\\element{")
+    assert "\\begin{question}{rem-ia-01}" in unwrapped and "\\reponsecourte{5}" in unwrapped
+
+    tex = _build_remediation_tex(
+        [wrapped],
+        classe="2nde",
+        subject="maths",
+        skills_labels=["Calcul"],
+        answer_format="short",
+        memo="Penser à additionner.",
+    )
+    assert "\\element{" not in tex
+    assert "Calculer la valeur de $2 + 3$." in tex
+
+    if not shutil.which("pdflatex"):
+        return
+    base = Path(__file__).resolve().parent.parent
+    eval_dir = tmp_path / "evaluations" / "2nde" / "Eval_Test"
+    eval_dir.mkdir(parents=True)
+    lot = generate_remediation_lot(
+        str(base),
+        str(eval_dir),
+        "2nde",
+        "maths",
+        [{
+            "id": "g1",
+            "name": "Groupe IA",
+            "skills": [{"skill_id": "calcul", "label": "Calcul"}],
+            "extra_blocks": [wrapped],
+            "ai_only": True,
+            "memo": "Penser à additionner.",
+        }],
+        answer_format="short",
+    )
+    pdf_path = eval_dir / "exports" / "remediation" / lot["lot_id"] / lot["groups"][0]["files"]["fiche"]
+    with pymupdf.open(pdf_path) as doc:
+        text = "\n".join(page.get_text() for page in doc)
+    assert "Penser à additionner." in text
+    assert "Calculer la valeur de" in text
