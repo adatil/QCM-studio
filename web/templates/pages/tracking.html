@@ -39,6 +39,8 @@
               :aria-selected="notesTabSelected" @click="showNotes">📈 Notes &amp; Évolution</button>
       <button type="button" role="tab" class="seg__btn" :class="skillsTabClass"
               :aria-selected="skillsTabSelected" @click="showSkills">🎯 Compétences</button>
+      <button type="button" role="tab" class="seg__btn" :class="groupsTabClass" x-show="canShowGroups" x-cloak
+              :aria-selected="groupsTabSelected" @click="showGroups">👥 Groupes de besoins</button>
     </div>
 
     <label class="check" title="Masque les noms d'élèves et les remarques privées pour le vidéoprojecteur ou le conseil de classe">
@@ -267,6 +269,227 @@
           </template>
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <!-- Vue 3 : Groupes de besoins (masquée en mode projection) -->
+  <section class="tracking__groups stack" x-show="isGroupsView" x-cloak aria-label="Groupes de besoins">
+    <div class="card stack">
+      <div class="groups-bar">
+        <label class="field field--inline">
+          <span class="field__label">Évaluation</span>
+          <select class="input input--sm" x-ref="groupsEvalSelect" @change="onGroupsEvalChange" aria-label="Évaluation de référence">
+            <template x-for="opt in groupsEvalOptions" :key="opt.value">
+              <option :value="opt.value" :selected="opt.selected" x-text="opt.label"></option>
+            </template>
+          </select>
+        </label>
+        <span class="badge" x-text="groupsScopeBadge"></span>
+        <span class="badge" x-show="groupsLevelBadge" x-text="groupsLevelBadge"></span>
+        <span class="badge" x-text="groupsModeBadge"></span>
+        <span class="groups-bar__spacer"></span>
+        <button type="button" class="btn btn--sm btn--ghost" @click="addGroup">➕ Nouveau groupe</button>
+        <button type="button" class="btn btn--sm btn--ghost" :disabled="groupsBusy" @click="resetGroups">↺ Groupes automatiques</button>
+        <button type="button" class="btn btn--sm btn--primary" :disabled="groupsSaveDisabled" @click="saveGroups">💾 Enregistrer</button>
+      </div>
+      <p class="muted groups-legend">
+        Seuils de maîtrise : <strong>non acquis</strong> &lt; 40 %, <strong>fragile</strong> 40–70 %,
+        <strong>acquis</strong> ≥ 70 %. Chaque élève rejoint le groupe de sa compétence la plus faible ;
+        « Approfondissement » regroupe les élèves ayant tout acquis, « À rattraper » les absents.
+        Les groupes enregistrés ne contiennent que des identifiants (aucun nom en clair).
+      </p>
+      <p class="muted" x-show="groupsMessage" x-text="groupsMessage" role="status"></p>
+    </div>
+
+    <p class="muted" x-show="groupsLoading" x-cloak>Chargement des groupes…</p>
+    <p class="empty-state" x-show="noGroups" x-cloak>Aucun groupe : aucune compétence évaluée pour cette sélection.</p>
+
+    <div class="groups-grid">
+      <template x-for="grp in groupCards" :key="grp.id">
+        <article class="group-card" :class="grp.cardCls">
+          <header class="group-card__head">
+            <input type="text" class="input input--sm group-card__name" maxlength="80" :value="grp.name"
+                   :data-gid="grp.id" @change="renameGroup" aria-label="Nom du groupe">
+            <span class="badge" x-text="grp.kindLabel"></span>
+            <span class="badge num" x-text="grp.countLabel"></span>
+          </header>
+          <div class="cluster">
+            <template x-for="sk in grp.skills" :key="sk.key">
+              <span class="skill-pill"><strong x-text="sk.label"></strong></span>
+            </template>
+            <span class="muted" x-show="grp.noSkills">Aucune compétence ciblée.</span>
+          </div>
+          <details class="group-card__details">
+            <summary>Compétences ciblées</summary>
+            <div class="group-card__checks">
+              <template x-for="opt in grp.skillOptions" :key="opt.key">
+                <label class="check">
+                  <input type="checkbox" :checked="opt.checked" :data-gid="grp.id" :data-skill="opt.skill_id"
+                         @change="toggleGroupSkill">
+                  <span x-text="opt.label"></span>
+                </label>
+              </template>
+            </div>
+          </details>
+          <ul class="group-card__members">
+            <template x-for="m in grp.members" :key="m.key">
+              <li class="group-card__member">
+                <span x-text="m.display_name"></span>
+                <span class="muted num" x-text="m.rateLabel"></span>
+                <select class="input input--xs" :data-sid="m.id" @change="moveStudent" aria-label="Déplacer l'élève">
+                  <template x-for="opt in m.moveOptions" :key="opt.key">
+                    <option :value="opt.value" :selected="opt.selected" x-text="opt.label"></option>
+                  </template>
+                </select>
+              </li>
+            </template>
+          </ul>
+          <ul class="group-card__variants" x-show="grp.hasVariants">
+            <template x-for="v in grp.variants" :key="v.key">
+              <li><span class="badge">🤖 IA</span> <span x-text="v.preview"></span></li>
+            </template>
+          </ul>
+          <div class="cluster">
+            <button type="button" class="btn btn--xs btn--ghost" :data-gid="grp.id" @click="previewGroup">👁 Aperçu des exercices</button>
+            <button type="button" class="btn btn--xs btn--ghost" :data-gid="grp.id" @click="deleteGroup">🗑 Supprimer</button>
+          </div>
+          <ol class="group-card__preview" x-show="grp.hasPreview">
+            <template x-for="it in grp.previewItems" :key="it.key">
+              <li>
+                <span class="badge" x-text="it.sourceLabel"></span>
+                <span x-text="it.preview"></span>
+              </li>
+            </template>
+          </ol>
+          <p class="muted" x-show="grp.previewEmpty">Aucun exercice inédit trouvé dans la banque pour ce groupe.</p>
+        </article>
+      </template>
+    </div>
+
+    <div class="card stack" x-show="hasUnassigned">
+      <h2 class="conception__subheading">Élèves sans groupe</h2>
+      <ul class="group-card__members">
+        <template x-for="m in unassignedStudents" :key="m.key">
+          <li class="group-card__member">
+            <span x-text="m.display_name"></span>
+            <select class="input input--xs" :data-sid="m.id" @change="moveStudent" aria-label="Affecter l'élève">
+              <template x-for="opt in m.moveOptions" :key="opt.key">
+                <option :value="opt.value" :selected="opt.selected" x-text="opt.label"></option>
+              </template>
+            </select>
+          </li>
+        </template>
+      </ul>
+    </div>
+
+    <!-- Option IA explicite -->
+    <details class="card stack groups-ai">
+      <summary class="conception__subheading">🤖 Variantes IA d'une question ratée (option)</summary>
+      <p class="rgpd-warning rgpd-warning--local">
+        Seul l'énoncé de la question (et le taux de réussite agrégé de la classe) est transmis au moteur :
+        aucun nom ni identifiant d'élève. Rien n'est généré automatiquement.
+      </p>
+      <div class="remediation-bar">
+        <label class="field field--inline">
+          <span class="field__label">Moteur</span>
+          <select class="input input--sm" x-ref="aiEngine" @change="onAiEngineChange" aria-label="Moteur d'IA">
+            <option value="ollama" selected>🟢 Ollama local</option>
+            <option value="lmstudio">🟢 LM Studio (local)</option>
+            <option value="albert">🟡 Albert (DINUM)</option>
+            <option value="mistral">🟡 Mistral AI (UE)</option>
+            <option value="auto">🔴 Auto (Claude puis agy)</option>
+            <option value="claude">🔴 Claude</option>
+          </select>
+        </label>
+        <label class="field field--inline">
+          <span class="field__label">Variantes</span>
+          <select class="input input--sm" x-ref="aiCount" aria-label="Nombre de variantes">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+          </select>
+        </label>
+        <label class="check" x-show="aiRemote">
+          <input type="checkbox" x-ref="aiConsent"> J'accepte l'envoi de l'énoncé à un service en ligne
+        </label>
+        <span class="badge" x-text="aiEngineBadge"></span>
+      </div>
+      <div class="stack">
+        <template x-for="sk in aiSkills" :key="sk.skill_id">
+          <div class="cluster">
+            <span class="skill-pill"><strong x-text="sk.label"></strong>
+              <span class="heat-cell num" :class="sk.heat_class" x-text="sk.rateLabel"></span></span>
+            <template x-for="q in sk.qids" :key="q.key">
+              <button type="button" class="btn btn--xs btn--ghost" :disabled="aiBusy" :data-qid="q.qid"
+                      @click="generateVariant" x-text="q.label"></button>
+            </template>
+          </div>
+        </template>
+        <p class="muted" x-show="noAiSkills">Aucune question ratée sur cette sélection.</p>
+      </div>
+      <p class="muted" x-show="aiMessage" x-text="aiMessage" role="status"></p>
+      <ul class="group-card__variants" x-show="hasAiVariants">
+        <template x-for="v in aiVariants" :key="v.key">
+          <li class="group-card__member">
+            <span class="badge" :class="v.badgeCls" x-text="v.badge"></span>
+            <span x-text="v.preview"></span>
+            <select class="input input--xs" :data-vid="v.id" :disabled="v.invalid" @change="assignVariant"
+                    aria-label="Ajouter la variante à un groupe">
+              <template x-for="opt in v.assignOptions" :key="opt.key">
+                <option :value="opt.value" :selected="opt.selected" x-text="opt.label"></option>
+              </template>
+            </select>
+          </li>
+        </template>
+      </ul>
+    </details>
+
+    <!-- Lot PDF -->
+    <div class="card stack">
+      <h2 class="conception__subheading">📦 Lot de fiches par groupe</h2>
+      <p class="muted">
+        Une fiche + son corrigé par groupe, un récapitulatif enseignant et une archive ZIP. Les questions
+        déjà posées à la classe sur la période choisie sont exclues.
+      </p>
+      <div class="remediation-bar">
+        <label class="field field--inline">
+          <span class="field__label">Questions / groupe</span>
+          <select class="input input--sm" x-ref="lotCount" aria-label="Nombre de questions par groupe">
+            <option value="4">4</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+          </select>
+        </label>
+        <label class="field field--inline">
+          <span class="field__label">Format</span>
+          <select class="input input--sm" x-ref="lotFormat" aria-label="Format de réponse du lot">
+            <option value="short" selected>Réponses courtes</option>
+            <option value="qcm">QCM</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn--primary btn--sm" :disabled="lotBusy" @click="generateLot"
+                x-text="lotBtnLabel">📦 Générer le lot PDF</button>
+        <progress class="ai-run-bar__progress" max="100" :value="lotPct" x-show="lotBusy"></progress>
+      </div>
+      <p class="muted" x-show="lotMessage" x-text="lotMessage" role="status"></p>
+      <div class="stack" x-show="hasLotResult">
+        <div class="cluster">
+          <a class="btn btn--sm btn--ghost" :href="lotZipUrl" download>⬇ Archive ZIP</a>
+          <a class="btn btn--sm btn--ghost" :href="lotRecapUrl" target="_blank" rel="noopener">📋 Récapitulatif enseignant</a>
+        </div>
+        <ul class="group-card__variants">
+          <template x-for="g in lotGroups" :key="g.key">
+            <li class="group-card__member">
+              <strong x-text="g.name"></strong>
+              <span class="muted num" x-text="g.countLabel"></span>
+              <a class="btn btn--xs btn--ghost" x-show="g.hasFiche" :href="g.fiche_url" target="_blank" rel="noopener">📄 Fiche</a>
+              <a class="btn btn--xs btn--ghost" x-show="g.hasCorrige" :href="g.corrige_url" target="_blank" rel="noopener">✅ Corrigé</a>
+              <span class="muted" x-show="g.warning" x-text="g.warning"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
     </div>
   </section>
 </div>

@@ -107,3 +107,48 @@ def test_remediation_selects_by_explicit_skill_tag_and_escapes_arrow(tmp_path: P
     )
     assert len(blocks) == 2
     assert r"$\rightarrow$" in _escape_tex("Taux → CM")
+
+
+def test_remediation_sheet_excludes_target_qids_by_default(tmp_path: Path, monkeypatch) -> None:
+    """La fiche classe ne redonne pas à l'identique les questions déjà posées pour ces compétences."""
+    import json
+
+    from core import remediation_generator as rgen
+
+    bank = tmp_path / "banque" / "2nde" / "maths"
+    bank.mkdir(parents=True)
+    blocks = "".join(
+        rf"""\element{{fractions}}{{
+  \begin{{question}}{{frac-0{i}}}
+    % skill: Fractions
+    Q{i}
+    \reponsecourte{{{i}}}
+  \end{{question}}}}
+"""
+        for i in range(1, 4)
+    )
+    (bank / "fractions.tex").write_text(blocks, encoding="utf-8")
+    eval_dir = tmp_path / "evaluations" / "2A" / "2026-12-01_ds"
+    eval_dir.mkdir(parents=True)
+    (eval_dir / "meta.json").write_text(json.dumps({"level": "2nde", "subject": "maths"}), encoding="utf-8")
+    rgen.clear_bank_cache()
+
+    captured: list[str] = []
+
+    def fake_compile(temp_dir, stem, tex_code):
+        captured.append(tex_code)
+        out = Path(temp_dir) / f"{stem}.pdf"
+        out.write_bytes(b"%PDF-1.4\n")
+        return str(out)
+
+    monkeypatch.setattr(rgen, "_compile_tex", fake_compile)
+    res = rgen.generate_remediation_sheet(
+        str(tmp_path),
+        str(eval_dir),
+        "2A",
+        "maths",
+        [{"skill_id": "skill-fractions", "theme": "fractions", "qids": ["frac-01-A"]}],
+        nb_questions=5,
+    )
+    assert res["count"] == 2
+    assert "frac-01" not in captured[0] and "frac-02" in captured[0] and "frac-03" in captured[0]

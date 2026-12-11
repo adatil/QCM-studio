@@ -1217,3 +1217,151 @@ def update_question_correct_answer(base_dir, tex_filepath, theme_name, target_qi
         if os.path.exists(bak_path):
             shutil.copy2(bak_path, tex_filepath)
         return False, str(e)
+
+
+# --------------------------------------------------------------------------- remédiation : variantes IA
+
+VARIANT_MAX_COUNT = 5
+VARIANT_THEME = "remediation-ia"
+_CODESNT_RE = re.compile(r"\\codeSNT\{([A-Za-z0-9._-]+)\}")
+
+
+def _find_evaluation_question(eval_dir, qid):
+    """Question ``qid`` (ou sa variante -A/-B) extraite de ``source.tex`` d'une évaluation."""
+    from core.detailed_solution import extract_evaluation_questions
+    from core.short_mosaic_helpers import normalize_skill_id
+
+    data = extract_evaluation_questions(eval_dir)
+    wanted = {str(qid), normalize_skill_id(str(qid))}
+    for section in data.get("sections") or []:
+        for q in section.get("questions") or []:
+            if q.get("qid") in wanted or normalize_skill_id(q.get("qid", "")) in wanted:
+                return data, q
+    return data, None
+
+
+def _snippet_sources(base_dir, statement_tex, max_chars=2500):
+    """Code Python des ``\\codeSNT{id}`` cités dans l'énoncé (contenu pédagogique de la banque)."""
+    from core.paths import bank_root
+
+    out = []
+    if not base_dir:
+        return out
+    root = bank_root(base_dir)
+    for snip_id in dict.fromkeys(_CODESNT_RE.findall(statement_tex or "")):
+        for path in glob.glob(os.path.join(os.fspath(root), "*", "*", "snippets", f"{snip_id}.py")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    out.append((snip_id, f.read()[:max_chars]))
+                break
+            except OSError:
+                continue
+    return out
+
+
+def build_variant_prompt(question, level, subject, count=2, question_format="qcm", stats=None, snippets=None,
+                         theme_name=VARIANT_THEME):
+    """Prompt de génération d'exercices **similaires** à une question ratée (remédiation).
+
+    RGPD : seuls l'énoncé, les réponses attendues et des statistiques agrégées de classe
+    (ex. taux de réussite) sont transmis — jamais de nom ni d'identifiant d'élève.
+    """
+    count = max(1, min(VARIANT_MAX_COUNT, int(count)))
+    stmt = str(question.get("statement_tex") or "").strip()
+    correct = [str(c) for c in question.get("correct_choices") or question.get("expected_answers") or []]
+    wrong = [str(c) for c in question.get("wrong_choices") or []]
+    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format)
+    stats_lines = []
+    for key, label in (("rate", "Taux de réussite de la classe"), ("attempts", "Nombre de réponses")):
+        val = (stats or {}).get(key)
+        if isinstance(val, int | float) and not isinstance(val, bool):
+            stats_lines.append(f"- {label} : {val:g}{' %' if key == 'rate' else ''}")
+    skill_label = str((stats or {}).get("skill_label") or "").strip()
+    if skill_label:
+        stats_lines.append(f"- Compétence visée : {skill_label[:120]}")
+    stats_block = ("STATISTIQUES AGRÉGÉES (classe entière, anonymes) :\n" + "\n".join(stats_lines) + "\n") if stats_lines else ""
+    code_block = ""
+    for snip_id, code in snippets or []:
+        code_block += f"\nCODE PYTHON ASSOCIÉ ({snip_id}) :\n{code}\n"
+    if question_format == "short":
+        fmt_rule = (
+            "Chaque question est à réponse courte : \\begin{question}{ID} ... \\reponsecourte{réponse attendue} "
+            "\\end{question} (aucun choix)."
+        )
+    else:
+        fmt_rule = (
+            "Chaque question est un QCM : \\begin{question}{ID}, 1 \\correctchoice et 3 \\wrongchoice crédibles "
+            "dans \\begin{choices} ... \\end{choices}."
+        )
+    prefix = sanitize_theme_name(theme_name)
+    prompt = f"""Tu es un enseignant de {subject} en classe de {level or 'collège/lycée'}.
+Des élèves ont échoué à la question ci-dessous. Rédige {count} exercice(s) de REMÉDIATION SIMILAIRE(S) :
+même compétence et même difficulté, mais valeurs, contexte ou formulation différents (jamais la même question).
+Les distracteurs doivent refléter les erreurs classiques d'élèves.
+
+QUESTION D'ORIGINE (LaTeX) :
+{stmt}
+Réponse(s) correcte(s) : {' | '.join(correct) or '—'}
+Distracteurs d'origine : {' | '.join(wrong) or '—'}
+{code_block}
+{stats_block}
+{('CONTRAINTES OFFICIELLES DU PROGRAMME :' + chr(10) + pedagogical) if pedagogical else ''}
+
+FORMAT STRICT :
+1. Chaque question dans son propre bloc, \\begin{{question}} sur une NOUVELLE ligne :
+\\element{{{theme_name}}}{{
+  \\begin{{question}}{{{prefix}-01}}
+    ...
+  \\end{{question}}}}
+2. IDs uniques {prefix}-01, {prefix}-02… sans underscore.
+3. {fmt_rule}
+4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim ou lstlisting : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne.
+5. Ne JAMAIS ajouter $\\clubsuit$ manuellement.
+6. N'utilise AUCUN outil. Réponds UNIQUEMENT avec les blocs \\element{{{theme_name}}}{{...}}, sans commentaire ni markdown.
+"""
+    return prompt.strip()
+
+
+def generate_similar_questions(
+    base_dir,
+    eval_dir,
+    qid,
+    count=2,
+    engine="auto",
+    question_format=None,
+    stats=None,
+    validate=True,
+    on_status_callback=None,
+    timeout_seconds=120,
+):
+    """Génère par IA des exercices similaires à la question ``qid`` d'une évaluation.
+
+    Déclenchement **explicite** par l'enseignant uniquement. Seul l'énoncé de la question (et des
+    statistiques agrégées facultatives) est envoyé au moteur : aucune donnée d'élève.
+
+    Retourne ``{"engine", "source_qid", "cards": [{qid, raw_latex, statement, valid, error, ...}]}``.
+    """
+    data, question = _find_evaluation_question(eval_dir, qid)
+    if question is None:
+        raise ValueError(f"Question introuvable dans l'évaluation : {qid}")
+    level = str(data.get("level") or "")
+    subject = str(data.get("subject") or "")
+    fmt = question_format or ("short" if question.get("is_short") else "qcm")
+    snippets = _snippet_sources(base_dir, question.get("statement_tex") or "")
+    prompt = build_variant_prompt(
+        question, level, subject, count=count, question_format=fmt, stats=stats, snippets=snippets
+    )
+    result = run_unified_ai_generation(
+        prompt, engine=engine, timeout_seconds=timeout_seconds, on_status_callback=on_status_callback
+    )
+    raw, engine_info = (result[0], str(result[1])) if isinstance(result, tuple) else (result, str(engine))
+    latex = sanitize_latex_code(str(raw or ""))
+    cards = parse_questions_into_cards(latex, VARIANT_THEME, existing_ids=set())[: max(1, min(VARIANT_MAX_COUNT, int(count)))]
+    for card in cards:
+        card["valid"], card["error"] = True, None
+        if validate:
+            ok, err = validate_questions_sandbox(
+                base_dir, card["raw_latex"], VARIANT_THEME, short_answer_mode=fmt == "short"
+            )
+            card["valid"], card["error"] = bool(ok), (None if ok else str(err or "Erreur LaTeX.")[-400:])
+    return {"engine": engine_info, "source_qid": question.get("qid") or qid, "format": fmt, "cards": cards}

@@ -1,175 +1,398 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateur direct de fiche de remédiation classe (+ corrigé) en 1 clic.
-Produit deux PDF propres (sans mires OMR ni QR codes) dans <eval_dir>/exports/remediation/ :
-  - fiche_remediation_<classe>_<date>.pdf
-  - fiche_remediation_<classe>_<date>_corrige.pdf
+Générateur direct de fiches de remédiation (+ corrigés) sans mires OMR ni QR codes.
+
+- :func:`generate_remediation_sheet` : une fiche classe (+ corrigé) dans
+  ``<eval_dir>/exports/remediation/``.
+- :func:`generate_remediation_lot` : un lot par groupes de besoins (une fiche + corrigé par
+  groupe, récapitulatif enseignant, archive ZIP) dans ``<eval_dir>/exports/remediation/<lot_id>/``.
+
+La sélection des exercices respecte le niveau et la matière de l'évaluation (banque statique et
+générateurs dynamiques), exclut les questions déjà posées à la classe et limite les répétitions
+par compétence. Les questions NSI/SNT utilisant ``\\codeSNT`` reçoivent un ``\\snippetpath``
+absolu (voir :func:`core.latex_engine._wrap_snippet_path`).
 """
 
+import json
+import math
 import os
 import random
 import re
 import shutil
 import tempfile
+import threading
+import uuid
+import zipfile
 from datetime import datetime
 
 from core.generators import get_template_by_id, get_templates
-from core.latex_engine import extract_all_elements, is_question_compatible
+from core.latex_engine import (
+    _wrap_snippet_path,
+    escape_latex,
+    extract_all_elements,
+    is_question_compatible,
+    latex_to_plain_display,
+    resolve_qcmoucourt,
+)
 from core.paths import app_file, bank_root
+from core.short_mosaic_helpers import normalize_skill_id
 from core.skills import build_skill_resolver, extract_skill_tag, slugify_skill
 
+PDFLATEX_CMD = ("pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error")
+COMPILE_TIMEOUT_S = 90
+# Matières « mathématiques » : les automatismes (générateurs dynamiques) y sont rattachés
+_MATHS_FAMILY = frozenset({"maths", "automatismes"})
+_DYN_SUBJECT = "automatismes"
+_QID_RE = re.compile(r"\\begin\{question(?:mult)?\}\{([^}]+)\}")
 
-def _collect_static_bank(base_dir, subject_hint=""):
-    """Indexe les blocs de questions statiques par qid, par tag % skill: et par thème."""
+# --------------------------------------------------------------------------- index de la banque
+
+_BANK_CACHE = {}
+_BANK_CACHE_LOCK = threading.Lock()
+
+
+def _bank_signature(q_root):
+    """Empreinte légère (chemins, tailles, dates) des fichiers ``.tex`` de la banque."""
+    sig = []
+    for root, _dirs, files in os.walk(q_root):
+        for fname in files:
+            if fname.endswith(".tex"):
+                fpath = os.path.join(root, fname)
+                try:
+                    st = os.stat(fpath)
+                except OSError:
+                    continue
+                sig.append((fpath, st.st_mtime_ns, st.st_size))
+    sig.sort()
+    return tuple(sig)
+
+
+def _index_bank(q_root):
+    """Liste des questions statiques : dicts ``{qid, theme, level, subject, block, skill}``.
+
+    Mise en cache par racine de banque, invalidée dès qu'un fichier ``.tex`` change."""
+    q_root = os.path.abspath(q_root)
+    signature = _bank_signature(q_root)
+    with _BANK_CACHE_LOCK:
+        cached = _BANK_CACHE.get(q_root)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+
+    entries = []
+    for fpath, _mtime, _size in signature:
+        rel = os.path.relpath(fpath, q_root).replace("\\", "/").split("/")
+        level = rel[0] if len(rel) >= 3 else ""
+        subject = rel[1] if len(rel) >= 3 else ""
+        theme_name = os.path.splitext(os.path.basename(fpath))[0]
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                content = f.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for block in extract_all_elements(content, theme_name):
+            m_id = _QID_RE.search(block)
+            if not m_id:
+                continue
+            tag = extract_skill_tag(block)
+            entries.append(
+                {
+                    "qid": m_id.group(1).strip(),
+                    "theme": theme_name,
+                    "level": level,
+                    "subject": subject,
+                    "block": block,
+                    "skill": slugify_skill(tag) if tag else "",
+                }
+            )
+    entries = tuple(entries)
+    with _BANK_CACHE_LOCK:
+        _BANK_CACHE[q_root] = (signature, entries)
+    return entries
+
+
+def clear_bank_cache():
+    """Vide le cache d'index de la banque (tests, rechargement manuel)."""
+    with _BANK_CACHE_LOCK:
+        _BANK_CACHE.clear()
+
+
+def _subject_family(subject):
+    subj = (subject or "").strip().lower()
+    if not subj:
+        return set()
+    if subj in _MATHS_FAMILY:
+        return set(_MATHS_FAMILY)
+    return {subj}
+
+
+def _filter_entries(entries, level="", subject=""):
+    """Restreint la banque au niveau et à la matière demandés.
+
+    Un filtre qui ne correspond à aucun dossier de la banque (matière personnalisée, niveau
+    inconnu) est ignoré plutôt que de vider la sélection."""
+    out = list(entries)
+    lvl = (level or "").strip()
+    if lvl:
+        by_level = [e for e in out if e["level"] == lvl]
+        if by_level:
+            out = by_level
+    family = _subject_family(subject)
+    if family:
+        by_subject = [e for e in out if e["subject"].lower() in family]
+        if by_subject:
+            out = by_subject
+    return out
+
+
+def _collect_static_bank(base_dir, subject_hint="", level=""):
+    """Indexe les blocs de questions statiques par qid, par thème et par tag ``% skill:``.
+
+    Chaque valeur est un dict d'entrée (voir :func:`_index_bank`)."""
     by_qid = {}
     by_theme = {}
     by_skill = {}
     q_root = os.fspath(bank_root(base_dir))
     if not os.path.isdir(q_root):
         return by_qid, by_theme, by_skill
-
-    for root, _dirs, files in os.walk(q_root):
-        for fname in sorted(files):
-            if not fname.endswith(".tex"):
-                continue
-            fpath = os.path.join(root, fname)
-            theme_name = os.path.splitext(fname)[0]
-            try:
-                with open(fpath, encoding="utf-8") as f:
-                    content = f.read()
-            except Exception:
-                continue
-            elements = extract_all_elements(content, theme_name)
-            for block in elements:
-                m_id = re.search(r"\\begin\{question(?:mult)?\}\{([^}]+)\}", block)
-                if not m_id:
-                    continue
-                qid = m_id.group(1).strip()
-                in_subject = (not subject_hint) or (subject_hint.lower() in root.lower())
-                if qid not in by_qid or in_subject:
-                    by_qid[qid] = (theme_name, block)
-                by_theme.setdefault(theme_name, []).append((qid, block))
-                tag = extract_skill_tag(block)
-                if tag:
-                    sk_slug = slugify_skill(tag)
-                    if sk_slug:
-                        by_skill.setdefault(sk_slug, []).append((qid, block))
+    for entry in _filter_entries(_index_bank(q_root), level=level, subject=subject_hint):
+        by_qid.setdefault(entry["qid"], entry)
+        by_theme.setdefault(entry["theme"], []).append(entry)
+        if entry["skill"]:
+            by_skill.setdefault(entry["skill"], []).append(entry)
     return by_qid, by_theme, by_skill
 
 
-def _select_remediation_blocks(base_dir, target_skills, nb_questions, subject="", answer_format="short", seed=None):
-    """Sélectionne exactement `nb_questions` blocs LaTeX (dynamiques neufs + statiques ciblés)."""
-    rng = random.Random(seed if seed is not None else random.randint(1, 999999))
-    seen_dyn_sigs = set()
-    used_static_qids = set()
-    blocks = []
+def _dynamic_templates(level="", subject="", answer_format="short"):
+    """Générateurs dynamiques compatibles avec le niveau et la matière (automatismes de maths)."""
+    family = _subject_family(subject)
+    if family and not (family & _MATHS_FAMILY):
+        return []  # NSI, SNT, histoire… : aucun générateur d'automatismes
+    return get_templates(level=(level or None), subject=_DYN_SUBJECT, answer_format=answer_format)
 
-    by_qid, by_theme, by_skill = _collect_static_bank(base_dir, subject_hint=subject)
+
+def _template_allowed(tpl, level="", subject="", answer_format="short"):
+    if tpl is None or not tpl.is_compatible(answer_format):
+        return False
+    if level and tpl.levels and level not in tpl.levels:
+        return False
+    family = _subject_family(subject)
+    return not family or bool(family & _MATHS_FAMILY)
+
+
+# --------------------------------------------------------------------------- sélection
+
+
+def _statement_preview(block, answer_format="short", limit=160):
+    """Énoncé lisible (texte brut) d'un bloc de question, tronqué."""
+    m = re.search(r"\\begin\{question(?:mult)?\}\{[^}]*\}([\s\S]*?)(?:\\begin\{(?:choices|reponses)|\\reponsecourte|\\end\{question)", block)
+    raw = m.group(1) if m else block
+    raw = re.sub(r"(?m)^\s*%.*$", "", raw)
+    raw = re.sub(r"\\codeSNT\{[^}]*\}", "[code]", raw)
+    try:
+        text = latex_to_plain_display(resolve_qcmoucourt(raw, answer_format=answer_format))
+    except Exception:
+        text = raw
+    text = re.sub(r"\s+", " ", str(text)).strip()
+    return text[: limit - 1] + "…" if len(text) > limit else text
+
+
+def _prepare_static(entry, bank):
+    """Bloc statique prêt à compiler (``\\snippetpath`` absolu si la question contient du code)."""
+    block = entry["block"]
+    if "\\codeSNT" in block or "\\snippetpath" in block:
+        return _wrap_snippet_path(block, entry["level"], entry["subject"], bank)
+    return block
+
+
+def _select_remediation_items(
+    base_dir,
+    target_skills,
+    nb_questions,
+    subject="",
+    answer_format="short",
+    seed=None,
+    level="",
+    exclude_qids=None,
+    max_per_skill=None,
+):
+    """Sélectionne au plus ``nb_questions`` exercices pour les compétences ciblées.
+
+    Retourne une liste de dicts ``{qid, block, source, skill_id, theme, preview}`` :
+    - tour de table sur les compétences (au plus ``max_per_skill`` exercices chacune, par défaut
+      ``ceil(nb_questions / nb_compétences)``), priorité aux tirages dynamiques neufs, puis aux
+      questions statiques de même tag ``% skill:``, de même thème, puis aux variantes ;
+    - les questions de ``exclude_qids`` (déjà posées à la classe) ne sont jamais reprises ;
+    - complément éventuel par d'autres exercices des mêmes thèmes si la fiche est incomplète.
+    """
+    rng = random.Random(seed if seed is not None else random.randint(1, 999999))
+    nb_questions = max(1, int(nb_questions))
+    skills = [sk for sk in (target_skills or []) if isinstance(sk, dict)]
+    if not skills:
+        return []
+    cap = int(max_per_skill) if max_per_skill else max(1, math.ceil(nb_questions / len(skills)))
+
+    excluded = set()
+    for q in exclude_qids or ():
+        q = str(q or "").strip()
+        if q:
+            excluded.add(q)
+            excluded.add(normalize_skill_id(q))
+
+    bank = os.fspath(bank_root(base_dir))
+    by_qid, by_theme, by_skill = _collect_static_bank(base_dir, subject_hint=subject, level=level)
+    used_static = set()
+    seen_dyn_sigs = set()
+    items = []
+
+    def _is_free(entry):
+        qid = entry["qid"]
+        return (
+            qid not in used_static
+            and qid not in excluded
+            and normalize_skill_id(qid) not in excluded
+            and is_question_compatible(entry["block"], answer_format=answer_format)
+        )
+
+    def _static_item(entry, skill_id):
+        used_static.add(entry["qid"])
+        return {
+            "qid": entry["qid"],
+            "block": _prepare_static(entry, bank),
+            "source": "static",
+            "skill_id": skill_id,
+            "theme": entry["theme"],
+            "preview": _statement_preview(entry["block"], answer_format),
+        }
+
+    def _dyn_item(tpl, skill_id):
+        inst = tpl.generate_distinct(rng, seen_dyn_sigs)
+        qid_out = f"{tpl.id}-rem-{len(items) + 1}"
+        block = tpl.format_latex_block(inst, qid_override=qid_out)
+        return {
+            "qid": qid_out,
+            "block": block,
+            "source": "dynamic",
+            "skill_id": skill_id,
+            "theme": tpl.theme,
+            "preview": _statement_preview(block, answer_format),
+        }
+
+    # File de candidats par compétence (générateur dynamique ou questions statiques)
+    plans = []
+    for sk in skills:
+        sid = str(sk.get("skill_id") or "").strip()
+        tpl = get_template_by_id(sid)
+        if not _template_allowed(tpl, level, subject, answer_format):
+            tpl = None
+        statics = []
+        for entry in by_skill.get(sid, []):
+            statics.append(entry)
+        for cand in [sid, *list(sk.get("qids") or [])]:
+            cand = normalize_skill_id(str(cand or ""))
+            for suffix in ("", "-A", "-B"):
+                hit = by_qid.get(cand + suffix)
+                if hit is not None and hit not in statics:
+                    statics.append(hit)
+        theme_pool = list(by_theme.get(sk.get("theme") or "", []))
+        rng.shuffle(theme_pool)
+        plans.append({"skill_id": sid, "tpl": tpl, "statics": statics, "theme_pool": theme_pool, "count": 0})
+
+    def _next_for(plan):
+        if plan["tpl"] is not None:
+            return _dyn_item(plan["tpl"], plan["skill_id"])
+        for pool in (plan["statics"], plan["theme_pool"]):
+            for entry in pool:
+                if _is_free(entry):
+                    return _static_item(entry, plan["skill_id"])
+        return None
+
+    # Passe 1 : tour de table borné par compétence
+    progressed = True
+    while len(items) < nb_questions and progressed:
+        progressed = False
+        for plan in plans:
+            if len(items) >= nb_questions:
+                break
+            if plan["count"] >= cap:
+                continue
+            item = _next_for(plan)
+            if item is None:
+                plan["count"] = cap  # plus rien de neuf pour cette compétence
+                continue
+            items.append(item)
+            plan["count"] += 1
+            progressed = True
+
+    # Passe 2 : compléter avec d'autres exercices des mêmes thèmes (dynamiques puis statiques)
     target_themes = []
-    for sk in target_skills:
+    for sk in skills:
         th = (sk.get("theme") or "").strip()
         if th and th not in target_themes:
             target_themes.append(th)
-
-    # Passe 1 : tour de table sur les compétences ciblées (priorité aux générateurs dynamiques)
-    dyn_templates = []
-    static_candidates = []
-    for sk in target_skills:
-        sid = sk.get("skill_id", "")
-        tpl = get_template_by_id(sid)
-        if tpl is not None and tpl.is_compatible(answer_format):
-            dyn_templates.append(tpl)
-            continue
-        # 1a. Questions statiques partageant le même tag explicite % skill:
-        matched = False
-        if sid in by_skill:
-            for qid, blk in by_skill[sid]:
-                if qid not in used_static_qids and is_question_compatible(blk, answer_format=answer_format):
-                    static_candidates.append((qid, blk))
-                    used_static_qids.add(qid)
-                    matched = True
-        # 1b. Sinon question statique exacte (ou ses variantes -A/-B)
-        if not matched:
-            for cand_id in ([sid] + list(sk.get("qids") or [])):
-                if cand_id in by_qid and cand_id not in used_static_qids:
-                    _th, blk = by_qid[cand_id]
-                    if is_question_compatible(blk, answer_format=answer_format):
-                        static_candidates.append((cand_id, blk))
-                        used_static_qids.add(cand_id)
-                        matched = True
-                        break
-        if not matched and sk.get("theme") in by_theme:
-            for qid, blk in by_theme[sk["theme"]]:
-                if qid not in used_static_qids and is_question_compatible(blk, answer_format=answer_format):
-                    static_candidates.append((qid, blk))
-                    used_static_qids.add(qid)
-                    break
-
-    # Intercaler questions statiques exactes et tirages dynamiques neufs
-    static_idx = 0
-    dyn_idx = 0
-    safety = 0
-    while len(blocks) < nb_questions and safety < nb_questions * 6:
-        safety += 1
-        added_this_round = False
-        if dyn_templates and len(blocks) < nb_questions:
-            tpl = dyn_templates[dyn_idx % len(dyn_templates)]
-            dyn_idx += 1
-            inst = tpl.generate_distinct(rng, seen_dyn_sigs)
-            qid_out = f"{tpl.id}-rem-{len(blocks) + 1}"
-            blocks.append(tpl.format_latex_block(inst, qid_override=qid_out))
-            added_this_round = True
-        if static_idx < len(static_candidates) and len(blocks) < nb_questions:
-            _qid, blk = static_candidates[static_idx]
-            static_idx += 1
-            blocks.append(blk)
-            added_this_round = True
-        if not added_this_round:
-            break
-
-    # Passe 2 : compléter avec d'autres questions des mêmes thèmes si besoin
-    if len(blocks) < nb_questions:
-        extra_dyn = [
-            t for t in get_templates(subject=subject or None)
-            if (not target_themes or t.theme in target_themes) and t.is_compatible(answer_format)
-        ]
-        while len(blocks) < nb_questions and extra_dyn:
-            tpl = extra_dyn[len(blocks) % len(extra_dyn)]
-            inst = tpl.generate_distinct(rng, seen_dyn_sigs)
-            blocks.append(tpl.format_latex_block(inst, qid_override=f"{tpl.id}-rem-{len(blocks) + 1}"))
-
-    if len(blocks) < nb_questions:
+    if len(items) < nb_questions and target_themes:
+        extra_dyn = [t for t in _dynamic_templates(level, subject, answer_format) if t.theme in target_themes]
+        idx = 0
+        while len(items) < nb_questions and extra_dyn and idx < nb_questions * 2:
+            tpl = extra_dyn[idx % len(extra_dyn)]
+            idx += 1
+            items.append(_dyn_item(tpl, normalize_skill_id(tpl.id)))
+    if len(items) < nb_questions:
         for th in target_themes:
-            for qid, blk in by_theme.get(th, []):
-                if len(blocks) >= nb_questions:
+            for entry in by_theme.get(th, []):
+                if len(items) >= nb_questions:
                     break
-                if qid not in used_static_qids and is_question_compatible(blk, answer_format=answer_format):
-                    blocks.append(blk)
-                    used_static_qids.add(qid)
+                if _is_free(entry):
+                    items.append(_static_item(entry, entry["skill"] or normalize_skill_id(entry["qid"])))
 
-    return blocks[:nb_questions]
+    return items[:nb_questions]
+
+
+def _select_remediation_blocks(base_dir, target_skills, nb_questions, subject="", answer_format="short", seed=None,
+                               level="", exclude_qids=None, max_per_skill=None):
+    """Variante historique de :func:`_select_remediation_items` ne renvoyant que les blocs LaTeX."""
+    items = _select_remediation_items(
+        base_dir,
+        target_skills,
+        nb_questions,
+        subject=subject,
+        answer_format=answer_format,
+        seed=seed,
+        level=level,
+        exclude_qids=exclude_qids,
+        max_per_skill=max_per_skill,
+    )
+    return [it["block"] for it in items]
+
+
+# --------------------------------------------------------------------------- rendu LaTeX
+
+_UNICODE_MATH = {
+    "→": r"$\rightarrow$",
+    "≤": r"$\leq$",
+    "≥": r"$\geq$",
+    "≠": r"$\neq$",
+    "×": r"$\times$",
+}
 
 
 def _escape_tex(text):
-    return (
-        str(text or "")
-        .replace("\\", r"\textbackslash{}")
-        .replace("_", r"\_")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("#", r"\#")
-        .replace("→", r"$\rightarrow$")
-    )
+    """Échappe un texte libre (libellés, noms de classe) pour LaTeX, symboles usuels compris."""
+    out = escape_latex(str(text or ""))
+    for char, repl in _UNICODE_MATH.items():
+        out = out.replace(char, repl)
+    return out
 
 
-def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format="short", is_solution=False):
+def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format="short", is_solution=False,
+                           title="Fiche de Remédiation", subtitle=""):
     sol_cmd = r"\setProfessorSolution" if is_solution else ""
     short_cmd = r"\setShortAnswerMode" if answer_format == "short" else ""
     title_suffix = " — CORRIGÉ" if is_solution else ""
     banner_color = r"\color{green!45!black}" if is_solution else r"\color{black}"
     notions_str = ", ".join(_escape_tex(s) for s in skills_labels[:6])
     date_str = datetime.now().strftime("%d/%m/%Y")
+    subtitle_line = rf"{{\normalsize\itshape {_escape_tex(subtitle)}}}\\[0.3ex]" if subtitle else ""
 
     body = "\n\n".join(blocks)
     return rf"""\documentclass[a4paper,11pt]{{article}}
@@ -183,7 +406,8 @@ def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format
 {sol_cmd}
 \begin{{document}}
 \begin{{center}}
-  {{\Large\bfseries {banner_color} Fiche de Remédiation{title_suffix}}}\\[0.4ex]
+  {{\Large\bfseries {banner_color} {_escape_tex(title)}{title_suffix}}}\\[0.4ex]
+  {subtitle_line}
   {{\normalsize Classe : \textbf{{{_escape_tex(classe)}}} \quad|\quad Matière : \textbf{{{_escape_tex(subject or 'Entraînement')}}} \quad|\quad {date_str}}}
 \end{{center}}
 \vspace{{0.4ex}}
@@ -198,6 +422,91 @@ def _build_remediation_tex(blocks, classe, subject, skills_labels, answer_format
 """
 
 
+def _prepare_build_dir(base_dir):
+    """Dossier temporaire de compilation (``core/qcm_engine.sty`` + lien vers ``src/``)."""
+    from core.compiler import link_or_copy_dir
+
+    temp_dir = tempfile.mkdtemp(prefix="amc_remediation_")
+    core_tmp = os.path.join(temp_dir, "core")
+    os.makedirs(core_tmp, exist_ok=True)
+    sty_src = os.fspath(app_file(base_dir, "core", "qcm_engine.sty"))
+    if os.path.exists(sty_src):
+        shutil.copy2(sty_src, os.path.join(core_tmp, "qcm_engine.sty"))
+    src_dir = os.fspath(app_file(base_dir, "src"))
+    if os.path.isdir(src_dir):
+        link_or_copy_dir(src_dir, os.path.join(temp_dir, "src"))
+    return temp_dir
+
+
+def _latex_errors(temp_dir, stem, out, err):
+    log_path = os.path.join(temp_dir, f"{stem}.log")
+    if os.path.exists(log_path):
+        try:
+            with open(log_path, encoding="utf-8", errors="ignore") as lf:
+                lines = [ln.rstrip() for ln in lf if ln.startswith("!") or "Error" in ln]
+            if lines:
+                return "\n".join(lines[-6:])
+        except OSError:
+            pass
+    return ((out or "") + (err or ""))[-800:]
+
+
+def _compile_tex(temp_dir, stem, tex_code):
+    """Compile ``tex_code`` dans ``temp_dir`` (sans shell-escape, arrêt à la 1re erreur)."""
+    from core.compiler import run_latex_compilation
+
+    tex_name = f"{stem}.tex"
+    with open(os.path.join(temp_dir, tex_name), "w", encoding="utf-8") as f:
+        f.write(tex_code)
+    rc, out, err = run_latex_compilation([*PDFLATEX_CMD, tex_name], cwd=temp_dir, timeout=COMPILE_TIMEOUT_S)
+    pdf_tmp = os.path.join(temp_dir, f"{stem}.pdf")
+    if rc != 0 or not os.path.exists(pdf_tmp):
+        raise RuntimeError(f"Échec compilation pdflatex remédiation :\n{_latex_errors(temp_dir, stem, out, err)}")
+    return pdf_tmp
+
+
+def _unique_stamp():
+    return f"{datetime.now().strftime('%Y-%m-%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+
+
+def _safe_name(value, default="classe"):
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", value or default).strip("_") or default
+
+
+def _read_eval_meta(eval_dir):
+    if not eval_dir:
+        return {}
+    meta_path = os.path.join(eval_dir, "meta.json")
+    try:
+        with open(meta_path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _skills_labels(base_dir, target_skills):
+    resolver = build_skill_resolver(base_dir)
+    labels = []
+    for sk in target_skills:
+        sid = sk.get("skill_id", "")
+        lbl = (sk.get("label") or "").strip() or resolver.label_for_skill_id(sid, theme_hint=sk.get("theme", ""))
+        if lbl and lbl not in labels:
+            labels.append(lbl)
+    return labels
+
+
+def _default_exclusions(target_skills):
+    out = set()
+    for sk in target_skills or []:
+        for q in sk.get("qids") or []:
+            out.add(str(q))
+    return out
+
+
+# --------------------------------------------------------------------------- fiche classe
+
+
 def generate_remediation_sheet(
     base_dir,
     eval_dir,
@@ -206,15 +515,27 @@ def generate_remediation_sheet(
     target_skills,
     nb_questions=6,
     answer_format="short",
+    level=None,
+    exclude_qids=None,
+    seed=None,
 ):
     """
     Génère en 1 clic une fiche de remédiation PDF (+ son corrigé PDF)
     dans <eval_dir>/exports/remediation/.
+
+    ``level`` : niveau de la banque (par défaut celui de ``meta.json`` de l'évaluation).
+    ``exclude_qids`` : questions à ne pas reproposer (par défaut celles déjà posées pour ces
+    compétences, ``target_skills[*]["qids"]``).
     """
     base_dir = os.path.abspath(base_dir)
     nb_questions = max(1, min(30, int(nb_questions)))
     if not target_skills:
         raise ValueError("Aucune compétence sélectionnée pour la remédiation.")
+    meta = _read_eval_meta(eval_dir)
+    if level is None:
+        level = str(meta.get("level") or "")
+    if exclude_qids is None:
+        exclude_qids = _default_exclusions(target_skills)
 
     blocks = _select_remediation_blocks(
         base_dir,
@@ -222,19 +543,16 @@ def generate_remediation_sheet(
         nb_questions=nb_questions,
         subject=subject,
         answer_format=answer_format,
+        seed=seed,
+        level=level,
+        exclude_qids=exclude_qids,
     )
     if not blocks:
         raise RuntimeError(
             "Impossible de trouver des questions compatibles dans la banque pour ces compétences."
         )
 
-    resolver = build_skill_resolver(base_dir)
-    skills_labels = []
-    for sk in target_skills:
-        sid = sk.get("skill_id", "")
-        lbl = (sk.get("label") or "").strip() or resolver.label_for_skill_id(sid, theme_hint=sk.get("theme", ""))
-        if lbl and lbl not in skills_labels:
-            skills_labels.append(lbl)
+    skills_labels = _skills_labels(base_dir, target_skills)
 
     if eval_dir and os.path.isdir(eval_dir):
         out_dir = os.path.join(eval_dir, "exports", "remediation")
@@ -242,23 +560,10 @@ def generate_remediation_sheet(
         out_dir = os.path.join(base_dir, "evaluations", classe, "remediation")
     os.makedirs(out_dir, exist_ok=True)
 
-    stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
-    safe_cls = re.sub(r"[^a-zA-Z0-9_-]+", "_", classe or "classe")
-    base_name = f"fiche_remediation_{safe_cls}_{stamp}"
+    base_name = f"fiche_remediation_{_safe_name(classe)}_{_unique_stamp()}"
 
-    temp_dir = tempfile.mkdtemp(prefix="amc_remediation_")
+    temp_dir = _prepare_build_dir(base_dir)
     try:
-        core_tmp = os.path.join(temp_dir, "core")
-        os.makedirs(core_tmp, exist_ok=True)
-        sty_src = os.fspath(app_file(base_dir, "core", "qcm_engine.sty"))
-        if os.path.exists(sty_src):
-            shutil.copy2(sty_src, os.path.join(core_tmp, "qcm_engine.sty"))
-        from core.compiler import link_or_copy_dir, run_latex_compilation
-
-        src_dir = os.fspath(app_file(base_dir, "src"))
-        if os.path.isdir(src_dir):
-            link_or_copy_dir(src_dir, os.path.join(temp_dir, "src"))
-
         outputs = {}
         for key, is_sol, suffix in [("pdf", False, ""), ("corrige_pdf", True, "_corrige")]:
             tex_code = _build_remediation_tex(
@@ -269,19 +574,7 @@ def generate_remediation_sheet(
                 answer_format=answer_format,
                 is_solution=is_sol,
             )
-            tex_name = f"rem{suffix}.tex"
-            with open(os.path.join(temp_dir, tex_name), "w", encoding="utf-8") as f:
-                f.write(tex_code)
-
-            _rc, out, err = run_latex_compilation(
-                ["pdflatex", "-interaction=nonstopmode", tex_name],
-                cwd=temp_dir,
-                timeout=90,
-            )
-            pdf_tmp = os.path.join(temp_dir, f"rem{suffix}.pdf")
-            if not os.path.exists(pdf_tmp):
-                raise RuntimeError(f"Échec compilation pdflatex remédiation :\n{(out + err)[-800:]}")
-
+            pdf_tmp = _compile_tex(temp_dir, f"rem{suffix}", tex_code)
             dest_pdf = os.path.join(out_dir, f"{base_name}{suffix}.pdf")
             shutil.copy2(pdf_tmp, dest_pdf)
             outputs[key] = dest_pdf
@@ -293,5 +586,191 @@ def generate_remediation_sheet(
             "count": len(blocks),
             "skills": skills_labels,
         }
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------- lot par groupes
+
+
+def _build_recap_tex(classe, subject, scope_label, groups_out):
+    rows = []
+    for g in groups_out:
+        members = ", ".join(_escape_tex(m) for m in g.get("member_labels", [])) or "—"
+        skills = ", ".join(_escape_tex(s) for s in g.get("skills_labels", [])[:5]) or "—"
+        rows.append(
+            rf"\textbf{{{_escape_tex(g['name'])}}} ({len(g.get('member_labels', []))}) & {skills} & "
+            rf"{g.get('count', 0)} & {members} \\ \hline"
+        )
+    table = "\n".join(rows) or r"\multicolumn{4}{c}{Aucun groupe} \\ \hline"
+    date_str = datetime.now().strftime("%d/%m/%Y")
+    return rf"""\documentclass[a4paper,10pt]{{article}}
+\usepackage[utf8]{{inputenc}}
+\usepackage[T1]{{fontenc}}
+\usepackage[french]{{babel}}
+\usepackage[a4paper, hmargin=1.4cm, vmargin=1.6cm]{{geometry}}
+\usepackage{{array}}
+\usepackage{{longtable}}
+\setlength{{\parindent}}{{0pt}}
+\begin{{document}}
+{{\Large\bfseries Remédiation par groupes de besoins — récapitulatif enseignant}}\par\medskip
+Classe : \textbf{{{_escape_tex(classe)}}} \quad|\quad Matière : \textbf{{{_escape_tex(subject or '—')}}} \quad|\quad {_escape_tex(scope_label)} \quad|\quad {date_str}
+\par\medskip
+{{\small\itshape Document à usage de l'enseignant (contient la composition des groupes).}}
+\par\bigskip
+\begin{{longtable}}{{|p{{3.6cm}}|p{{5.2cm}}|c|p{{6cm}}|}}
+\hline
+\textbf{{Groupe}} & \textbf{{Compétences travaillées}} & \textbf{{Ex.}} & \textbf{{Élèves}} \\ \hline
+\endhead
+{table}
+\end{{longtable}}
+\end{{document}}
+"""
+
+
+def generate_remediation_lot(
+    base_dir,
+    eval_dir,
+    classe,
+    subject,
+    groups,
+    nb_questions=6,
+    answer_format="short",
+    level=None,
+    exclude_qids=None,
+    scope_label="",
+    reporter=None,
+    seed=None,
+):
+    """Génère un lot de fiches de remédiation par groupe de besoins.
+
+    ``groups`` : liste de dicts ``{id, name, kind, skills: [target_skill...], member_labels: [...],
+    extra_blocks: [latex...]}`` (``extra_blocks`` : variantes IA validées par l'enseignant).
+
+    Produit dans ``<eval_dir>/exports/remediation/<lot_id>/`` une fiche + corrigé par groupe,
+    ``recapitulatif_enseignant.pdf`` et ``lot.zip``. Retourne un manifeste JSON-sérialisable.
+    """
+    base_dir = os.path.abspath(base_dir)
+    if not eval_dir or not os.path.isdir(eval_dir):
+        raise ValueError("Évaluation de référence introuvable pour le lot de remédiation.")
+    nb_questions = max(1, min(30, int(nb_questions)))
+    groups = [g for g in (groups or []) if g.get("skills") or g.get("extra_blocks")]
+    if not groups:
+        raise ValueError("Aucun groupe avec des compétences à travailler.")
+    meta = _read_eval_meta(eval_dir)
+    if level is None:
+        level = str(meta.get("level") or "")
+    excluded = set(exclude_qids or ())
+
+    lot_id = f"lot-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+    lot_dir = os.path.join(eval_dir, "exports", "remediation", lot_id)
+    os.makedirs(lot_dir, exist_ok=True)
+    rng = random.Random(seed)
+
+    def _progress(pct, msg):
+        if reporter is not None:
+            reporter.update(pct, msg)
+
+    def _cancelled():
+        return reporter is not None and reporter.cancelled()
+
+    temp_dir = _prepare_build_dir(base_dir)
+    files = []
+    groups_out = []
+    try:
+        total = len(groups)
+        for index, grp in enumerate(groups):
+            if _cancelled():
+                raise RuntimeError("Génération du lot annulée.")
+            name = str(grp.get("name") or f"Groupe {index + 1}")
+            _progress(5 + 80 * index / total, f"Groupe « {name} » ({index + 1}/{total})…")
+            skills = list(grp.get("skills") or [])
+            extra = [b for b in (grp.get("extra_blocks") or []) if isinstance(b, str) and b.strip()]
+            items = []
+            if skills:
+                items = _select_remediation_items(
+                    base_dir,
+                    skills,
+                    max(1, nb_questions - len(extra)),
+                    subject=subject,
+                    answer_format=answer_format,
+                    seed=grp.get("seed") or rng.randint(1, 999999),
+                    level=level,
+                    exclude_qids=excluded,
+                )
+            blocks = [it["block"] for it in items] + extra
+            labels = _skills_labels(base_dir, skills) if skills else []
+            entry = {
+                "id": grp.get("id") or f"g{index + 1}",
+                "name": name,
+                "kind": grp.get("kind") or "custom",
+                "skills_labels": labels,
+                "member_labels": list(grp.get("member_labels") or []),
+                "count": len(blocks),
+                "files": {},
+            }
+            if not blocks:
+                entry["warning"] = "Aucun exercice inédit disponible dans la banque pour ce groupe."
+                groups_out.append(entry)
+                continue
+            stem = f"{index + 1:02d}_{_safe_name(name, 'groupe')}"[:60]
+            try:
+                produced = []
+                for is_sol, suffix in ((False, ""), (True, "_corrige")):
+                    tex = _build_remediation_tex(
+                        blocks,
+                        classe=classe,
+                        subject=subject,
+                        skills_labels=labels,
+                        answer_format=answer_format,
+                        is_solution=is_sol,
+                        title="Fiche de Remédiation",
+                        subtitle=name,
+                    )
+                    pdf_tmp = _compile_tex(temp_dir, f"g{index + 1}{suffix}", tex)
+                    fname = f"{stem}{suffix}.pdf"
+                    shutil.copy2(pdf_tmp, os.path.join(lot_dir, fname))
+                    entry["files"]["corrige" if is_sol else "fiche"] = fname
+                    produced.append(fname)
+                files.extend(produced)
+            except RuntimeError as exc:
+                entry["files"] = {}
+                entry["error"] = (str(exc).strip().splitlines() or ["Erreur LaTeX."])[0][:200]
+            groups_out.append(entry)
+
+        if not files:
+            details = "; ".join(g.get("error") or g.get("warning") or "" for g in groups_out if g.get("error") or g.get("warning"))
+            raise RuntimeError(f"Aucune fiche n'a pu être produite. {details}".strip())
+
+        _progress(88, "Récapitulatif enseignant…")
+        recap_tmp = _compile_tex(temp_dir, "recap", _build_recap_tex(classe, subject, scope_label, groups_out))
+        recap_name = "recapitulatif_enseignant.pdf"
+        shutil.copy2(recap_tmp, os.path.join(lot_dir, recap_name))
+        files.append(recap_name)
+
+        _progress(95, "Archive ZIP…")
+        zip_name = "lot.zip"
+        with zipfile.ZipFile(os.path.join(lot_dir, zip_name), "w", zipfile.ZIP_DEFLATED) as zf:
+            for fname in files:
+                zf.write(os.path.join(lot_dir, fname), arcname=fname)
+
+        manifest = {
+            "lot_id": lot_id,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "classe": classe,
+            "subject": subject,
+            "level": level,
+            "scope": scope_label,
+            "groups": [{k: v for k, v in g.items() if k != "member_labels"} for g in groups_out],
+            "recap": recap_name,
+            "zip": zip_name,
+        }
+        with open(os.path.join(lot_dir, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=2)
+        _progress(100, "Lot de remédiation prêt.")
+        return manifest
+    except Exception:
+        shutil.rmtree(lot_dir, ignore_errors=True)
+        raise
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)

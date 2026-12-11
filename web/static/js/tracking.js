@@ -25,6 +25,67 @@
       });
   }
 
+  function sendJson(url, method, body) {
+    return window
+      .fetch(url, {
+        method: method,
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      .then(function (resp) {
+        return resp.json().then(function (data) {
+          if (!resp.ok) {
+            var detail = data && data.detail;
+            throw new Error(typeof detail === "string" ? detail : "HTTP " + resp.status);
+          }
+          return data;
+        });
+      });
+  }
+
+  function listenJob(jobId, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+      function parse(event) {
+        try {
+          return JSON.parse(event.data || "{}");
+        } catch (err) {
+          return {};
+        }
+      }
+      source.addEventListener("progress", function (event) {
+        if (onProgress) {
+          onProgress(parse(event));
+        }
+      });
+      source.addEventListener("done", function (event) {
+        source.close();
+        resolve(parse(event).result || {});
+      });
+      source.addEventListener("error", function (event) {
+        if (!event.data) {
+          return; // reconnexion automatique EventSource
+        }
+        source.close();
+        reject(new Error(parse(event).error || "Échec de la tâche."));
+      });
+      source.addEventListener("cancelled", function () {
+        source.close();
+        reject(new Error("Tâche annulée."));
+      });
+    });
+  }
+
+  var REMOTE_ENGINES = { albert: true, mistral: true, auto: true, claude: true, agy: true, openai: true, custom: true };
+  var KIND_LABELS = {
+    need: "Non acquis",
+    fragile: "Fragile",
+    deepening: "Approfondissement",
+    catchup: "À rattraper",
+    custom: "Personnalisé",
+  };
+
   function fmtNum(val, digits) {
     if (val === null || val === undefined || isNaN(val)) {
       return "—";
@@ -55,6 +116,21 @@
         remediationMessage: "",
         remediationUrl: "#",
         remediationCorrigeUrl: "#",
+        groupsData: null,
+        groupsEdit: [],
+        groupsEval: "latest",
+        groupsDirty: false,
+        groupsBusy: false,
+        groupsLoading: false,
+        groupsMessage: "",
+        groupPreviews: {},
+        aiEngine: "ollama",
+        aiBusy: false,
+        aiMessage: "",
+        lotBusy: false,
+        lotPct: 0,
+        lotMessage: "",
+        lotResult: null,
 
         init: function () {
           var sel = this.$refs.classSelect;
@@ -69,6 +145,7 @@
           this.classe = sel ? sel.value : "";
           this.subject = "Toutes";
           this.selectedStudentId = "";
+          this._resetGroupsState();
           if (this.classe) {
             this.loadAll();
           } else {
@@ -81,6 +158,7 @@
           var sel = this.$refs.subjectSelect;
           this.subject = sel ? sel.value : "Toutes";
           this.selectedStudentId = "";
+          this._resetGroupsState();
           if (this.classe) {
             this.loadAll();
           }
@@ -90,6 +168,9 @@
           var box = this.$refs.projectionCheck;
           this.projection = Boolean(box && box.checked);
           this.selectedStudentId = "";
+          if (this.projection && this.view === "groups") {
+            this.view = "notes";
+          }
           if (this.classe) {
             this.loadAll();
           }
@@ -103,6 +184,16 @@
           this.view = "skills";
           if (this.classe && !this.skillsData) {
             this.loadSkills();
+          }
+        },
+
+        showGroups: function () {
+          if (this.projection) {
+            return;
+          }
+          this.view = "groups";
+          if (this.classe && !this.groupsData) {
+            this.loadGroups();
           }
         },
 
@@ -132,6 +223,9 @@
                 self.loadSkills();
               } else {
                 self.skillsData = null;
+              }
+              if (self.view === "groups") {
+                self.loadGroups();
               }
             })
             .catch(function (err) {
@@ -208,6 +302,18 @@
         },
         get skillsTabClass() {
           return this.view === "skills" ? "seg__btn--active" : "";
+        },
+        get groupsTabClass() {
+          return this.view === "groups" ? "seg__btn--active" : "";
+        },
+        get groupsTabSelected() {
+          return this.view === "groups" ? "true" : "false";
+        },
+        get canShowGroups() {
+          return !this.projection;
+        },
+        get isGroupsView() {
+          return this.hasData && this.view === "groups" && !this.projection;
         },
         get notesTabSelected() {
           return this.view === "notes" ? "true" : "false";
@@ -511,6 +617,624 @@
             })
             .finally(function () {
               self.remediationBusy = false;
+            });
+        },
+
+        /* ------------------------------------------------ groupes de besoins */
+        _resetGroupsState: function () {
+          this.groupsData = null;
+          this.groupsEdit = [];
+          this.groupsEval = "latest";
+          this.groupsDirty = false;
+          this.groupsMessage = "";
+          this.groupPreviews = {};
+          this.lotResult = null;
+          this.lotMessage = "";
+          this.aiMessage = "";
+        },
+        _groupsQuery: function () {
+          var params = ["eval=" + encodeURIComponent(this.groupsEval || "latest")];
+          if (this.subject && this.subject !== "Toutes") {
+            params.push("subject=" + encodeURIComponent(this.subject));
+          }
+          return "?" + params.join("&");
+        },
+        _groupsBase: function () {
+          return "/api/suivi/classes/" + encodeURIComponent(this.classe) + "/remediation";
+        },
+        _groupsBody: function (extra) {
+          var body = {
+            subject: this.subject && this.subject !== "Toutes" ? this.subject : null,
+            eval: this.groupsEval || "latest",
+          };
+          Object.keys(extra || {}).forEach(function (k) {
+            body[k] = extra[k];
+          });
+          return body;
+        },
+        _applyGroups: function (payload) {
+          this.groupsData = payload;
+          this.groupsEdit = (payload.groups || []).map(function (g) {
+            return {
+              id: g.id,
+              name: g.name,
+              kind: g.kind,
+              skill_ids: (g.skill_ids || []).slice(),
+              student_ids: (g.student_ids || []).slice(),
+              ai_variant_ids: (g.ai_variant_ids || []).slice(),
+            };
+          });
+          this.groupsDirty = false;
+          this.groupPreviews = {};
+        },
+        loadGroups: function () {
+          var self = this;
+          if (!this.classe) {
+            return;
+          }
+          this.groupsLoading = true;
+          this.groupsMessage = "";
+          fetchJson(this._groupsBase() + "/groupes" + this._groupsQuery())
+            .then(function (payload) {
+              self._applyGroups(payload);
+            })
+            .catch(function (err) {
+              self.groupsData = null;
+              self.groupsEdit = [];
+              self.groupsMessage = err && err.message ? err.message : "Erreur de chargement des groupes.";
+            })
+            .finally(function () {
+              self.groupsLoading = false;
+            });
+        },
+        onGroupsEvalChange: function () {
+          var sel = this.$refs.groupsEvalSelect;
+          this.groupsEval = sel ? sel.value : "latest";
+          this.lotResult = null;
+          this.loadGroups();
+        },
+        get groupsEvalOptions() {
+          var current = this.groupsEval;
+          var evals = (this.groupsData && this.groupsData.evaluations) || [];
+          var latestName = evals.length ? evals[0].name : "";
+          var opts = [
+            {
+              value: "latest",
+              label: "Dernière évaluation" + (latestName ? " (" + latestName + ")" : ""),
+              selected: current === "latest",
+            },
+          ];
+          evals.forEach(function (ev) {
+            opts.push({ value: ev.name, label: ev.name, selected: current === ev.name });
+          });
+          opts.push({ value: "all", label: "Cumul de toutes les évaluations", selected: current === "all" });
+          return opts;
+        },
+        get groupsScopeBadge() {
+          return this.groupsData ? this.groupsData.scope_label : "";
+        },
+        get groupsLevelBadge() {
+          return this.groupsData && this.groupsData.level ? "Niveau " + this.groupsData.level : "";
+        },
+        get groupsModeBadge() {
+          if (!this.groupsData) {
+            return "";
+          }
+          if (this.groupsDirty) {
+            return "Modifications non enregistrées";
+          }
+          return this.groupsData.customized ? "Groupes personnalisés" : "Groupes automatiques";
+        },
+        get groupsSaveDisabled() {
+          return this.groupsBusy || !this.groupsDirty;
+        },
+        get noGroups() {
+          return Boolean(this.groupsData) && !this.groupsLoading && this.groupsEdit.length === 0;
+        },
+        get _studentLabels() {
+          var map = {};
+          ((this.groupsData && this.groupsData.students) || []).forEach(function (st) {
+            map[st.id] = st.display_name;
+          });
+          return map;
+        },
+        get _skillMap() {
+          var map = {};
+          ((this.groupsData && this.groupsData.skills) || []).forEach(function (sk) {
+            map[sk.skill_id] = sk;
+          });
+          return map;
+        },
+        get _studentRates() {
+          var map = {};
+          ((this.groupsData && this.groupsData.groups) || []).forEach(function (g) {
+            (g.members || []).forEach(function (m) {
+              map[m.id] = m.rates || {};
+            });
+          });
+          return map;
+        },
+        get _variantMap() {
+          var map = {};
+          ((this.groupsData && this.groupsData.ai_variants) || []).forEach(function (v) {
+            map[v.id] = v;
+          });
+          return map;
+        },
+        _moveOptions: function (sid, currentGid) {
+          var opts = [{ key: sid + ":none", value: "", label: "— Sans groupe —", selected: !currentGid }];
+          this.groupsEdit.forEach(function (g) {
+            opts.push({ key: sid + ":" + g.id, value: g.id, label: "→ " + g.name, selected: g.id === currentGid });
+          });
+          return opts;
+        },
+        get groupCards() {
+          var self = this;
+          var labels = this._studentLabels;
+          var skillMap = this._skillMap;
+          var rates = this._studentRates;
+          var variants = this._variantMap;
+          var allSkills = (this.groupsData && this.groupsData.skills) || [];
+          return this.groupsEdit.map(function (g) {
+            var preview = self.groupPreviews[g.id];
+            var members = g.student_ids.map(function (sid) {
+              var r = rates[sid] || {};
+              var vals = g.skill_ids
+                .map(function (k) {
+                  return r[k];
+                })
+                .filter(function (v) {
+                  return v !== null && v !== undefined;
+                });
+              var avg = vals.length
+                ? vals.reduce(function (a, b) {
+                    return a + b;
+                  }, 0) / vals.length
+                : null;
+              return {
+                key: g.id + ":" + sid,
+                id: sid,
+                display_name: labels[sid] || sid,
+                rateLabel: avg === null ? "" : fmtNum(avg, 0) + " %",
+                moveOptions: self._moveOptions(sid, g.id),
+              };
+            });
+            var vlist = (g.ai_variant_ids || [])
+              .filter(function (vid) {
+                return Boolean(variants[vid]);
+              })
+              .map(function (vid) {
+                return { key: g.id + ":" + vid, preview: variants[vid].preview || vid };
+              });
+            return {
+              id: g.id,
+              name: g.name,
+              cardCls: "group-card--" + (g.kind || "custom"),
+              kindLabel: KIND_LABELS[g.kind] || KIND_LABELS.custom,
+              countLabel: g.student_ids.length + " élève(s)",
+              skills: g.skill_ids.map(function (k) {
+                return { key: g.id + ":" + k, label: (skillMap[k] && skillMap[k].label) || k };
+              }),
+              noSkills: g.skill_ids.length === 0,
+              skillOptions: allSkills.map(function (sk) {
+                return {
+                  key: g.id + ":opt:" + sk.skill_id,
+                  skill_id: sk.skill_id,
+                  label: sk.label + " (" + fmtNum(sk.rate, 0) + " %)",
+                  checked: g.skill_ids.indexOf(sk.skill_id) !== -1,
+                };
+              }),
+              members: members,
+              variants: vlist,
+              hasVariants: vlist.length > 0,
+              hasPreview: Boolean(preview && preview.length),
+              previewEmpty: Boolean(preview && !preview.length),
+              previewItems: (preview || []).map(function (it, idx) {
+                return {
+                  key: g.id + ":p:" + idx,
+                  sourceLabel: it.source === "dynamic" ? "Tirage neuf" : "Banque",
+                  preview: it.preview || it.qid,
+                };
+              }),
+            };
+          });
+        },
+        get unassignedStudents() {
+          var self = this;
+          if (!this.groupsData) {
+            return [];
+          }
+          var assigned = {};
+          this.groupsEdit.forEach(function (g) {
+            g.student_ids.forEach(function (sid) {
+              assigned[sid] = true;
+            });
+          });
+          return (this.groupsData.students || [])
+            .filter(function (st) {
+              return !assigned[st.id];
+            })
+            .map(function (st) {
+              return {
+                key: "free:" + st.id,
+                id: st.id,
+                display_name: st.display_name,
+                moveOptions: self._moveOptions(st.id, ""),
+              };
+            });
+        },
+        get hasUnassigned() {
+          return this.unassignedStudents.length > 0;
+        },
+        _findGroup: function (gid) {
+          for (var i = 0; i < this.groupsEdit.length; i += 1) {
+            if (this.groupsEdit[i].id === gid) {
+              return this.groupsEdit[i];
+            }
+          }
+          return null;
+        },
+        _touchGroups: function () {
+          this.groupsEdit = this.groupsEdit.slice();
+          this.groupsDirty = true;
+        },
+        renameGroup: function (event) {
+          var el = event && event.currentTarget;
+          var grp = el ? this._findGroup(el.getAttribute("data-gid")) : null;
+          var name = el ? String(el.value || "").trim().slice(0, 80) : "";
+          if (grp && name) {
+            grp.name = name;
+            this._touchGroups();
+          }
+        },
+        toggleGroupSkill: function (event) {
+          var el = event && event.currentTarget;
+          var grp = el ? this._findGroup(el.getAttribute("data-gid")) : null;
+          var skill = el ? el.getAttribute("data-skill") : "";
+          if (!grp || !skill) {
+            return;
+          }
+          var idx = grp.skill_ids.indexOf(skill);
+          if (el.checked && idx === -1) {
+            if (grp.skill_ids.length >= 12) {
+              el.checked = false;
+              this.groupsMessage = "12 compétences maximum par groupe.";
+              return;
+            }
+            grp.skill_ids.push(skill);
+          } else if (!el.checked && idx !== -1) {
+            grp.skill_ids.splice(idx, 1);
+          }
+          delete this.groupPreviews[grp.id];
+          this._touchGroups();
+        },
+        moveStudent: function (event) {
+          var el = event && event.currentTarget;
+          var sid = el ? el.getAttribute("data-sid") : "";
+          var target = el ? el.value : "";
+          if (!sid) {
+            return;
+          }
+          this.groupsEdit.forEach(function (g) {
+            var idx = g.student_ids.indexOf(sid);
+            if (idx !== -1) {
+              g.student_ids.splice(idx, 1);
+            }
+          });
+          var grp = target ? this._findGroup(target) : null;
+          if (grp) {
+            grp.student_ids.push(sid);
+          }
+          this._touchGroups();
+        },
+        addGroup: function () {
+          if (this.groupsEdit.length >= 12) {
+            this.groupsMessage = "12 groupes maximum.";
+            return;
+          }
+          var gid = "custom-" + Date.now().toString(36);
+          this.groupsEdit.push({
+            id: gid,
+            name: "Nouveau groupe " + (this.groupsEdit.length + 1),
+            kind: "custom",
+            skill_ids: [],
+            student_ids: [],
+            ai_variant_ids: [],
+          });
+          this._touchGroups();
+        },
+        deleteGroup: function (event) {
+          var el = event && event.currentTarget;
+          var gid = el ? el.getAttribute("data-gid") : "";
+          this.groupsEdit = this.groupsEdit.filter(function (g) {
+            return g.id !== gid;
+          });
+          delete this.groupPreviews[gid];
+          this.groupsDirty = true;
+        },
+        saveGroups: function () {
+          var self = this;
+          if (!this.classe || this.groupsBusy) {
+            return Promise.resolve(false);
+          }
+          this.groupsBusy = true;
+          this.groupsMessage = "Enregistrement des groupes…";
+          return sendJson(this._groupsBase() + "/groupes", "PUT", this._groupsBody({ groups: this.groupsEdit }))
+            .then(function (payload) {
+              self._applyGroups(payload);
+              self.groupsMessage = "Groupes enregistrés (identifiants uniquement).";
+              return true;
+            })
+            .catch(function (err) {
+              self.groupsMessage = err && err.message ? err.message : "Échec de l'enregistrement.";
+              return false;
+            })
+            .finally(function () {
+              self.groupsBusy = false;
+            });
+        },
+        resetGroups: function () {
+          var self = this;
+          if (!this.classe || this.groupsBusy) {
+            return;
+          }
+          this.groupsBusy = true;
+          sendJson(this._groupsBase() + "/groupes" + this._groupsQuery(), "DELETE")
+            .then(function (payload) {
+              self._applyGroups(payload);
+              self.groupsMessage = "Groupes automatiques rétablis.";
+            })
+            .catch(function (err) {
+              self.groupsMessage = err && err.message ? err.message : "Échec de la réinitialisation.";
+            })
+            .finally(function () {
+              self.groupsBusy = false;
+            });
+        },
+        previewGroup: function (event) {
+          var self = this;
+          var el = event && event.currentTarget;
+          var grp = el ? this._findGroup(el.getAttribute("data-gid")) : null;
+          if (!grp) {
+            return;
+          }
+          if (!grp.skill_ids.length) {
+            this.groupsMessage = "Ajoutez au moins une compétence à ce groupe.";
+            return;
+          }
+          var countSel = this.$refs.lotCount;
+          var formatSel = this.$refs.lotFormat;
+          var gid = grp.id;
+          sendJson(
+            this._groupsBase() + "/apercu",
+            "POST",
+            this._groupsBody({
+              skill_ids: grp.skill_ids.slice(0, 12),
+              nb_questions: parseInt((countSel && countSel.value) || "6", 10) || 6,
+              answer_format: (formatSel && formatSel.value) || "short",
+            })
+          )
+            .then(function (data) {
+              var next = {};
+              Object.keys(self.groupPreviews).forEach(function (k) {
+                next[k] = self.groupPreviews[k];
+              });
+              next[gid] = data.items || [];
+              self.groupPreviews = next;
+            })
+            .catch(function (err) {
+              self.groupsMessage = err && err.message ? err.message : "Aperçu impossible.";
+            });
+        },
+
+        /* ------------------------------------------------ variantes IA (option explicite) */
+        onAiEngineChange: function () {
+          var sel = this.$refs.aiEngine;
+          this.aiEngine = sel ? sel.value : "ollama";
+        },
+        get aiRemote() {
+          return Boolean(REMOTE_ENGINES[this.aiEngine]);
+        },
+        get aiEngineBadge() {
+          return this.aiRemote ? "Service en ligne : confirmation requise" : "100 % local";
+        },
+        get aiSkills() {
+          if (!this.groupsData) {
+            return [];
+          }
+          return (this.groupsData.skills || [])
+            .filter(function (sk) {
+              return sk.status !== "acquis" && sk.missed_qids && sk.missed_qids.length;
+            })
+            .slice(0, 8)
+            .map(function (sk) {
+              return {
+                skill_id: sk.skill_id,
+                label: sk.label,
+                heat_class: sk.heat_class,
+                rateLabel: fmtNum(sk.rate, 0) + " %",
+                qids: sk.missed_qids.slice(0, 4).map(function (q) {
+                  return { key: sk.skill_id + ":" + q, qid: q, label: "🤖 Variante de " + q };
+                }),
+              };
+            });
+        },
+        get noAiSkills() {
+          return Boolean(this.groupsData) && this.aiSkills.length === 0;
+        },
+        generateVariant: function (event) {
+          var self = this;
+          var el = event && event.currentTarget;
+          var qid = el ? el.getAttribute("data-qid") : "";
+          if (!qid || this.aiBusy) {
+            return;
+          }
+          var consentBox = this.$refs.aiConsent;
+          var consent = Boolean(consentBox && consentBox.checked);
+          if (this.aiRemote && !consent) {
+            this.aiMessage = "Cochez la confirmation avant tout envoi à un service d'IA en ligne.";
+            return;
+          }
+          var countSel = this.$refs.aiCount;
+          this.aiBusy = true;
+          this.aiMessage = "Génération de variantes pour " + qid + "…";
+          sendJson(
+            this._groupsBase() + "/ia",
+            "POST",
+            this._groupsBody({
+              qid: qid,
+              count: parseInt((countSel && countSel.value) || "2", 10) || 2,
+              engine: this.aiEngine,
+              consent: consent,
+            })
+          )
+            .then(function (data) {
+              return listenJob(data.job_id, function (p) {
+                if (p.message) {
+                  self.aiMessage = p.message;
+                }
+              });
+            })
+            .then(function (result) {
+              var list = result.variants || [];
+              var ok = list.filter(function (v) {
+                return v.valid;
+              }).length;
+              self.aiMessage = list.length + " variante(s) générée(s), " + ok + " valide(s). Ajoutez-les à un groupe puis enregistrez.";
+              var keepEdit = self.groupsEdit;
+              var dirty = self.groupsDirty;
+              return fetchJson(self._groupsBase() + "/groupes" + self._groupsQuery()).then(function (payload) {
+                self._applyGroups(payload);
+                if (dirty) {
+                  self.groupsEdit = keepEdit;
+                  self.groupsDirty = true;
+                }
+              });
+            })
+            .catch(function (err) {
+              self.aiMessage = err && err.message ? err.message : "Échec de la génération IA.";
+            })
+            .finally(function () {
+              self.aiBusy = false;
+            });
+        },
+        get aiVariants() {
+          var self = this;
+          var owner = {};
+          this.groupsEdit.forEach(function (g) {
+            (g.ai_variant_ids || []).forEach(function (vid) {
+              owner[vid] = g.id;
+            });
+          });
+          return ((this.groupsData && this.groupsData.ai_variants) || []).map(function (v) {
+            var current = owner[v.id] || "";
+            var opts = [{ key: v.id + ":none", value: "", label: "Non utilisée", selected: !current }];
+            self.groupsEdit.forEach(function (g) {
+              opts.push({ key: v.id + ":" + g.id, value: g.id, label: "→ " + g.name, selected: g.id === current });
+            });
+            return {
+              key: "v:" + v.id,
+              id: v.id,
+              preview: (v.source_qid ? "[" + v.source_qid + "] " : "") + (v.preview || ""),
+              badge: v.valid ? "✓ LaTeX valide" : "✗ À revoir",
+              badgeCls: v.valid ? "badge--ok" : "badge--ko",
+              invalid: !v.valid,
+              assignOptions: opts,
+            };
+          });
+        },
+        get hasAiVariants() {
+          return this.aiVariants.length > 0;
+        },
+        assignVariant: function (event) {
+          var el = event && event.currentTarget;
+          var vid = el ? el.getAttribute("data-vid") : "";
+          var target = el ? el.value : "";
+          if (!vid) {
+            return;
+          }
+          this.groupsEdit.forEach(function (g) {
+            g.ai_variant_ids = (g.ai_variant_ids || []).filter(function (x) {
+              return x !== vid;
+            });
+          });
+          var grp = target ? this._findGroup(target) : null;
+          if (grp) {
+            grp.ai_variant_ids.push(vid);
+          }
+          this._touchGroups();
+        },
+
+        /* ------------------------------------------------ lot PDF par groupe */
+        get lotBtnLabel() {
+          return this.lotBusy ? "Compilation du lot…" : "📦 Générer le lot PDF";
+        },
+        get hasLotResult() {
+          return Boolean(this.lotResult);
+        },
+        get lotZipUrl() {
+          return this.lotResult ? this.lotResult.zip_url : "#";
+        },
+        get lotRecapUrl() {
+          return this.lotResult ? this.lotResult.recap_url : "#";
+        },
+        get lotGroups() {
+          if (!this.lotResult) {
+            return [];
+          }
+          return (this.lotResult.groups || []).map(function (g, idx) {
+            return {
+              key: "lot:" + idx,
+              name: g.name,
+              countLabel: g.count + " exercice(s)",
+              fiche_url: g.fiche_url || "#",
+              corrige_url: g.corrige_url || "#",
+              hasFiche: Boolean(g.fiche_url),
+              hasCorrige: Boolean(g.corrige_url),
+              warning: g.warning || "",
+            };
+          });
+        },
+        generateLot: function () {
+          var self = this;
+          if (!this.classe || this.lotBusy) {
+            return;
+          }
+          var countSel = this.$refs.lotCount;
+          var formatSel = this.$refs.lotFormat;
+          var body = this._groupsBody({
+            nb_questions: parseInt((countSel && countSel.value) || "6", 10) || 6,
+            answer_format: (formatSel && formatSel.value) || "short",
+          });
+          this.lotBusy = true;
+          this.lotPct = 0;
+          this.lotResult = null;
+          this.lotMessage = "Préparation du lot…";
+          var ready = this.groupsDirty ? this.saveGroups() : Promise.resolve(true);
+          ready
+            .then(function (ok) {
+              if (!ok) {
+                throw new Error("Enregistrez d'abord des groupes valides.");
+              }
+              return sendJson(self._groupsBase() + "/lot", "POST", body);
+            })
+            .then(function (data) {
+              return listenJob(data.job_id, function (p) {
+                self.lotPct = p.pct || 0;
+                if (p.message) {
+                  self.lotMessage = p.message;
+                }
+              });
+            })
+            .then(function (result) {
+              self.lotResult = result;
+              self.lotMessage = "Lot prêt (" + (result.groups || []).length + " groupe(s)).";
+            })
+            .catch(function (err) {
+              self.lotMessage = err && err.message ? err.message : "Échec de la génération du lot.";
+            })
+            .finally(function () {
+              self.lotBusy = false;
             });
         },
 

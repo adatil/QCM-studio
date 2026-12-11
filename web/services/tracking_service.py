@@ -401,3 +401,558 @@ def resolve_remediation_pdf(base_dir: Path, classe: str, corrige: bool = False) 
     if not candidates:
         raise TrackingNotFoundError("Aucune fiche de remédiation générée pour cette classe.")
     return max(candidates, key=lambda p: p.stat().st_mtime).resolve()
+
+
+# --------------------------------------------------------------------------- groupes de besoins (lot)
+
+SCOPE_LATEST = "latest"
+SCOPE_ALL = "all"
+MAX_GROUP_PREVIEW = 12
+AI_VARIANT_MAX = 5
+_LOT_ID_RE = re.compile(r"^lot-\d{8}-\d{6}-[0-9a-f]{6}$")
+_LOT_FILE_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}\.(?:pdf|zip)$")
+_QID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:+-]{0,119}$")
+
+
+class TrackingForbiddenError(TrackingError):
+    """Action refusée par la politique de confidentialité (mode « local uniquement »)."""
+
+
+def _normalize_scope(eval_name: str | None) -> str:
+    value = (eval_name or "").strip()
+    if value in ("", SCOPE_LATEST):
+        return SCOPE_LATEST
+    if value == SCOPE_ALL:
+        return SCOPE_ALL
+    return _validate_token(value, "Évaluation")
+
+
+def _scope_data(base_dir: Path, classe: str, subject: str | None, eval_name: str | None) -> dict[str, Any]:
+    """Données de compétences pour la portée demandée + dossier d'évaluation de référence."""
+    clean_class = _ensure_known_class(base_dir, classe)
+    subj = _normalize_subject(subject)
+    scope = _normalize_scope(eval_name)
+    raw = tracker.collect_class_skills_tracking(str(base_dir), clean_class, subject_filter=subj, eval_name=scope)
+    available = list(raw.get("available_evaluations") or [])
+    if not available:
+        raise TrackingNotFoundError("Aucune évaluation corrigée pour cette classe.")
+    if scope not in (SCOPE_LATEST, SCOPE_ALL) and not raw.get("evaluations"):
+        raise TrackingNotFoundError(f"Évaluation introuvable : {scope}.")
+    root = _evals_root(base_dir)
+    latest = raw.get("latest_eval_dir")
+    eval_dir = Path(latest).resolve() if latest else None
+    if eval_dir is None or not eval_dir.is_relative_to(root) or not eval_dir.is_dir():
+        raise TrackingNotFoundError("Dossier d'évaluation introuvable.")
+    if scope == SCOPE_LATEST:
+        resolved_name = raw["evaluations"][-1]["name"] if raw.get("evaluations") else ""
+        storage_scope = resolved_name
+    elif scope == SCOPE_ALL:
+        resolved_name = ""
+        storage_scope = SCOPE_ALL
+    else:
+        resolved_name = scope
+        storage_scope = scope
+    return {
+        "classe": clean_class,
+        "subject": subj,
+        "scope": scope,
+        "eval_name": resolved_name,
+        "storage_scope": storage_scope,
+        "eval_dir": eval_dir,
+        "raw": raw,
+    }
+
+
+def _scope_label(ctx: dict[str, Any]) -> str:
+    if ctx["scope"] == SCOPE_ALL:
+        return "Cumul de toutes les évaluations"
+    return f"Évaluation {ctx['eval_name']}"
+
+
+def _current_groups(ctx: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """Groupes enregistrés (filtrés sur les IDs encore connus) ou groupes automatiques."""
+    from core import remediation_groups as rg
+
+    raw = ctx["raw"]
+    known_skills = {sk["skill_id"] for sk in raw.get("skills", [])}
+    roster = raw.get("roster") or {}
+    saved = None
+    try:
+        saved = rg.load_saved_groups(ctx["eval_dir"], ctx["storage_scope"])
+    except rg.GroupsValidationError:
+        saved = None
+    if saved is not None:
+        groups = []
+        for g in saved:
+            groups.append(
+                {
+                    "id": str(g.get("id") or ""),
+                    "name": str(g.get("name") or ""),
+                    "kind": str(g.get("kind") or "custom"),
+                    "skill_ids": [s for s in g.get("skill_ids") or [] if s in known_skills],
+                    "student_ids": [s for s in g.get("student_ids") or [] if s in roster],
+                    "ai_variant_ids": [str(v) for v in g.get("ai_variant_ids") or []],
+                    "auto": False,
+                }
+            )
+        return groups, True
+    auto = rg.build_need_groups(
+        raw.get("skills", []),
+        raw.get("student_rates") or {},
+        roster_ids=list(raw.get("absent_ids") or []) + list(raw.get("student_ids") or []),
+    )
+    for g in auto:
+        g.setdefault("ai_variant_ids", [])
+    return auto, False
+
+
+def get_remediation_groups(
+    base_dir: Path,
+    classe: str,
+    subject: str | None = None,
+    eval_name: str | None = None,
+) -> dict[str, Any]:
+    """Groupes de besoins (automatiques ou personnalisés) pour la portée demandée."""
+    from core import remediation_groups as rg
+
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    raw = ctx["raw"]
+    roster = raw.get("roster") or {}
+    rates = raw.get("student_rates") or {}
+    skills = [
+        {
+            "skill_id": sk["skill_id"],
+            "label": sk.get("label") or sk["skill_id"],
+            "rate": sk["rate"],
+            "theme": sk.get("theme") or "",
+            "status": rg.mastery_status(sk["rate"]),
+            "heat_class": _heat_level_rate(sk["rate"]),
+            "missed_qids": list(sk.get("missed_qids") or [])[:8],
+        }
+        for sk in raw.get("skills", [])
+    ]
+    skill_labels = {sk["skill_id"]: sk["label"] for sk in skills}
+    absent = set(raw.get("absent_ids") or [])
+    students = [
+        {
+            "id": sid,
+            "display_name": roster.get(sid, sid),
+            "evaluated": sid not in absent,
+        }
+        for sid in sorted(roster, key=lambda s: (roster.get(s, s).lower(), s))
+    ]
+    groups, customized = _current_groups(ctx)
+    variants = {}
+    try:
+        for v in rg.load_ai_variants(ctx["eval_dir"]):
+            variants[str(v.get("id"))] = v
+    except OSError:
+        variants = {}
+    out_groups = []
+    for g in groups:
+        out_groups.append(
+            {
+                **g,
+                "members": [
+                    {
+                        "id": sid,
+                        "display_name": roster.get(sid, sid),
+                        "rates": {k: rates.get(sid, {}).get(k) for k in g["skill_ids"]},
+                    }
+                    for sid in g["student_ids"]
+                ],
+                "skills": [{"skill_id": s, "label": skill_labels.get(s, s)} for s in g["skill_ids"]],
+            }
+        )
+    available = list(reversed(raw.get("available_evaluations") or []))
+    return {
+        "classe": ctx["classe"],
+        "subject": ctx["subject"] or "Toutes",
+        "scope": ctx["scope"],
+        "eval_name": ctx["eval_name"],
+        "scope_label": _scope_label(ctx),
+        "level": raw.get("level") or "",
+        "evaluations": available,
+        "thresholds": {"not_acquired": rg.THRESHOLD_NOT_ACQUIRED, "acquired": rg.THRESHOLD_ACQUIRED},
+        "skills": skills,
+        "students": students,
+        "groups": out_groups,
+        "customized": customized,
+        "ai_variants": [
+            {
+                "id": v.get("id"),
+                "source_qid": v.get("source_qid"),
+                "skill_id": v.get("skill_id", ""),
+                "preview": v.get("preview", ""),
+                "valid": bool(v.get("valid")),
+            }
+            for v in variants.values()
+        ][-40:],
+    }
+
+
+def save_remediation_groups(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    groups: Any,
+) -> dict[str, Any]:
+    """Valide puis enregistre la personnalisation des groupes (IDs uniquement)."""
+    from core import remediation_groups as rg
+
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    raw = ctx["raw"]
+    try:
+        clean = rg.validate_groups(
+            groups,
+            {sk["skill_id"] for sk in raw.get("skills", [])},
+            set((raw.get("roster") or {}).keys()),
+        )
+        rg.save_groups(ctx["eval_dir"], ctx["storage_scope"], clean)
+    except rg.GroupsValidationError as exc:
+        raise TrackingError(str(exc)) from exc
+    return get_remediation_groups(base_dir, classe, subject, eval_name)
+
+
+def reset_remediation_groups(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+) -> dict[str, Any]:
+    """Supprime la personnalisation : retour aux groupes automatiques."""
+    from core import remediation_groups as rg
+
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    rg.delete_saved_groups(ctx["eval_dir"], ctx["storage_scope"])
+    return get_remediation_groups(base_dir, classe, subject, eval_name)
+
+
+def _target_skills(raw: dict[str, Any], skill_ids: list[str]) -> list[dict[str, Any]]:
+    by_id = {sk["skill_id"]: sk for sk in raw.get("skills", [])}
+    unknown = [s for s in skill_ids if s not in by_id]
+    if unknown:
+        raise TrackingNotFoundError(f"Compétence(s) inconnue(s) pour cette classe : {', '.join(unknown[:5])}.")
+    return [
+        {
+            "skill_id": s,
+            "label": by_id[s].get("label") or "",
+            "theme": by_id[s].get("theme") or "",
+            "qids": list(by_id[s].get("qids") or []),
+        }
+        for s in skill_ids
+    ]
+
+
+def _stable_seed(*parts: Any) -> int:
+    import zlib
+
+    return zlib.crc32("|".join(str(p) for p in parts).encode("utf-8")) or 1
+
+
+def preview_group_exercises(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    skill_ids: list[str],
+    nb_questions: int = 6,
+    answer_format: str = "short",
+) -> dict[str, Any]:
+    """Aperçu (texte) des exercices qui seraient sélectionnés pour un groupe."""
+    from core.remediation_generator import _select_remediation_items
+
+    wanted = _validate_remediation_params(skill_ids, nb_questions, answer_format)
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    raw = ctx["raw"]
+    targets = _target_skills(raw, wanted)
+    items = _select_remediation_items(
+        str(Path(base_dir).resolve()),
+        targets,
+        min(nb_questions, MAX_GROUP_PREVIEW),
+        subject=ctx["subject"] or "",
+        answer_format=answer_format,
+        seed=_stable_seed(ctx["storage_scope"], *wanted),
+        level=raw.get("level") or "",
+        exclude_qids=raw.get("seen_qids") or [],
+    )
+    return {
+        "level": raw.get("level") or "",
+        "excluded_count": len(raw.get("seen_qids") or []),
+        "items": [
+            {k: it[k] for k in ("qid", "source", "skill_id", "theme", "preview")}
+            for it in items
+        ],
+    }
+
+
+def prepare_remediation_lot(
+    base_dir: Path,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    nb_questions: int = 6,
+    answer_format: str = "short",
+    group_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Valide une demande de lot (synchrone, sans compilation) et prépare le plan de génération."""
+    from core import remediation_groups as rg
+
+    if isinstance(nb_questions, bool) or not isinstance(nb_questions, int) or not 1 <= nb_questions <= 30:
+        raise TrackingError("Nombre de questions invalide (1 à 30).")
+    if answer_format not in ANSWER_FORMATS:
+        raise TrackingError("Format de réponse invalide.")
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    raw = ctx["raw"]
+    roster = raw.get("roster") or {}
+    groups, _customized = _current_groups(ctx)
+    if group_ids:
+        wanted = set(group_ids)
+        groups = [g for g in groups if g["id"] in wanted]
+    groups = [g for g in groups if g.get("skill_ids") or g.get("ai_variant_ids")]
+    if not groups:
+        raise TrackingError("Aucun groupe avec des compétences à travailler.")
+    variants = {str(v.get("id")): v for v in rg.load_ai_variants(ctx["eval_dir"]) if v.get("valid")}
+    plan_groups = []
+    for g in groups:
+        plan_groups.append(
+            {
+                "id": g["id"],
+                "name": g["name"],
+                "kind": g["kind"],
+                "skills": _target_skills(raw, list(g.get("skill_ids") or [])),
+                "member_labels": [roster.get(sid, sid) for sid in g.get("student_ids") or []],
+                "extra_blocks": [
+                    variants[vid]["latex"]
+                    for vid in g.get("ai_variant_ids") or []
+                    if vid in variants and isinstance(variants[vid].get("latex"), str)
+                ],
+                "seed": _stable_seed(ctx["storage_scope"], *(g.get("skill_ids") or [])),
+            }
+        )
+    return {
+        "base_dir": str(Path(base_dir).resolve()),
+        "eval_dir": str(ctx["eval_dir"]),
+        "classe": ctx["classe"],
+        "subject": ctx["subject"] or "",
+        "level": raw.get("level") or "",
+        "scope_label": _scope_label(ctx),
+        "nb_questions": nb_questions,
+        "answer_format": answer_format,
+        "exclude_qids": list(raw.get("seen_qids") or []),
+        "groups": plan_groups,
+    }
+
+
+def run_remediation_lot_job(reporter: Any, plan: dict[str, Any]) -> dict[str, Any]:
+    """Tâche de fond : compile le lot (fiches + corrigés par groupe, récapitulatif, ZIP)."""
+    from core.remediation_generator import generate_remediation_lot
+
+    try:
+        manifest = generate_remediation_lot(
+            plan["base_dir"],
+            plan["eval_dir"],
+            plan["classe"],
+            plan["subject"],
+            plan["groups"],
+            nb_questions=plan["nb_questions"],
+            answer_format=plan["answer_format"],
+            level=plan["level"],
+            exclude_qids=plan["exclude_qids"],
+            scope_label=plan["scope_label"],
+            reporter=reporter,
+        )
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        logger.warning("[Suivi web] Lot de remédiation impossible : %s", exc)
+        first_line = (str(exc).strip().splitlines() or [""])[0][:200]
+        raise TrackingGenerationError(f"Échec de la génération du lot. {first_line}".strip()) from exc
+    from urllib.parse import quote
+
+    base_url = f"/api/suivi/classes/{quote(plan['classe'], safe='')}/remediation/lots/{manifest['lot_id']}"
+    groups = []
+    for g in manifest.get("groups", []):
+        files = g.get("files") or {}
+        groups.append(
+            {
+                "id": g.get("id"),
+                "name": g.get("name"),
+                "count": g.get("count", 0),
+                "warning": g.get("warning") or g.get("error") or "",
+                "fiche_url": f"{base_url}/{files['fiche']}" if files.get("fiche") else "",
+                "corrige_url": f"{base_url}/{files['corrige']}" if files.get("corrige") else "",
+            }
+        )
+    return {
+        "lot_id": manifest["lot_id"],
+        "groups": groups,
+        "recap_url": f"{base_url}/{manifest['recap']}",
+        "zip_url": f"{base_url}/{manifest['zip']}",
+    }
+
+
+def resolve_lot_file(base_dir: Path, classe: str, lot_id: str, filename: str) -> Path:
+    """Fichier d'un lot de remédiation (PDF ou ZIP), confiné au dossier de la classe."""
+    clean_class = _validate_token(classe, "Classe")
+    if not _LOT_ID_RE.fullmatch(lot_id or "") or not _LOT_FILE_RE.fullmatch(filename or ""):
+        raise TrackingNotFoundError("Fichier de lot introuvable.")
+    root = _evals_root(base_dir)
+    class_dir = (root / clean_class).resolve()
+    if not class_dir.is_relative_to(root) or not class_dir.is_dir():
+        raise TrackingNotFoundError(f"Classe introuvable : {clean_class}.")
+    for cand in class_dir.glob(f"*/exports/remediation/{lot_id}/{filename}"):
+        resolved = cand.resolve()
+        if resolved.is_relative_to(class_dir) and resolved.is_file():
+            return resolved
+    raise TrackingNotFoundError("Fichier de lot introuvable.")
+
+
+# --------------------------------------------------------------------------- variantes IA (option explicite)
+
+
+def check_ai_variant_request(
+    base_dir: Path,
+    privacy_state: Any,
+    classe: str,
+    subject: str | None,
+    eval_name: str | None,
+    qid: str,
+    count: int = 2,
+    engine: str = "ollama",
+    consent: bool = False,
+) -> dict[str, Any]:
+    """Contrôles synchrones avant génération IA : moteur, verrou local, confirmation RGPD, question."""
+    from web.services.conception_service import AI_ENGINES, AI_REMOTE_ENGINES
+
+    eng = str(engine or "").strip().lower()
+    if eng not in AI_ENGINES:
+        raise TrackingError("Moteur d'IA inconnu.")
+    if eng in AI_REMOTE_ENGINES:
+        if privacy_state is not None and privacy_state.local_only:
+            raise TrackingForbiddenError(
+                "Mode « local uniquement » actif : moteur d'IA distant refusé (RGPD). Utilisez Ollama local."
+            )
+        if not consent:
+            raise TrackingError(
+                "Confirmation requise : l'énoncé de la question sera envoyé à un service d'IA en ligne "
+                "(aucune donnée d'élève)."
+            )
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= AI_VARIANT_MAX:
+        raise TrackingError(f"Nombre de variantes invalide (1 à {AI_VARIANT_MAX}).")
+    clean_qid = (qid or "").strip()
+    if not _QID_RE.fullmatch(clean_qid):
+        raise TrackingError("Question invalide.")
+    ctx = _scope_data(base_dir, classe, subject, eval_name)
+    raw = ctx["raw"]
+    from core.short_mosaic_helpers import normalize_skill_id
+
+    norm = normalize_skill_id(clean_qid) or clean_qid
+    if norm not in set(raw.get("seen_qids") or []):
+        raise TrackingNotFoundError("Question inconnue pour cette évaluation.")
+    skill = next((sk for sk in raw.get("skills", []) if norm in {normalize_skill_id(q) for q in sk.get("qids") or []}), None)
+    return {
+        "engine": eng,
+        "qid": clean_qid,
+        "count": count,
+        "eval_dir": str(ctx["eval_dir"]),
+        "available": [ev["name"] for ev in reversed(raw.get("available_evaluations") or [])],
+        "classe": ctx["classe"],
+        # Statistiques agrégées de classe uniquement (aucun nom ni identifiant d'élève)
+        "stats": {"rate": skill["rate"], "attempts": skill["attempts"], "skill_label": skill.get("label", "")}
+        if skill
+        else {},
+        "skill_id": skill["skill_id"] if skill else "",
+    }
+
+
+def _eval_dir_with_question(base_dir: Path, classe: str, names: list[str], qid: str) -> Path | None:
+    """Premier dossier d'évaluation (le plus récent d'abord) dont ``source.tex`` contient ``qid``."""
+    root = _evals_root(base_dir)
+    from core.short_mosaic_helpers import normalize_skill_id
+
+    base_qid = normalize_skill_id(qid) or qid
+    for name in names:
+        cand = (root / classe / name).resolve()
+        if not cand.is_relative_to(root):
+            continue
+        src = cand / "source.tex"
+        try:
+            text = src.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if f"{{{qid}}}" in text or f"{{{base_qid}}}" in text or f"{{{base_qid}-A}}" in text:
+            return cand
+    return None
+
+
+def run_ai_variant_job(
+    reporter: Any,
+    base_dir: Path,
+    privacy_state: Any,
+    request: dict[str, Any],
+    answer_format: str | None = None,
+) -> dict[str, Any]:
+    """Tâche de fond : génère des variantes IA d'une question ratée et les enregistre (sans donnée élève)."""
+    import uuid
+    from datetime import datetime
+
+    from core import ai_service
+    from core import remediation_groups as rg
+    from core.latex_engine import latex_to_plain_display
+    from web.services.conception_service import AI_REMOTE_ENGINES
+
+    eng = request["engine"]
+    source_dir = _eval_dir_with_question(base_dir, request["classe"], request["available"], request["qid"])
+    if source_dir is None:
+        raise TrackingNotFoundError("Énoncé de la question introuvable (source.tex absent).")
+    reporter.update(5, "Préparation de la demande (énoncé seul, sans donnée élève)…")
+    if eng in AI_REMOTE_ENGINES and privacy_state is not None:
+        try:
+            privacy_state.record_call(eng, "Suivi · variantes de remédiation")
+        except RuntimeError as exc:
+            raise TrackingForbiddenError(str(exc)) from exc
+    reporter.update(20, "Génération IA en cours…")
+    try:
+        result = ai_service.generate_similar_questions(
+            str(Path(base_dir).resolve()),
+            str(source_dir),
+            request["qid"],
+            count=request["count"],
+            engine=eng,
+            question_format=answer_format,
+            stats=request.get("stats") or None,
+            on_status_callback=lambda message: reporter.log(str(message)),
+        )
+    except ValueError as exc:
+        raise TrackingError(str(exc)) from exc
+    except Exception as exc:  # moteur indisponible, quota, délai…
+        logger.warning("[Suivi web] Variantes IA impossibles : %s", exc)
+        first_line = (str(exc).strip().splitlines() or [""])[0][:200]
+        raise TrackingGenerationError(f"Échec de la génération IA. {first_line}".strip()) from exc
+    reporter.update(90, "Enregistrement des variantes…")
+    now = datetime.now().isoformat(timespec="seconds")
+    stored = []
+    for card in result.get("cards") or []:
+        preview = re.sub(r"\s+", " ", str(latex_to_plain_display(card.get("statement", "")))).strip()[:200]
+        stored.append(
+            {
+                "id": f"v-{uuid.uuid4().hex[:10]}",
+                "source_qid": result.get("source_qid") or request["qid"],
+                "skill_id": request.get("skill_id", ""),
+                "latex": card.get("raw_latex", ""),
+                "preview": preview,
+                "valid": bool(card.get("valid")),
+                "error": card.get("error") or "",
+                "engine": str(result.get("engine") or eng)[:80],
+                "format": result.get("format") or "",
+                "created_at": now,
+            }
+        )
+    if stored:
+        rg.append_ai_variants(request["eval_dir"], stored)
+    return {
+        "engine": str(result.get("engine") or eng)[:80],
+        "variants": [
+            {k: v[k] for k in ("id", "source_qid", "skill_id", "preview", "valid", "error")} for v in stored
+        ],
+    }

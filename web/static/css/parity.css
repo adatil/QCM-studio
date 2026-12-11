@@ -460,3 +460,113 @@
   font-size: 0.82rem;
 }
 
+
+/* --- Suivi : groupes de besoins (remédiation différenciée) ----------------- */
+
+.btn--xs {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.input--xs {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.78rem;
+  max-width: 14rem;
+}
+
+.groups-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.groups-bar__spacer {
+  flex: 1 1 auto;
+}
+
+.groups-legend {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  border-left-width: 4px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface, transparent);
+}
+
+.group-card--need { border-left-color: var(--ko, #b42318); }
+.group-card--fragile { border-left-color: var(--partial, #b54708); }
+.group-card--deepening { border-left-color: var(--ok, #067647); }
+.group-card--catchup { border-left-color: var(--empty, #667085); }
+.group-card--custom { border-left-color: var(--accent, #3e63dd); }
+
+.group-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.group-card__name {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
+.group-card__details summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.group-card__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  margin-top: 0.35rem;
+}
+
+.group-card__members,
+.group-card__variants,
+.group-card__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.group-card__preview {
+  padding-left: 1.2rem;
+  list-style: decimal;
+}
+
+.group-card__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.group-card__member > span:first-child {
+  flex: 1 1 8rem;
+}
+
+.groups-ai > summary {
+  cursor: pointer;
+}

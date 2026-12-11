@@ -325,19 +325,62 @@ def export_class_tracking_csv(tracking_data, output_csv_path):
     return output_csv_path
 
 
-def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
+# Portée d'agrégation des compétences : cumul de toutes les évaluations ou dernière évaluation
+EVAL_SCOPE_ALL = "all"
+EVAL_SCOPE_LATEST = "latest"
+
+
+def _chrono_key(ev):
+    return (ev.get("date") or "", ev.get("created_at") or "", ev.get("name") or "")
+
+
+def list_scored_evaluations(base_dir, classe, subject_filter=None):
+    """Évaluations corrigées (scores disponibles) d'une classe, triées chronologiquement.
+
+    Retourne une liste de couples ``(evaluation, store)`` où ``store`` est le résultat de
+    :func:`core.session_store.load_scores` (``all_scores`` non vide).
+    """
+    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
+    if subject_filter and subject_filter != "Toutes":
+        all_evals = [e for e in all_evals if e.get("subject") == subject_filter]
+    all_evals.sort(key=_chrono_key)
+    out = []
+    for ev in all_evals:
+        store = load_scores(ev["dir"])
+        if store and isinstance(store.get("all_scores"), dict) and store["all_scores"]:
+            out.append((ev, store))
+    return out
+
+
+def collect_class_skills_tracking(base_dir, classe, subject_filter=None, eval_name=None):
     """
     Agrège les réussites par compétence (normalize_skill_id) pour toute une classe
     à travers ses évaluations corrigées (pour heatmap élèves × compétences et remédiation).
+
+    ``eval_name`` : ``None`` / ``"all"`` → cumul de toutes les évaluations (historique),
+    ``"latest"`` → dernière évaluation corrigée, sinon nom de dossier d'une évaluation précise.
     """
     import json
 
-    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
-    if subject_filter and subject_filter != "Toutes":
-        target_evals = [e for e in all_evals if e.get("subject") == subject_filter]
+    from core.short_mosaic_helpers import normalize_skill_id
+
+    scored = list_scored_evaluations(base_dir, classe, subject_filter=subject_filter)
+    available = [
+        {
+            "name": ev["name"],
+            "date": ev.get("date") or "",
+            "subject": ev.get("subject") or "",
+            "level": str((ev.get("meta") or {}).get("level") or ""),
+        }
+        for ev, _store in scored
+    ]
+    scope = (eval_name or EVAL_SCOPE_ALL).strip() or EVAL_SCOPE_ALL
+    if scope == EVAL_SCOPE_ALL:
+        target = scored
+    elif scope == EVAL_SCOPE_LATEST:
+        target = scored[-1:]
     else:
-        target_evals = all_evals
-    target_evals.sort(key=lambda e: (e.get("date") or "", e.get("created_at") or "", e.get("name") or ""))
+        target = [(ev, st) for ev, st in scored if ev["name"] == scope]
 
     roster = {}
     class_csv = os.path.join(base_dir, "data", "classes", f"{classe}.csv")
@@ -352,15 +395,17 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
     skill_meta = {}
     # (sid, skill_id) -> [pts, max_pts]
     student_skill = {}
+    # sid -> {"seen": set, "missed": set}
+    student_qids = {}
     latest_eval_dir = None
+    level = ""
 
-    for ev in target_evals:
+    for ev, store in target:
         paths = ev["paths"]
-        # scores.json en priorité ; repli session.json / ancien .pkl sans charger d'images
-        store = load_scores(ev["dir"])
-        if not store:
-            continue
         latest_eval_dir = ev["dir"]
+        ev_level = str((ev.get("meta") or {}).get("level") or "")
+        if ev_level:
+            level = ev_level
 
         ak = {}
         ak_path = paths.get("answer_key", "")
@@ -375,11 +420,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
             for st in _load_students(paths["students"]):
                 roster.setdefault(st["id"], f"{st['nom']} {st['prenom']}".strip())
 
-        all_scores = store.get("all_scores")
-        if not isinstance(all_scores, dict):
-            continue
-
-        for sc in all_scores.values():
+        for sc in store["all_scores"].values():
             sid = str(sc.get("student_id") or "").strip()
             if not sid or sid.upper() == "UNMATCHED" or sid.upper().startswith("ANON"):
                 continue
@@ -404,6 +445,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
                     "theme": theme_hint or sk_info.theme,
                     "subject": ev.get("subject", ""),
                     "qids": set(),
+                    "missed_qids": set(),
                 })
                 sm["pts"] += pts
                 sm["max"] += mx
@@ -416,6 +458,13 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
                 acc[0] += pts
                 acc[1] += mx
 
+                sq = student_qids.setdefault(sid, {"seen": set(), "missed": set()})
+                base_qid = normalize_skill_id(qid) or qid
+                sq["seen"].add(base_qid)
+                if pts < mx:
+                    sq["missed"].add(base_qid)
+                    sm["missed_qids"].add(base_qid)
+
     skills_list = []
     for sm in skill_meta.values():
         rate = round((sm["pts"] / sm["max"]) * 100.0, 1) if sm["max"] > 0 else 0.0
@@ -427,6 +476,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
             "theme": sm["theme"],
             "subject": sm["subject"],
             "qids": sorted(sm["qids"]),
+            "missed_qids": sorted(sm["missed_qids"]),
         })
     # Tri des compétences les plus fragiles en premier
     skills_list.sort(key=lambda x: (x["rate"], x["skill_id"]))
@@ -441,17 +491,39 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None):
     import numpy as np
 
     matrix = np.full((len(active_sids), len(skills_list)), np.nan, dtype=float)
+    student_rates = {}
     for r_idx, sid in enumerate(active_sids):
+        rates = student_rates.setdefault(sid, {})
         for c_idx, sk in enumerate(skills_list):
             acc = student_skill.get((sid, sk["skill_id"]))
             if acc and acc[1] > 0:
-                matrix[r_idx, c_idx] = round((acc[0] / acc[1]) * 100.0, 1)
+                val = round((acc[0] / acc[1]) * 100.0, 1)
+                matrix[r_idx, c_idx] = val
+                rates[sk["skill_id"]] = val
+
+    seen_qids = sorted({q for sq in student_qids.values() for q in sq["seen"]})
+    active_set = set(active_sids)
+    absent_ids = sorted((sid for sid in roster if sid not in active_set), key=lambda s: roster.get(s, s).lower())
 
     return {
         "classe": classe,
+        "scope": scope,
+        "level": level,
+        "evaluations": [
+            {"name": ev["name"], "date": ev.get("date") or "", "subject": ev.get("subject") or ""}
+            for ev, _st in target
+        ],
+        "available_evaluations": available,
         "skills": skills_list,
         "student_ids": active_sids,
         "student_labels": student_labels,
+        "student_rates": student_rates,
+        "student_qids": {
+            sid: {"seen": sorted(v["seen"]), "missed": sorted(v["missed"])} for sid, v in student_qids.items()
+        },
+        "seen_qids": seen_qids,
+        "roster": dict(roster),
+        "absent_ids": absent_ids,
         "matrix": matrix,
         "weakest_skills": skills_list[:4],
         "latest_eval_dir": latest_eval_dir,

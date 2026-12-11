@@ -14,7 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from web.services import tracking_service as svc
-from web.services.tracking_service import TrackingError, TrackingGenerationError, TrackingNotFoundError
+from web.services.tracking_service import (
+    TrackingError,
+    TrackingForbiddenError,
+    TrackingGenerationError,
+    TrackingNotFoundError,
+)
 
 router = APIRouter(tags=["suivi"])
 
@@ -31,6 +36,57 @@ class RemediationRequest(BaseModel):
     answer_format: Literal["short", "qcm"] = "short"
 
 
+class GroupModel(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=80)
+    kind: str = Field(default="custom", max_length=20)
+    skill_ids: list[str] = Field(default_factory=list, max_length=12)
+    student_ids: list[str] = Field(default_factory=list, max_length=200)
+    ai_variant_ids: list[str] = Field(default_factory=list, max_length=20)
+
+
+class GroupsSaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+    groups: list[GroupModel] = Field(max_length=12)
+
+
+class GroupPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+    skill_ids: list[str] = Field(min_length=1, max_length=svc.MAX_REMEDIATION_SKILLS)
+    nb_questions: int = Field(default=6, ge=1, le=30)
+    answer_format: Literal["short", "qcm"] = "short"
+
+
+class LotRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+    nb_questions: int = Field(default=6, ge=1, le=30)
+    answer_format: Literal["short", "qcm"] = "short"
+    group_ids: list[str] | None = Field(default=None, max_length=12)
+
+
+class AIVariantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(default=None, max_length=80)
+    eval: str | None = Field(default=None, max_length=81)
+    qid: str = Field(min_length=1, max_length=120)
+    count: int = Field(default=2, ge=1, le=svc.AI_VARIANT_MAX)
+    engine: str = Field(default="ollama", max_length=20)
+    consent: bool = False
+    answer_format: Literal["short", "qcm"] | None = None
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -40,6 +96,8 @@ async def _call[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         return await run_in_threadpool(func, *args, **kwargs)
     except TrackingNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except TrackingForbiddenError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except TrackingGenerationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except TrackingError as exc:
@@ -47,13 +105,17 @@ async def _call[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
 
 
 async def _parse_remediation(request: Request) -> RemediationRequest:
+    return await _parse_body(request, RemediationRequest)
+
+
+async def _parse_body[M: BaseModel](request: Request, model: type[M]) -> M:
     """Validation explicite : toute entrée invalide renvoie 400."""
     try:
         data = await request.json()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Corps JSON invalide.") from exc
     try:
-        return RemediationRequest.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as exc:
         details = "; ".join(
             f"{'.'.join(str(p) for p in err['loc']) or 'corps'} : {err['msg']}" for err in exc.errors()
@@ -155,3 +217,111 @@ async def api_download_remediation(request: Request, classe: str, corrige: bool 
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{path.name}"', "Cache-Control": NO_STORE},
     )
+
+
+# --------------------------------------------------------------------------- groupes de besoins
+
+
+@router.get("/api/suivi/classes/{classe}/remediation/groupes")
+async def api_remediation_groups(
+    request: Request,
+    classe: str,
+    subject: str | None = None,
+    eval: str | None = None,  # noqa: A002 - nom du paramètre d'URL
+) -> JSONResponse:
+    data = await _call(svc.get_remediation_groups, _base_dir(request), classe, subject, eval)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.put("/api/suivi/classes/{classe}/remediation/groupes")
+async def api_save_remediation_groups(request: Request, classe: str) -> JSONResponse:
+    payload = await _parse_body(request, GroupsSaveRequest)
+    groups = [g.model_dump() for g in payload.groups]
+    data = await _call(svc.save_remediation_groups, _base_dir(request), classe, payload.subject, payload.eval, groups)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.delete("/api/suivi/classes/{classe}/remediation/groupes")
+async def api_reset_remediation_groups(
+    request: Request,
+    classe: str,
+    subject: str | None = None,
+    eval: str | None = None,  # noqa: A002 - nom du paramètre d'URL
+) -> JSONResponse:
+    data = await _call(svc.reset_remediation_groups, _base_dir(request), classe, subject, eval)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/suivi/classes/{classe}/remediation/apercu")
+async def api_remediation_preview(request: Request, classe: str) -> JSONResponse:
+    payload = await _parse_body(request, GroupPreviewRequest)
+    data = await _call(
+        svc.preview_group_exercises,
+        _base_dir(request),
+        classe,
+        payload.subject,
+        payload.eval,
+        payload.skill_ids,
+        payload.nb_questions,
+        payload.answer_format,
+    )
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/api/suivi/classes/{classe}/remediation/lot", status_code=202)
+async def api_remediation_lot(request: Request, classe: str) -> JSONResponse:
+    payload = await _parse_body(request, LotRequest)
+    plan = await _call(
+        svc.prepare_remediation_lot,
+        _base_dir(request),
+        classe,
+        payload.subject,
+        payload.eval,
+        payload.nb_questions,
+        payload.answer_format,
+        payload.group_ids,
+    )
+    job_id = request.app.state.job_manager.submit(
+        svc.run_remediation_lot_job, plan, label=f"Lot de remédiation · {plan['classe']}"
+    )
+    return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})
+
+
+@router.get("/api/suivi/classes/{classe}/remediation/lots/{lot_id}/{filename}")
+async def api_remediation_lot_file(request: Request, classe: str, lot_id: str, filename: str) -> FileResponse:
+    path = await _call(svc.resolve_lot_file, _base_dir(request), classe, lot_id, filename)
+    is_zip = path.suffix == ".zip"
+    disposition = "attachment" if is_zip else "inline"
+    return FileResponse(
+        path,
+        media_type="application/zip" if is_zip else "application/pdf",
+        headers={"Content-Disposition": f'{disposition}; filename="{path.name}"', "Cache-Control": NO_STORE},
+    )
+
+
+@router.post("/api/suivi/classes/{classe}/remediation/ia", status_code=202)
+async def api_remediation_ai_variant(request: Request, classe: str) -> JSONResponse:
+    """Variantes IA d'une question ratée : déclenchement explicite, énoncé seul (aucune donnée élève)."""
+    payload = await _parse_body(request, AIVariantRequest)
+    privacy_state = request.app.state.privacy_state
+    checked = await _call(
+        svc.check_ai_variant_request,
+        _base_dir(request),
+        privacy_state,
+        classe,
+        payload.subject,
+        payload.eval,
+        payload.qid,
+        payload.count,
+        payload.engine,
+        payload.consent,
+    )
+    job_id = request.app.state.job_manager.submit(
+        svc.run_ai_variant_job,
+        _base_dir(request),
+        privacy_state,
+        checked,
+        payload.answer_format,
+        label=f"Variantes IA · {payload.qid}",
+    )
+    return JSONResponse({"job_id": job_id}, status_code=202, headers={"Cache-Control": NO_STORE})

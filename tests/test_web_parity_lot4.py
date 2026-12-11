@@ -184,7 +184,8 @@ def test_new_endpoints_require_token(env) -> None:
     ("page", "markers"),
     [
         ("/correction", ("Doutes QCM", "Associer noms", "Absents", "/static/css/parity.css")),
-        ("/suivi", ("Générer fiche de remédiation", "/static/css/parity.css")),
+        ("/suivi", ("Générer fiche de remédiation", "/static/css/parity.css", "Groupes de besoins",
+                    "Générer le lot PDF", "Variantes IA")),
     ],
 )
 def test_pages_strict_csp(env, page: str, markers: tuple[str, ...]) -> None:
@@ -592,3 +593,18 @@ def test_remediation_generation_failure_returns_422(remediation_env, monkeypatch
     )
     assert r.status_code == 422
     assert "questions compatibles" in r.json()["detail"]
+
+
+def test_remediation_groups_and_lot_require_token(env) -> None:
+    client = env["client"]
+    assert client.get("/api/suivi/classes/2nde/remediation/groupes").status_code == 403
+    assert client.get("/api/suivi/classes/2nde/remediation/lots/lot-20261204-100000-abcdef/lot.zip").status_code == 403
+    for suffix, body in (("/lot", {}), ("/apercu", {"skill_ids": ["x"]}), ("/ia", {"qid": "q2"})):
+        assert client.post(f"/api/suivi/classes/2nde/remediation{suffix}", json=body).status_code == 403
+
+
+def test_remediation_lot_unknown_file_is_404(env) -> None:
+    r = env["client"].get(
+        "/api/suivi/classes/2nde/remediation/lots/lot-20261204-100000-abcdef/lot.zip", headers=env["headers"]
+    )
+    assert r.status_code == 404

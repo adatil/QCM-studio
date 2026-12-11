@@ -1,0 +1,642 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Remédiation différenciée : sélection d'exercices, groupes de besoins, lot PDF et option IA.
+
+Tout se passe dans ``tmp_path`` (banque, évaluations et classes factices) ; les compilations
+LaTeX et les appels d'IA sont remplacés par des doubles de test.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+import zipfile
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pytest
+from fastapi.testclient import TestClient
+
+from core import remediation_generator as rgen
+from core import remediation_groups as rg
+from core.session_store import save_session
+from core.student_tracker import collect_class_skills_tracking
+from web.app import create_app
+
+TOKEN = "test-remediation-groups"
+CLASSE = "1NSI"
+FAKE_PDF = b"%PDF-1.4\n% faux PDF\n%%EOF\n"
+ROSTER = "id,nom,prenom\n1,DUPONT,Alice\n2,MARTIN,Bruno\n3,CURIE,Chloe\n4,BERNARD,David\n"
+
+
+def _q(qid: str, body: str, skill: str = "") -> str:
+    tag = f"    % skill: {skill}\n" if skill else ""
+    return (
+        "\\element{THEME}{\n"
+        f"  \\begin{{question}}{{{qid}}}\n{tag}    {body}\n"
+        "    \\begin{choices}\n      \\correctchoice{A}\n      \\wrongchoice{B}\n    \\end{choices}\n"
+        "  \\end{question}}\n"
+    )
+
+
+def _write_theme(path: Path, theme: str, blocks: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(b.replace("THEME", theme) for b in blocks), encoding="utf-8")
+
+
+def _build_bank(base: Path) -> Path:
+    bank = base / "banque"
+    _write_theme(
+        bank / "1ere" / "nsi" / "nsi-dict.tex",
+        "nsi-dict",
+        [
+            _q("nsi-dict-01", "Accès à une clé.", "Dictionnaires"),
+            _q("nsi-dict-02", "Ajout d'une clé.", "Dictionnaires"),
+            _q("nsi-dict-03", "Parcours des clés.", "Dictionnaires"),
+            _q("nsi-dict-04", "Que renvoie ce code ? \\codeSNT{nsi-dict-21}", "Dictionnaires"),
+        ],
+    )
+    _write_theme(
+        bank / "1ere" / "nsi" / "nsi-listes.tex",
+        "nsi-listes",
+        [
+            _q("nsi-list-01", "Indice d'un élément.", "Listes"),
+            _q("nsi-list-02", "Longueur d'une liste.", "Listes"),
+            _q("nsi-list-03", "Ajout en fin de liste.", "Listes"),
+        ],
+    )
+    (bank / "1ere" / "nsi" / "snippets").mkdir(parents=True, exist_ok=True)
+    (bank / "1ere" / "nsi" / "snippets" / "nsi-dict-21.py").write_text("d = {'a': 1}\nprint(d['a'])\n", encoding="utf-8")
+    # Même tag en SNT 2nde : ne doit JAMAIS être mélangé à une remédiation de 1ère NSI
+    _write_theme(
+        bank / "2nde" / "snt" / "snt-python.tex",
+        "snt-python",
+        [_q(f"snt-py-0{i}", f"Question SNT {i}.", "Dictionnaires") for i in range(1, 4)],
+    )
+    rgen.clear_bank_cache()
+    return bank
+
+
+def _scores(spec: dict[str, dict[str, float]]) -> dict[str, Any]:
+    out = {}
+    for sid, questions in spec.items():
+        out[sid] = {
+            "student_id": sid,
+            "score": sum(questions.values()),
+            "max_score": float(len(questions)),
+            "questions": {qid: {"points": pts, "max": 1.0} for qid, pts in questions.items()},
+        }
+    return out
+
+
+def _build_evaluations(base: Path) -> dict[str, Path]:
+    classes_dir = base / "data" / "classes"
+    classes_dir.mkdir(parents=True, exist_ok=True)
+    (classes_dir / f"{CLASSE}.csv").write_text(ROSTER, encoding="utf-8")
+    specs = [
+        (
+            "2026-11-10_ds1",
+            "2026-11-10",
+            _scores(
+                {
+                    "1": {"nsi-dict-01": 1.0, "nsi-list-01": 1.0},
+                    "2": {"nsi-dict-01": 0.0, "nsi-list-01": 1.0},
+                    "3": {"nsi-dict-01": 1.0, "nsi-list-01": 1.0},
+                    "4": {"nsi-dict-01": 0.0, "nsi-list-01": 0.0},
+                }
+            ),
+        ),
+        (
+            "2026-12-01_ds2",
+            "2026-12-01",
+            _scores(
+                {
+                    "1": {"nsi-dict-02": 1.0, "nsi-list-02-A": 1.0},
+                    "2": {"nsi-dict-02": 0.0, "nsi-list-02-A": 1.0},
+                    "3": {"nsi-dict-02": 1.0, "nsi-list-02-A": 0.5},
+                }
+            ),
+        ),
+    ]
+    dirs = {}
+    for folder, date_str, scores in specs:
+        ev_dir = base / "evaluations" / CLASSE / folder
+        ev_dir.mkdir(parents=True, exist_ok=True)
+        (ev_dir / "meta.json").write_text(
+            json.dumps({"classe": CLASSE, "subject": "nsi", "level": "1ere", "date": date_str}), encoding="utf-8"
+        )
+        (ev_dir / "students.csv").write_text(ROSTER, encoding="utf-8")
+        qids = sorted({q for sc in scores.values() for q in sc["questions"]})
+        (ev_dir / "source.tex").write_text(
+            "\\def\\shortanswermode{0}\n"
+            + "".join(
+                _q(q, f"Énoncé de {q} avec $x = 2$.").replace("THEME", "nsi-dict" if "dict" in q else "nsi-listes")
+                for q in qids
+            ),
+            encoding="utf-8",
+        )
+        save_session(str(ev_dir), {"scan_results": {}, "all_scores": scores, "answer_key": {}}, prune=True)
+        dirs[folder] = ev_dir
+    return dirs
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> dict[str, Any]:
+    bank = _build_bank(tmp_path)
+    evals = _build_evaluations(tmp_path)
+    return {"base": tmp_path, "bank": bank, "evals": evals}
+
+
+DICT = "skill-dictionnaires"
+LISTES = "skill-listes"
+
+
+# --------------------------------------------------------------------------- sélection d'exercices
+
+
+def test_level_and_subject_filter_never_mix_levels(workspace) -> None:
+    items = rgen._select_remediation_items(
+        str(workspace["base"]),
+        [{"skill_id": DICT, "theme": "nsi-dict"}],
+        nb_questions=10,
+        subject="nsi",
+        level="1ere",
+        seed=1,
+    )
+    qids = {it["qid"] for it in items}
+    assert qids and all(q.startswith("nsi-dict-") for q in qids)
+    # Sans filtre de niveau l'ancien comportement mélangeait 2nde SNT et 1ère NSI
+    items_snt = rgen._select_remediation_items(
+        str(workspace["base"]), [{"skill_id": DICT}], nb_questions=10, subject="snt", level="2nde", seed=1
+    )
+    assert {it["qid"] for it in items_snt} == {"snt-py-01", "snt-py-02", "snt-py-03"}
+
+
+def test_seen_questions_are_excluded(workspace) -> None:
+    items = rgen._select_remediation_items(
+        str(workspace["base"]),
+        [{"skill_id": DICT, "theme": "nsi-dict", "qids": ["nsi-dict-02"]}],
+        nb_questions=10,
+        subject="nsi",
+        level="1ere",
+        exclude_qids=["nsi-dict-01", "nsi-dict-02-A"],
+        seed=3,
+    )
+    qids = [it["qid"] for it in items]
+    assert "nsi-dict-01" not in qids and "nsi-dict-02" not in qids
+    assert sorted(qids) == ["nsi-dict-03", "nsi-dict-04"]
+
+
+def test_nsi_snippet_gets_absolute_snippetpath(workspace) -> None:
+    items = rgen._select_remediation_items(
+        str(workspace["base"]),
+        [{"skill_id": DICT, "theme": "nsi-dict"}],
+        nb_questions=10,
+        subject="nsi",
+        level="1ere",
+        seed=2,
+    )
+    by_qid = {it["qid"]: it for it in items}
+    snippet_dir = str(workspace["bank"] / "1ere" / "nsi" / "snippets").replace("\\", "/")
+    assert by_qid["nsi-dict-04"]["block"].startswith(f"\\renewcommand{{\\snippetpath}}{{{snippet_dir}}}")
+    assert "\\renewcommand" not in by_qid["nsi-dict-03"]["block"]
+    assert "[code]" in by_qid["nsi-dict-04"]["preview"]
+
+
+def test_repetitions_limited_per_skill(workspace) -> None:
+    items = rgen._select_remediation_items(
+        str(workspace["base"]),
+        [{"skill_id": DICT, "theme": "nsi-dict"}, {"skill_id": LISTES, "theme": "nsi-listes"}],
+        nb_questions=4,
+        subject="nsi",
+        level="1ere",
+        seed=5,
+    )
+    counts: dict[str, int] = {}
+    for it in items:
+        counts[it["skill_id"]] = counts.get(it["skill_id"], 0) + 1
+    assert counts == {DICT: 2, LISTES: 2}
+
+
+def test_dynamic_generators_respect_level_and_subject() -> None:
+    assert rgen._dynamic_templates("1ere", "nsi") == []
+    assert rgen._dynamic_templates("2nde", "snt") == []
+    maths = rgen._dynamic_templates("2nde", "maths")
+    assert maths and all("2nde" in t.levels and t.subject == "automatismes" for t in maths)
+    assert rgen._dynamic_templates("Terminale", "maths") == []
+    tpl = maths[0]
+    assert rgen._template_allowed(tpl, "2nde", "maths") is True
+    assert rgen._template_allowed(tpl, "Terminale", "maths") is False
+    assert rgen._template_allowed(tpl, "2nde", "nsi") is False
+
+
+def test_escape_tex_handles_specials() -> None:
+    out = rgen._escape_tex("Taux → CM & 50% {x}_1 #2 ≤")
+    assert r"$\rightarrow$" in out and r"\&" in out and r"\%" in out
+    assert r"\{x\}" in out and r"\_" in out and r"\#" in out and r"$\leq$" in out
+
+
+def test_bank_index_cache_invalidated_on_change(workspace) -> None:
+    root = str(workspace["bank"])
+    first = rgen._index_bank(root)
+    assert rgen._index_bank(root) is first  # cache
+    path = workspace["bank"] / "1ere" / "nsi" / "nsi-listes.tex"
+    path.write_text(path.read_text(encoding="utf-8") + _q("nsi-list-09", "Nouvelle.", "Listes").replace("THEME", "nsi-listes"),
+                    encoding="utf-8")
+    second = rgen._index_bank(root)
+    assert second is not first
+    assert "nsi-list-09" in {e["qid"] for e in second}
+
+
+def _fake_compile(calls: list[list[str]]):
+    def fake_run(cmd, cwd, timeout=None, env=None):
+        calls.append(list(cmd))
+        stem = Path(cmd[-1]).stem
+        (Path(cwd) / f"{stem}.pdf").write_bytes(FAKE_PDF)
+        return 0, "", ""
+
+    return fake_run
+
+
+def test_sheet_compilation_hardened_and_unique_names(workspace, monkeypatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _fake_compile(calls))
+    eval_dir = workspace["evals"]["2026-12-01_ds2"]
+    args = (str(workspace["base"]), str(eval_dir), CLASSE, "nsi", [{"skill_id": DICT, "theme": "nsi-dict"}])
+    r1 = rgen.generate_remediation_sheet(*args, nb_questions=2)
+    r2 = rgen.generate_remediation_sheet(*args, nb_questions=2)
+    assert r1["pdf"] != r2["pdf"]
+    assert Path(r1["pdf"]).is_file() and Path(r1["corrige_pdf"]).name.endswith("_corrige.pdf")
+    assert all("-no-shell-escape" in c and "-halt-on-error" in c for c in calls)
+
+
+def test_sheet_compilation_error_reported(workspace, monkeypatch) -> None:
+    monkeypatch.setattr("core.compiler.run_latex_compilation", lambda *a, **k: (1, "! Undefined control sequence.", ""))
+    with pytest.raises(RuntimeError, match="Échec compilation"):
+        rgen.generate_remediation_sheet(
+            str(workspace["base"]), str(workspace["evals"]["2026-12-01_ds2"]), CLASSE, "nsi",
+            [{"skill_id": DICT, "theme": "nsi-dict"}], nb_questions=2,
+        )
+
+
+# --------------------------------------------------------------------------- suivi & groupes
+
+
+def test_skills_tracking_latest_scope_level_and_qids(workspace) -> None:
+    base = str(workspace["base"])
+    latest = collect_class_skills_tracking(base, CLASSE, eval_name="latest")
+    assert latest["level"] == "1ere"
+    assert [e["name"] for e in latest["evaluations"]] == ["2026-12-01_ds2"]
+    assert [e["name"] for e in latest["available_evaluations"]] == ["2026-11-10_ds1", "2026-12-01_ds2"]
+    assert latest["seen_qids"] == ["nsi-dict-02", "nsi-list-02"]
+    assert latest["absent_ids"] == ["4"]
+    assert latest["student_qids"]["2"]["missed"] == ["nsi-dict-02"]
+    rates = latest["student_rates"]
+    assert rates["2"][DICT] == 0.0 and rates["3"][LISTES] == 50.0
+    dict_skill = next(s for s in latest["skills"] if s["skill_id"] == DICT)
+    assert dict_skill["missed_qids"] == ["nsi-dict-02"]
+
+    cumul = collect_class_skills_tracking(base, CLASSE)
+    assert cumul["scope"] == "all" and len(cumul["evaluations"]) == 2
+    assert "nsi-dict-01" in cumul["seen_qids"] and cumul["absent_ids"] == []
+
+    one = collect_class_skills_tracking(base, CLASSE, eval_name="2026-11-10_ds1")
+    assert one["seen_qids"] == ["nsi-dict-01", "nsi-list-01"]
+    assert collect_class_skills_tracking(base, CLASSE, eval_name="inexistante")["skills"] == []
+
+
+def test_build_need_groups_thresholds_deepening_and_catchup() -> None:
+    skills = [
+        {"skill_id": "a", "label": "Compétence A", "rate": 30.0},
+        {"skill_id": "b", "label": "Compétence B", "rate": 60.0},
+    ]
+    rates = {
+        "1": {"a": 90.0, "b": 80.0},  # tout acquis
+        "2": {"a": 10.0, "b": 50.0},  # non acquis A
+        "3": {"a": 80.0, "b": 55.0},  # fragile B
+        "4": {"a": 39.9, "b": 30.0},  # non acquis B (le plus faible)
+        "5": {"a": 70.0, "b": 69.9},  # fragile B
+    }
+    groups = rg.build_need_groups(skills, rates, roster_ids=["1", "2", "3", "4", "5", "6"])
+    by_id = {g["id"]: g for g in groups}
+    assert by_id["need-a"]["student_ids"] == ["2"]
+    assert by_id["need-b"]["student_ids"] == ["4"]
+    assert by_id["fragile-b"]["student_ids"] == ["3", "5"]
+    assert by_id["deepening"]["student_ids"] == ["1"]
+    assert by_id["catchup"]["student_ids"] == ["6"]
+    assert by_id["need-a"]["skill_ids"][0] == "a"
+    # Groupes disjoints couvrant tout l'effectif
+    members = [sid for g in groups for sid in g["student_ids"]]
+    assert sorted(members) == ["1", "2", "3", "4", "5", "6"]
+    assert rg.mastery_status(39.9) == "non-acquis"
+    assert rg.mastery_status(40.0) == "fragile"
+    assert rg.mastery_status(70.0) == "acquis"
+    assert rg.mastery_status(None) == "na"
+
+
+def test_build_need_groups_overflow_merges_extra_groups() -> None:
+    skills = [{"skill_id": f"s{i}", "label": f"S{i}", "rate": float(i)} for i in range(5)]
+    rates = {str(i): {f"s{i}": 10.0} for i in range(5)}
+    groups = rg.build_need_groups(skills, rates, max_groups=2)
+    assert [g["id"] for g in groups][-1] == "need-mixed"
+    assert sorted(sid for g in groups for sid in g["student_ids"]) == ["0", "1", "2", "3", "4"]
+
+
+def test_validate_and_persist_groups_ids_only(tmp_path: Path) -> None:
+    known_sk, known_st = {"a", "b"}, {"1", "2"}
+    good = [{"id": "custom-x", "name": "Atelier", "kind": "custom", "skill_ids": ["a"], "student_ids": ["1"]}]
+    clean = rg.validate_groups(good, known_sk, known_st)
+    eval_dir = tmp_path / "ev"
+    path = rg.save_groups(eval_dir, "2026-12-01_ds2", clean)
+    assert Path(path) == eval_dir / "exports" / "remediation" / "groups.json"
+    stored = json.loads(Path(path).read_text(encoding="utf-8"))
+    assert stored["scopes"]["2026-12-01_ds2"]["groups"][0]["student_ids"] == ["1"]
+    assert "DUPONT" not in Path(path).read_text(encoding="utf-8")
+    assert rg.load_saved_groups(eval_dir, "2026-12-01_ds2")[0]["name"] == "Atelier"
+    assert rg.load_saved_groups(eval_dir, "all") is None
+    assert rg.delete_saved_groups(eval_dir, "2026-12-01_ds2") is True
+    assert rg.load_saved_groups(eval_dir, "2026-12-01_ds2") is None
+
+    bad_cases = [
+        [{**good[0], "skill_ids": ["zz"]}],
+        [{**good[0], "student_ids": ["99"]}],
+        [good[0], {**good[0], "id": "custom-y"}],  # élève dans deux groupes
+        [good[0], good[0]],  # ID en double
+        [{**good[0], "id": "Bad_ID"}],
+        [{**good[0], "kind": "pirate"}],
+        [{**good[0], "name": ""}],
+    ]
+    for bad in bad_cases:
+        with pytest.raises(rg.GroupsValidationError):
+            rg.validate_groups(bad, known_sk, known_st)
+
+
+def test_generate_lot_with_fake_compile(workspace, monkeypatch) -> None:
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _fake_compile([]))
+    eval_dir = workspace["evals"]["2026-12-01_ds2"]
+    manifest = rgen.generate_remediation_lot(
+        str(workspace["base"]),
+        str(eval_dir),
+        CLASSE,
+        "nsi",
+        [
+            {"id": "need-dict", "name": "Non acquis — Dictionnaires", "kind": "need",
+             "skills": [{"skill_id": DICT, "theme": "nsi-dict"}], "member_labels": ["MARTIN Bruno"]},
+            {"id": "vide", "name": "Vide", "kind": "custom", "skills": [{"skill_id": "inconnue"}]},
+        ],
+        nb_questions=3,
+        exclude_qids=["nsi-dict-02"],
+        scope_label="Évaluation 2026-12-01_ds2",
+    )
+    lot_dir = eval_dir / "exports" / "remediation" / manifest["lot_id"]
+    first, second = manifest["groups"]
+    assert first["count"] == 3 and (lot_dir / first["files"]["fiche"]).is_file()
+    assert (lot_dir / first["files"]["corrige"]).is_file()
+    assert second["count"] == 0 and second["warning"]
+    with zipfile.ZipFile(lot_dir / "lot.zip") as zf:
+        names = set(zf.namelist())
+    assert {first["files"]["fiche"], first["files"]["corrige"], "recapitulatif_enseignant.pdf"} <= names
+    saved = (lot_dir / "manifest.json").read_text(encoding="utf-8")
+    assert "MARTIN" not in saved
+
+
+# --------------------------------------------------------------------------- option IA
+
+
+def test_variant_prompt_contains_no_student_data(workspace, monkeypatch) -> None:
+    from core import ai_service
+
+    prompts: list[str] = []
+
+    def fake_ai(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
+        prompts.append(prompt)
+        return (
+            "\\element{remediation-ia}{\n  \\begin{question}{remediation-ia-01}\n    Variante ?\n"
+            "    \\begin{choices}\n      \\correctchoice{1}\n      \\wrongchoice{2}\n    \\end{choices}\n"
+            "  \\end{question}}\n",
+            "fake",
+        )
+
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake_ai)
+    result = ai_service.generate_similar_questions(
+        str(workspace["base"]),
+        str(workspace["evals"]["2026-12-01_ds2"]),
+        "nsi-dict-02",
+        count=1,
+        engine="ollama",
+        stats={"rate": 33.3, "attempts": 3, "skill_label": "Dictionnaires"},
+        validate=False,
+    )
+    assert len(result["cards"]) == 1 and result["cards"][0]["valid"] is True
+    prompt = prompts[0]
+    assert "nsi-dict-02" in prompt and "33.3 %" in prompt
+    for forbidden in ("DUPONT", "MARTIN", "CURIE", "BERNARD", "Alice", "Bruno"):
+        assert forbidden not in prompt
+    with pytest.raises(ValueError):
+        ai_service.generate_similar_questions(
+            str(workspace["base"]), str(workspace["evals"]["2026-12-01_ds2"]), "absente-99", validate=False
+        )
+
+
+def test_variant_prompt_includes_snippet_code(workspace) -> None:
+    from core import ai_service
+
+    q = {"statement_tex": "Que renvoie \\codeSNT{nsi-dict-21} ?", "correct_choices": ["1"], "wrong_choices": ["a"]}
+    snippets = ai_service._snippet_sources(str(workspace["base"]), q["statement_tex"])
+    assert snippets and "print(d['a'])" in snippets[0][1]
+    prompt = ai_service.build_variant_prompt(q, "1ere", "nsi", count=2, snippets=snippets)
+    assert "print(d['a'])" in prompt and "De Morgan" in prompt
+
+
+# --------------------------------------------------------------------------- API Web
+
+
+@pytest.fixture
+def web(workspace) -> dict[str, Any]:
+    app = create_app(
+        base_dir=workspace["base"],
+        session_token=TOKEN,
+        allow_testserver=True,
+        preview_dir=workspace["base"] / "_previews",
+    )
+    return {**workspace, "client": TestClient(app), "headers": {"X-AMC-Token": TOKEN}, "app": app}
+
+
+def _url(suffix: str) -> str:
+    return f"/api/suivi/classes/{CLASSE}/remediation{suffix}"
+
+
+def _wait_job(client: TestClient, headers: dict[str, str], job_id: str, timeout: float = 20.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        data = client.get(f"/api/jobs/{job_id}", headers=headers).json()
+        if data["status"] in ("done", "error", "cancelled"):
+            return data
+        time.sleep(0.05)
+    raise AssertionError("tâche non terminée")
+
+
+def test_groups_endpoints_require_token(web) -> None:
+    client = web["client"]
+    assert client.get(_url("/groupes")).status_code == 403
+    assert client.post(_url("/lot"), json={}).status_code == 403
+    assert client.post(_url("/ia"), json={"qid": "x"}).status_code == 403
+
+
+def test_groups_default_to_latest_evaluation(web) -> None:
+    r = web["client"].get(_url("/groupes"), headers=web["headers"])
+    assert r.status_code == 200
+    data = r.json()
+    assert data["scope"] == "latest" and data["eval_name"] == "2026-12-01_ds2"
+    assert data["level"] == "1ere" and data["customized"] is False
+    assert [e["name"] for e in data["evaluations"]] == ["2026-12-01_ds2", "2026-11-10_ds1"]
+    by_kind = {g["id"]: g for g in data["groups"]}
+    assert by_kind[f"need-{DICT}"]["student_ids"] == ["2"]
+    assert by_kind[f"fragile-{LISTES}"]["student_ids"] == ["3"]
+    assert by_kind["deepening"]["student_ids"] == ["1"]
+    assert by_kind["catchup"]["student_ids"] == ["4"]
+    assert by_kind["catchup"]["members"][0]["display_name"] == "BERNARD David"
+
+    cumul = web["client"].get(_url("/groupes?eval=all"), headers=web["headers"]).json()
+    assert cumul["scope"] == "all" and not any(g["id"] == "catchup" for g in cumul["groups"])
+    assert web["client"].get(_url("/groupes?eval=2099-01-01_x"), headers=web["headers"]).status_code == 404
+    assert web["client"].get(_url("/groupes?eval=../x"), headers=web["headers"]).status_code == 400
+
+
+def test_groups_customization_saved_without_names(web) -> None:
+    client, headers = web["client"], web["headers"]
+    body = {
+        "eval": "latest",
+        "groups": [
+            {"id": "custom-a", "name": "Atelier dictionnaires", "kind": "custom",
+             "skill_ids": [DICT], "student_ids": ["2", "4"]},
+        ],
+    }
+    r = client.put(_url("/groupes"), headers=headers, json=body)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["customized"] is True and data["groups"][0]["name"] == "Atelier dictionnaires"
+    path = web["evals"]["2026-12-01_ds2"] / "exports" / "remediation" / "groups.json"
+    raw = path.read_text(encoding="utf-8")
+    assert "custom-a" in raw and "MARTIN" not in raw and "BERNARD" not in raw
+
+    dup = {**body, "groups": [body["groups"][0], {**body["groups"][0], "id": "custom-b"}]}
+    assert client.put(_url("/groupes"), headers=headers, json=dup).status_code == 400
+    unknown = {**body, "groups": [{**body["groups"][0], "student_ids": ["999"]}]}
+    assert client.put(_url("/groupes"), headers=headers, json=unknown).status_code == 400
+
+    reset = client.delete(_url("/groupes"), headers=headers).json()
+    assert reset["customized"] is False
+
+
+def test_preview_excludes_questions_already_asked(web) -> None:
+    r = web["client"].post(
+        _url("/apercu"), headers=web["headers"], json={"skill_ids": [DICT], "nb_questions": 6}
+    )
+    assert r.status_code == 200, r.text
+    qids = [it["qid"] for it in r.json()["items"]]
+    assert "nsi-dict-02" not in qids and qids
+    assert all(q.startswith("nsi-dict-") for q in qids)
+    bad = web["client"].post(_url("/apercu"), headers=web["headers"], json={"skill_ids": ["inconnue"]})
+    assert bad.status_code == 404
+
+
+def test_lot_endpoint_generates_and_downloads(web, monkeypatch) -> None:
+    monkeypatch.setattr("core.compiler.run_latex_compilation", _fake_compile([]))
+    client, headers = web["client"], web["headers"]
+    r = client.post(_url("/lot"), headers=headers, json={"nb_questions": 2, "answer_format": "qcm"})
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, headers, r.json()["job_id"])
+    assert job["status"] == "done", job
+    result = web["app"].state.job_manager.get(r.json()["job_id"]).result
+    assert result["zip_url"].endswith("/lot.zip")
+    fiche_urls = [g["fiche_url"] for g in result["groups"] if g["fiche_url"]]
+    assert fiche_urls
+    pdf = client.get(fiche_urls[0], headers=headers)
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    z = client.get(result["zip_url"], headers=headers)
+    assert z.status_code == 200 and z.headers["content-type"] == "application/zip"
+    assert client.get(result["recap_url"], headers=headers).status_code == 200
+
+    lot_id = result["lot_id"]
+    for bad in (f"{lot_id}/..%2Fmeta.json", f"{lot_id}/manifest.json", "lot-x/lot.zip", f"{lot_id}/absent.pdf"):
+        assert client.get(_url(f"/lots/{bad}"), headers=headers).status_code in (400, 404)
+
+
+def test_lot_endpoint_validation(web) -> None:
+    client, headers = web["client"], web["headers"]
+    assert client.post(_url("/lot"), headers=headers, json={"nb_questions": 99}).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json={"answer_format": "docx"}).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json={"group_ids": ["inexistant"]}).status_code == 400
+    assert client.post(_url("/lot"), headers=headers, json={"eval": "2099-01-01_x"}).status_code == 404
+
+
+def test_ai_variant_endpoint_mocked_and_rgpd_guards(web, monkeypatch) -> None:
+    from core import ai_service
+
+    client, headers = web["client"], web["headers"]
+    seen: dict[str, Any] = {}
+
+    def fake_similar(base_dir, eval_dir, qid, count=2, engine="auto", question_format=None, stats=None, **_kw):
+        seen.update({"qid": qid, "engine": engine, "stats": stats, "eval_dir": eval_dir})
+        return {
+            "engine": "fake",
+            "source_qid": qid,
+            "format": "qcm",
+            "cards": [
+                {"qid": "remediation-ia-01", "raw_latex": "\\element{remediation-ia}{X}", "statement": "Variante 1",
+                 "valid": True, "error": None},
+            ],
+        }
+
+    monkeypatch.setattr(ai_service, "generate_similar_questions", fake_similar)
+
+    # Moteur distant sans confirmation explicite → refus
+    r = client.post(_url("/ia"), headers=headers, json={"qid": "nsi-dict-02", "engine": "claude"})
+    assert r.status_code == 400 and "Confirmation" in r.json()["detail"]
+    assert client.post(_url("/ia"), headers=headers, json={"qid": "nsi-dict-02", "engine": "pirate"}).status_code == 400
+    assert client.post(_url("/ia"), headers=headers, json={"qid": "nsi-zzz-99"}).status_code == 404
+
+    r = client.post(_url("/ia"), headers=headers, json={"qid": "nsi-dict-02", "engine": "ollama", "count": 1})
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, headers, r.json()["job_id"])
+    assert job["status"] == "done", job
+    assert seen["qid"] == "nsi-dict-02" and seen["engine"] == "ollama"
+    assert set(seen["stats"]) == {"rate", "attempts", "skill_label"}  # agrégats uniquement
+    assert Path(seen["eval_dir"]).name == "2026-12-01_ds2"
+
+    data = client.get(_url("/groupes"), headers=headers).json()
+    assert len(data["ai_variants"]) == 1 and data["ai_variants"][0]["valid"] is True
+    vid = data["ai_variants"][0]["id"]
+    stored = (web["evals"]["2026-12-01_ds2"] / "exports" / "remediation" / "ai_variants.json").read_text(encoding="utf-8")
+    assert "MARTIN" not in stored and "Bruno" not in stored
+
+    # La variante peut être affectée à un groupe puis intégrée au lot
+    groups = [{k: g[k] for k in ("id", "name", "kind", "skill_ids", "student_ids")} for g in data["groups"]]
+    groups[0]["ai_variant_ids"] = [vid]
+    assert client.put(_url("/groupes"), headers=headers, json={"groups": groups}).status_code == 200
+    plan_groups = __import__("web.services.tracking_service", fromlist=["x"]).prepare_remediation_lot(
+        web["base"], CLASSE, None, None
+    )["groups"]
+    assert plan_groups[0]["extra_blocks"] == ["\\element{remediation-ia}{X}"]
+
+    # Verrou « local uniquement » : tout moteur distant est refusé (403)
+    web["app"].state.privacy_state.lock_local_only()
+    r = client.post(_url("/ia"), headers=headers, json={"qid": "nsi-dict-02", "engine": "claude", "consent": True})
+    assert r.status_code == 403
+
+
+def test_suivi_page_has_groups_tab_and_strict_csp(web) -> None:
+    import re
+
+    resp = web["client"].get("/suivi", headers=web["headers"])
+    assert resp.status_code == 200
+    html = resp.text
+    assert "Groupes de besoins" in html and "Générer le lot PDF" in html and "canShowGroups" in html
+    assert "<style" not in html.lower()
+    assert not re.search(r"\sstyle\s*=", html, re.IGNORECASE)
+    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.IGNORECASE)
+    assert not re.search(r"\son[a-z]+\s*=", html, re.IGNORECASE)
+    assert "DUPONT" not in html
