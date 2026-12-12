@@ -127,6 +127,13 @@
         <button type="button" class="btn btn--sm btn--ghost" @click="loupeActive" :disabled="noActive"
                 title="Aperçu PDF de cette question seule">🔎 Aperçu loupe</button>
       </div>
+      <div class="cluster latex-source__levels" x-show="canEditActiveLevels" x-cloak>
+        <span class="field__label">Niveaux :</span>
+        <label class="check"><input type="checkbox" x-ref="lvlCheck2nde" value="2nde" @change="onActiveLevelChange"> 2nde</label>
+        <label class="check"><input type="checkbox" x-ref="lvlCheck1ere" value="1ere" @change="onActiveLevelChange"> 1ère</label>
+        <label class="check"><input type="checkbox" x-ref="lvlCheckTerm" value="Terminale" @change="onActiveLevelChange"> Terminale</label>
+        <span class="muted" x-show="levelsStatus" x-text="levelsStatus"></span>
+      </div>
       <pre class="code-block" x-show="hasActive" x-text="activeLatex"></pre>
       <p class="empty-state" x-show="noActive">Cliquez sur une question pour afficher son code LaTeX.</p>
     </div>

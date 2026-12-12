@@ -420,6 +420,116 @@ def list_questions(
     return questions
 
 
+def _canonical_levels_list(raw_levels: list[str]) -> list[str]:
+    """Normalise et déduplique une liste de niveaux (casse/accents tolérés)."""
+    if not raw_levels:
+        raise ConceptionError("Sélectionnez au moins un niveau.")
+    parsed = bank_levels.parse_levels(", ".join(str(x).strip() for x in raw_levels if str(x).strip()))
+    if not parsed:
+        raise ConceptionError("Sélectionnez au moins un niveau.")
+    # Normalisation lisible (2nde, 1ere, Terminale) tout en gardant d'autres niveaux valides
+    canon_display = {"2nde": "2nde", "1ere": "1ere", "terminale": "Terminale"}
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in parsed:
+        key = bank_levels._canon(item)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        out.append(canon_display.get(key, item))
+    if not out:
+        raise ConceptionError("Sélectionnez au moins un niveau.")
+    return out
+
+
+def update_question_levels(
+    base_dir: Path,
+    level: str,
+    subject: str,
+    theme: str,
+    qid: str,
+    levels: list[str],
+) -> dict[str, Any]:
+    """Met à jour le tag ``% niveaux:`` d'une question statique dans son fichier ``.tex`` source."""
+    clean_level = _validate_name(level, "Niveau")
+    clean_subject = _validate_name(subject, "Matière")
+    clean_theme = _validate_name(theme, "Thème")
+    clean_qid = qid.strip() if isinstance(qid, str) else ""
+    if not clean_qid or not _QID_RE.fullmatch(clean_qid):
+        raise ConceptionError("Identifiant de question invalide.")
+    clean_levels = _canonical_levels_list(levels)
+
+    qroot = _questions_root(base_dir).resolve()
+    entries = bank_levels.theme_entries(qroot, clean_level, clean_subject, clean_theme)
+    target_entry = None
+    for entry in entries:
+        m = _QUESTION_HEAD_RE.search(entry.block)
+        if m and m.group(2).strip() == clean_qid:
+            target_entry = entry
+            break
+    if target_entry is None:
+        raise ConceptionError(f"Question introuvable dans ce thème : {clean_qid}")
+
+    src_path = target_entry.path.resolve()
+    if not src_path.is_relative_to(qroot) or not src_path.is_file():
+        raise ConceptionError("Fichier source introuvable.")
+
+    content = src_path.read_text(encoding="utf-8")
+    q_re = re.compile(
+        r"(\\begin\{(question(?:mult)?)\}\{\s*"
+        + re.escape(clean_qid)
+        + r"\s*\}.*?\\end\{\2\})",
+        re.DOTALL,
+    )
+    m_block = q_re.search(content)
+    if not m_block:
+        raise ConceptionError(f"Bloc LaTeX introuvable pour {clean_qid}.")
+
+    block = m_block.group(1)
+    tag_value = ", ".join(clean_levels)
+    if bank_levels.NIVEAUX_TAG_RE.search(block):
+        new_block = bank_levels.NIVEAUX_TAG_RE.sub(
+            lambda m: f"{m.group(0).split('%')[0]}% niveaux: {tag_value}",
+            block,
+            count=1,
+        )
+    else:
+        lines = block.splitlines(keepends=True)
+        insert_at = 1
+        indent = "    "
+        for idx, ln in enumerate(lines[1:], start=1):
+            stripped = ln.lstrip()
+            if stripped.startswith("%"):
+                indent = ln[: len(ln) - len(stripped)] or indent
+            if re.match(r"^\s*%\s*skill\s*:", ln, re.IGNORECASE):
+                insert_at = idx + 1
+                break
+        if insert_at == 1 and len(lines) > 1:
+            nxt = lines[1]
+            nxt_stripped = nxt.lstrip()
+            if nxt_stripped:
+                indent = nxt[: len(nxt) - len(nxt_stripped)] or indent
+        lines.insert(insert_at, f"{indent}% niveaux: {tag_value}\n")
+        new_block = "".join(lines)
+
+    new_content = content[: m_block.start(1)] + new_block + content[m_block.end(1) :]
+    from utils.linter import check_niveaux_tags
+
+    errors, _warnings = check_niveaux_tags(new_content, str(src_path))
+    if errors:
+        raise ConceptionError("Tag niveaux invalide : " + errors[0])
+
+    src_path.write_text(new_content, encoding="utf-8")
+    # Rafraîchir l'index studio.db immédiatement s'il est actif
+    _bank_index(base_dir)
+    return {
+        "ok": True,
+        "qid": clean_qid,
+        "levels": clean_levels,
+        "latex": new_block.strip("\n"),
+    }
+
+
 def _resolve_dynamic(level: str, subject: str, theme: str, qid: str) -> str:
     template = get_template_by_id(qid)
     if (

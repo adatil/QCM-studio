@@ -1233,3 +1233,53 @@ def test_api_tirage_excludes_asked_qids(client, bank):
     ids = [q["id"] for q in resp.json()["questions"]]
     assert "nsi-listes-01" not in ids
     assert "nsi-listes-02" in ids
+
+
+def test_api_update_question_levels(client, bank):
+    r1 = client.patch(
+        "/api/conception/question/niveaux",
+        json={
+            "level": "1ere",
+            "subject": "nsi",
+            "theme": "nsi-listes",
+            "qid": "nsi-listes-01",
+            "levels": ["2nde", "1ere", "Terminale"],
+        },
+    )
+    assert r1.status_code == 200, r1.text
+    d1 = r1.json()
+    assert d1["ok"] is True
+    assert d1["levels"] == ["2nde", "1ere", "Terminale"]
+    assert "% niveaux: 2nde, 1ere, Terminale" in d1["latex"]
+
+    # Vérifie que la question apparaît maintenant aussi en 2nde
+    q_2nde = client.get("/api/conception/questions?level=2nde&subject=nsi&theme=nsi-listes")
+    assert q_2nde.status_code == 200, q_2nde.text
+    assert any(q["id"] == "nsi-listes-01" for q in q_2nde.json()["questions"])
+
+    # Mise à jour d'un tag existant
+    r2 = client.patch(
+        "/api/conception/question/niveaux",
+        json={
+            "level": "1ere",
+            "subject": "nsi",
+            "theme": "nsi-listes",
+            "qid": "nsi-listes-01",
+            "levels": ["1ere"],
+        },
+    )
+    assert r2.status_code == 200
+    assert "% niveaux: 1ere\n" in r2.json()["latex"] or r2.json()["latex"].endswith("% niveaux: 1ere")
+
+    # Liste vide refusée
+    r_bad = client.patch(
+        "/api/conception/question/niveaux",
+        json={
+            "level": "1ere",
+            "subject": "nsi",
+            "theme": "nsi-listes",
+            "qid": "nsi-listes-01",
+            "levels": [],
+        },
+    )
+    assert r_bad.status_code == 422

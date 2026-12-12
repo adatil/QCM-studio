@@ -577,6 +577,8 @@
         askedByQid: {},
         askedCount: 0,
         hideAsked: false,
+        activeDynamic: false,
+        levelsStatus: "",
 
         init: function () {
           var self = this;
@@ -591,6 +593,9 @@
         noop: function () {},
         get hasAskedInfo() {
           return this.askedCount > 0;
+        },
+        get canEditActiveLevels() {
+          return Boolean(this.activeKey) && !this.activeDynamic;
         },
         onGenClassChange: function () {
           this.loadAskedForClass();
@@ -691,12 +696,15 @@
         _itemFromRow: function (row) {
           var text = row.querySelector(".question-item__text");
           var latex = row.querySelector(".question-item__latex");
+          var rawLevels = row.getAttribute("data-levels") || "";
           return {
             key: row.getAttribute("data-key") || "",
             theme: row.getAttribute("data-theme") || "",
             id: row.getAttribute("data-qid") || "",
             preview: text ? text.textContent : "",
             latex: latex ? latex.textContent : "",
+            dynamic: row.getAttribute("data-dynamic") === "1",
+            levels: rawLevels ? rawLevels.split(",").filter(Boolean) : [],
           };
         },
         _setBasketState: function (row, checked) {
@@ -708,12 +716,106 @@
             this.basket.splice(index, 1);
           }
         },
+        _syncLevelChecks: function (levels) {
+          var set = {};
+          (levels || []).forEach(function (lv) {
+            set[String(lv).toLowerCase()] = true;
+          });
+          if (this.$refs.lvlCheck2nde) {
+            this.$refs.lvlCheck2nde.checked = Boolean(set["2nde"]);
+          }
+          if (this.$refs.lvlCheck1ere) {
+            this.$refs.lvlCheck1ere.checked = Boolean(set["1ere"] || set["1ère"]);
+          }
+          if (this.$refs.lvlCheckTerm) {
+            this.$refs.lvlCheckTerm.checked = Boolean(set["terminale"]);
+          }
+        },
         _setActive: function (item) {
           this.activeKey = item.key;
           this.activeId = item.theme + " / " + item.id;
           this.activeTheme = item.theme;
           this.activeQid = item.id;
           this.activeText = item.latex;
+          this.activeDynamic = Boolean(item.dynamic);
+          this.levelsStatus = "";
+          var levels = item.levels;
+          if (!levels) {
+            var row = document.querySelector('#questions-list .question-item[data-key="' + CSS.escape(item.key) + '"]');
+            var raw = row ? row.getAttribute("data-levels") || "" : "";
+            levels = raw ? raw.split(",").filter(Boolean) : [];
+          }
+          this._syncLevelChecks(levels);
+        },
+        onActiveLevelChange: function () {
+          var self = this;
+          if (!this.activeQid || !this.activeTheme || this.activeDynamic) {
+            return;
+          }
+          var selected = [];
+          if (this.$refs.lvlCheck2nde && this.$refs.lvlCheck2nde.checked) {
+            selected.push("2nde");
+          }
+          if (this.$refs.lvlCheck1ere && this.$refs.lvlCheck1ere.checked) {
+            selected.push("1ere");
+          }
+          if (this.$refs.lvlCheckTerm && this.$refs.lvlCheckTerm.checked) {
+            selected.push("Terminale");
+          }
+          if (!selected.length) {
+            this.levelsStatus = "Au moins un niveau requis.";
+            return;
+          }
+          this.levelsStatus = "Enregistrement…";
+          window
+            .fetch("/api/conception/question/niveaux", {
+              method: "PATCH",
+              credentials: "same-origin",
+              headers: { Accept: "application/json", "Content-Type": "application/json" },
+              body: JSON.stringify({
+                level: this._formValue("level", ""),
+                subject: this._formValue("subject", ""),
+                theme: this.activeTheme,
+                qid: this.activeQid,
+                levels: selected,
+              }),
+            })
+            .then(function (resp) {
+              return resp.json().then(function (data) {
+                if (!resp.ok) {
+                  var detail = data && data.detail;
+                  throw new Error(typeof detail === "string" ? detail : "HTTP " + resp.status);
+                }
+                return data;
+              });
+            })
+            .then(function (res) {
+              self.activeText = res.latex || self.activeText;
+              self._syncLevelChecks(res.levels);
+              self.levelsStatus = "✓ Enregistré";
+              var row = document.querySelector('#questions-list .question-item[data-key="' + CSS.escape(self.activeKey) + '"]');
+              if (row) {
+                row.setAttribute("data-levels", (res.levels || []).join(","));
+                var latexEl = row.querySelector(".question-item__latex");
+                if (latexEl && res.latex) {
+                  latexEl.textContent = res.latex;
+                }
+                var idEl = row.querySelector(".question-item__id");
+                if (idEl) {
+                  var lvlBadge = idEl.querySelector(".question-item__levels");
+                  if (!lvlBadge) {
+                    lvlBadge = document.createElement("span");
+                    lvlBadge.className = "badge question-item__levels";
+                    idEl.appendChild(lvlBadge);
+                  }
+                  lvlBadge.textContent = (res.levels || []).join(" · ");
+                  lvlBadge.title = "Niveaux ciblés (tag « % niveaux: ») : " + (res.levels || []).join(", ");
+                }
+              }
+            })
+            .catch(function (err) {
+              self.levelsStatus = err && err.message ? err.message : "Erreur d'enregistrement.";
+            });
         },
         syncChecks: function () {
           var self = this;

@@ -77,6 +77,14 @@ class TirageRequest(BaseModel):
     exclude_class: str | None = Field(default=None, min_length=1, max_length=100)
 
 
+class QuestionLevelsRequest(BaseModel):
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    qid: str = Field(min_length=1, max_length=120)
+    levels: list[str] = Field(min_length=1, max_length=12)
+
+
 class AIGenerateRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=svc.AI_TOPIC_MAX)
     level: str = Field(min_length=1, max_length=100)
@@ -418,6 +426,24 @@ async def api_random_draw(request: Request, payload: TirageRequest) -> JSONRespo
         raise _bad_request(exc) from exc
     requested = sum(max(n, 0) for n in payload.theme_counts.values())
     return JSONResponse({"questions": questions, "requested": requested, "drawn": len(questions)})
+
+
+@router.patch("/api/conception/question/niveaux")
+async def api_update_question_levels(request: Request, payload: QuestionLevelsRequest) -> JSONResponse:
+    """Met à jour le tag ``% niveaux:`` d'une question statique dans son fichier ``.tex``."""
+    try:
+        res = await run_in_threadpool(
+            svc.update_question_levels,
+            _base_dir(request),
+            payload.level,
+            payload.subject,
+            payload.theme,
+            payload.qid,
+            payload.levels,
+        )
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+    return JSONResponse(res)
 
 
 @router.post("/api/conception/ia/generer", status_code=202)

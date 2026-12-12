@@ -6,7 +6,8 @@
 <ul class="question-list__items">
   {% for q in questions %}
   <li class="question-item{% if not q.compatible %} question-item--incompatible{% endif %}"
-      data-qid="{{ q.id }}" data-theme="{{ q.theme }}" data-key="{{ q.theme }}::{{ q.id }}">
+      data-qid="{{ q.id }}" data-theme="{{ q.theme }}" data-key="{{ q.theme }}::{{ q.id }}"
+      data-levels="{{ (q.levels or []) | join(',') }}" data-dynamic="{{ '1' if q.dynamic else '0' }}">
     <input type="checkbox" class="question-item__check" aria-label="Sélectionner {{ q.id }}"
            {% if not q.compatible %}disabled title="Incompatible avec ce format"{% endif %}>
     <button type="button" class="question-item__open">
