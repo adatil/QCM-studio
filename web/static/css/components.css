@@ -1768,6 +1768,149 @@ th[aria-sort="descending"] .th-sort {
 [data-theme="dark"] .heat-3 { background: rgba(126, 156, 255, 0.56); color: #0e1116; }
 [data-theme="dark"] .heat-4 { background: rgba(126, 156, 255, 0.82); color: #0e1116; }
 
+/* --- Graphiques du suivi (/suivi) --------------------------------------- */
+.tracking__charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .tracking__charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tracking-chart-card,
+.tracking__skills-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+}
+
+.tracking-chart {
+  width: 100%;
+  min-height: 150px;
+}
+
+.tracking-chart--student {
+  min-height: 170px;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+}
+
+.chart-grid {
+  stroke: var(--ink-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.chart-axis {
+  stroke: var(--ink-line-strong);
+  stroke-width: 1;
+}
+
+.chart-label {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-label--muted {
+  fill: var(--ink-3);
+  font-size: 10px;
+}
+
+.chart-label--bold {
+  fill: var(--ink-1);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar--accent {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+
+.chart-bar--ok {
+  fill: var(--ok);
+  opacity: 0.88;
+}
+
+.chart-bar--partial {
+  fill: var(--partial);
+  opacity: 0.88;
+}
+
+.chart-bar--ko {
+  fill: var(--ko);
+  opacity: 0.88;
+}
+
+.chart-line--student {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-line--class {
+  fill: none;
+  stroke: var(--partial);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-line--mean {
+  stroke: var(--ko);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+}
+
+.chart-line--median {
+  stroke: var(--ok);
+  stroke-width: 1.8;
+  stroke-dasharray: 2 3;
+}
+
+.chart-line--threshold {
+  stroke: var(--ink-line-strong);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.chart-dot--student {
+  fill: var(--accent);
+  stroke: var(--paper-raised);
+  stroke-width: 1.5;
+}
+
+.chart-dot--class {
+  fill: var(--partial);
+  stroke: var(--paper-raised);
+  stroke-width: 1.2;
+}
+
+.chart-empty {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
 
 /* ==========================================================================
    Polish visuel global — Icônes SVG du rail, cartes éditoriales & Paramètres

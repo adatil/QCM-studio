@@ -93,6 +93,374 @@
     return Number(val).toFixed(digits).replace(".", ",");
   }
 
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svgEl(tag, attrs, text) {
+    var el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (attrs[k] !== null && attrs[k] !== undefined) {
+          el.setAttribute(k, String(attrs[k]));
+        }
+      });
+    }
+    if (text !== undefined && text !== null) {
+      el.textContent = String(text);
+    }
+    return el;
+  }
+
+  function renderEmptyChart(container, msg) {
+    if (!container) {
+      return;
+    }
+    var svg = svgEl("svg", { viewBox: "0 0 420 120", class: "chart-svg" });
+    svg.appendChild(svgEl("text", { x: 210, y: 64, "text-anchor": "middle", class: "chart-empty" }, msg));
+    container.replaceChildren(svg);
+  }
+
+  function renderDistChart(container, data) {
+    if (!container) {
+      return;
+    }
+    var means = [];
+    (data && data.students ? data.students : []).forEach(function (st) {
+      if (st.mean_20 !== null && st.mean_20 !== undefined && !isNaN(st.mean_20)) {
+        means.push(Number(st.mean_20));
+      }
+    });
+    if (!means.length) {
+      renderEmptyChart(container, "Aucune moyenne disponible.");
+      return;
+    }
+
+    var bins = new Array(10).fill(0);
+    means.forEach(function (v) {
+      var idx = Math.min(9, Math.max(0, Math.floor(v / 2)));
+      bins[idx] += 1;
+    });
+    var maxCount = Math.max.apply(null, bins.concat([1]));
+
+    var sorted = means.slice().sort(function (a, b) {
+      return a - b;
+    });
+    var mid = Math.floor(sorted.length / 2);
+    var median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    var mean =
+      data.class_mean_20 !== null && data.class_mean_20 !== undefined
+        ? Number(data.class_mean_20)
+        : means.reduce(function (acc, x) {
+            return acc + x;
+          }, 0) / means.length;
+
+    var W = 460;
+    var H = 185;
+    var padL = 32;
+    var padR = 14;
+    var padT = 26;
+    var padB = 26;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart-svg" });
+
+    // Grille Y
+    var ySteps = Math.min(4, maxCount);
+    for (var s = 0; s <= ySteps; s += 1) {
+      var val = Math.round((maxCount * s) / ySteps);
+      var gy = padT + plotH - (val / maxCount) * plotH;
+      svg.appendChild(svgEl("line", { x1: padL, y1: gy, x2: W - padR, y2: gy, class: "chart-grid" }));
+      svg.appendChild(svgEl("text", { x: padL - 5, y: gy + 4, "text-anchor": "end", class: "chart-label--muted" }, val));
+    }
+
+    // Axes
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, class: "chart-axis" }));
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, class: "chart-axis" }));
+
+    // Barres
+    var bw = plotW / 10;
+    for (var b = 0; b < 10; b += 1) {
+      var count = bins[b];
+      var bh = (count / maxCount) * plotH;
+      var bx = padL + b * bw + 2;
+      var by = padT + plotH - bh;
+      var rect = svgEl("rect", {
+        x: bx.toFixed(1),
+        y: by.toFixed(1),
+        width: Math.max(2, bw - 4).toFixed(1),
+        height: Math.max(0, bh).toFixed(1),
+        rx: 2,
+        class: "chart-bar--accent",
+      });
+      var rangeTxt = "[" + b * 2 + "–" + (b + 1) * 2 + (b === 9 ? "]" : "[");
+      rect.appendChild(svgEl("title", null, rangeTxt + " : " + count + " élève(s)"));
+      svg.appendChild(rect);
+      if (count > 0) {
+        svg.appendChild(
+          svgEl(
+            "text",
+            { x: (bx + (bw - 4) / 2).toFixed(1), y: Math.max(padT + 8, by - 4).toFixed(1), "text-anchor": "middle", class: "chart-label" },
+            count
+          )
+        );
+      }
+      svg.appendChild(
+        svgEl("text", { x: (padL + b * bw).toFixed(1), y: padT + plotH + 14, "text-anchor": "middle", class: "chart-label--muted" }, b * 2)
+      );
+    }
+    svg.appendChild(svgEl("text", { x: W - padR, y: padT + plotH + 14, "text-anchor": "middle", class: "chart-label--muted" }, "20"));
+
+    // Repères Moyenne & Médiane
+    var meanX = padL + (Math.min(20, Math.max(0, mean)) / 20) * plotW;
+    var medX = padL + (Math.min(20, Math.max(0, median)) / 20) * plotW;
+    var meanLine = svgEl("line", { x1: meanX.toFixed(1), y1: padT, x2: meanX.toFixed(1), y2: padT + plotH, class: "chart-line--mean" });
+    meanLine.appendChild(svgEl("title", null, "Moyenne : " + fmtNum(mean, 2) + "/20"));
+    svg.appendChild(meanLine);
+
+    var medLine = svgEl("line", { x1: medX.toFixed(1), y1: padT, x2: medX.toFixed(1), y2: padT + plotH, class: "chart-line--median" });
+    medLine.appendChild(svgEl("title", null, "Médiane : " + fmtNum(median, 2) + "/20"));
+    svg.appendChild(medLine);
+
+    // Légende
+    svg.appendChild(svgEl("line", { x1: padL + 4, y1: 11, x2: padL + 20, y2: 11, class: "chart-line--mean" }));
+    svg.appendChild(svgEl("text", { x: padL + 24, y: 15, class: "chart-label" }, "Moy. " + fmtNum(mean, 2)));
+    svg.appendChild(svgEl("line", { x1: padL + 108, y1: 11, x2: padL + 124, y2: 11, class: "chart-line--median" }));
+    svg.appendChild(svgEl("text", { x: padL + 128, y: 15, class: "chart-label" }, "Méd. " + fmtNum(median, 2)));
+
+    container.replaceChildren(svg);
+  }
+
+  function renderClassEvolutionChart(container, data) {
+    if (!container) {
+      return;
+    }
+    var evals = (data && data.evaluations ? data.evaluations : []).filter(function (ev) {
+      return ev.class_mean_20 !== null && ev.class_mean_20 !== undefined && !isNaN(ev.class_mean_20);
+    });
+    if (!evals.length) {
+      renderEmptyChart(container, "Aucune évaluation corrigée.");
+      return;
+    }
+
+    var W = 460;
+    var H = 185;
+    var padL = 32;
+    var padR = 18;
+    var padT = 22;
+    var padB = 30;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart-svg" });
+
+    [0, 5, 10, 15, 20].forEach(function (tick) {
+      var gy = padT + plotH - (tick / 20) * plotH;
+      svg.appendChild(svgEl("line", { x1: padL, y1: gy, x2: W - padR, y2: gy, class: "chart-grid" }));
+      svg.appendChild(svgEl("text", { x: padL - 5, y: gy + 4, "text-anchor": "end", class: "chart-label--muted" }, tick));
+    });
+
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, class: "chart-axis" }));
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, class: "chart-axis" }));
+
+    var n = evals.length;
+    var pts = evals.map(function (ev, idx) {
+      var x = n === 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW;
+      var y = padT + plotH - (Math.min(20, Math.max(0, Number(ev.class_mean_20))) / 20) * plotH;
+      return { x: x, y: y, ev: ev };
+    });
+
+    if (pts.length >= 2) {
+      var poly = pts
+        .map(function (p) {
+          return p.x.toFixed(1) + "," + p.y.toFixed(1);
+        })
+        .join(" ");
+      svg.appendChild(svgEl("polyline", { points: poly, class: "chart-line--student" }));
+    }
+
+    pts.forEach(function (p) {
+      var dot = svgEl("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 4.2, class: "chart-dot--student" });
+      dot.appendChild(svgEl("title", null, p.ev.name + " (" + (p.ev.date || "") + ") : " + fmtNum(p.ev.class_mean_20, 2) + "/20"));
+      svg.appendChild(dot);
+      svg.appendChild(
+        svgEl("text", { x: p.x.toFixed(1), y: Math.max(padT + 8, p.y - 8).toFixed(1), "text-anchor": "middle", class: "chart-label--bold" }, fmtNum(p.ev.class_mean_20, 1))
+      );
+      var lbl = (p.ev.name || "").length > 11 ? p.ev.name.slice(0, 10) + "…" : p.ev.name || "";
+      svg.appendChild(svgEl("text", { x: p.x.toFixed(1), y: padT + plotH + 15, "text-anchor": "middle", class: "chart-label--muted" }, lbl));
+    });
+
+    container.replaceChildren(svg);
+  }
+
+  function renderStudentChart(container, student) {
+    if (!container) {
+      return;
+    }
+    var history = student && student.history ? student.history : [];
+    if (!history.length) {
+      renderEmptyChart(container, "Aucune évaluation pour cet élève.");
+      return;
+    }
+
+    var W = 420;
+    var H = 195;
+    var padL = 30;
+    var padR = 16;
+    var padT = 26;
+    var padB = 30;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart-svg" });
+
+    [0, 5, 10, 15, 20].forEach(function (tick) {
+      var gy = padT + plotH - (tick / 20) * plotH;
+      svg.appendChild(svgEl("line", { x1: padL, y1: gy, x2: W - padR, y2: gy, class: "chart-grid" }));
+      svg.appendChild(svgEl("text", { x: padL - 5, y: gy + 4, "text-anchor": "end", class: "chart-label--muted" }, tick));
+    });
+
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, class: "chart-axis" }));
+    svg.appendChild(svgEl("line", { x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, class: "chart-axis" }));
+
+    var n = history.length;
+    function xAt(idx) {
+      return n === 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW;
+    }
+    function yAt(val) {
+      return padT + plotH - (Math.min(20, Math.max(0, Number(val))) / 20) * plotH;
+    }
+
+    // Courbe moyenne classe
+    var clsPts = [];
+    history.forEach(function (h, idx) {
+      if (h.class_mean_20 !== null && h.class_mean_20 !== undefined && !isNaN(h.class_mean_20)) {
+        clsPts.push({ x: xAt(idx), y: yAt(h.class_mean_20), h: h });
+      }
+    });
+    if (clsPts.length >= 2) {
+      svg.appendChild(
+        svgEl("polyline", {
+          points: clsPts
+            .map(function (p) {
+              return p.x.toFixed(1) + "," + p.y.toFixed(1);
+            })
+            .join(" "),
+          class: "chart-line--class",
+        })
+      );
+    }
+    clsPts.forEach(function (p) {
+      var cdot = svgEl("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3, class: "chart-dot--class" });
+      cdot.appendChild(svgEl("title", null, p.h.eval_name + " — Moy. classe : " + fmtNum(p.h.class_mean_20, 2) + "/20"));
+      svg.appendChild(cdot);
+    });
+
+    // Courbe élève
+    var stuPts = [];
+    history.forEach(function (h, idx) {
+      if (!h.absent && h.note_20 !== null && h.note_20 !== undefined && !isNaN(h.note_20)) {
+        stuPts.push({ x: xAt(idx), y: yAt(h.note_20), h: h });
+      }
+    });
+    if (stuPts.length >= 2) {
+      svg.appendChild(
+        svgEl("polyline", {
+          points: stuPts
+            .map(function (p) {
+              return p.x.toFixed(1) + "," + p.y.toFixed(1);
+            })
+            .join(" "),
+          class: "chart-line--student",
+        })
+      );
+    }
+    stuPts.forEach(function (p) {
+      var sdot = svgEl("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 4.5, class: "chart-dot--student" });
+      var rawTag = fmtNum(p.h.grade, 1) + "/" + fmtNum(p.h.grade_max, 0);
+      sdot.appendChild(svgEl("title", null, p.h.eval_name + " : " + rawTag + " (" + fmtNum(p.h.note_20, 2) + "/20)"));
+      svg.appendChild(sdot);
+      svg.appendChild(
+        svgEl("text", { x: p.x.toFixed(1), y: Math.max(padT + 8, p.y - 8).toFixed(1), "text-anchor": "middle", class: "chart-label--bold" }, fmtNum(p.h.note_20, 1))
+      );
+    });
+
+    // Labels X
+    history.forEach(function (h, idx) {
+      var lbl = (h.eval_name || "").length > 10 ? h.eval_name.slice(0, 9) + "…" : h.eval_name || "";
+      svg.appendChild(svgEl("text", { x: xAt(idx).toFixed(1), y: padT + plotH + 15, "text-anchor": "middle", class: "chart-label--muted" }, lbl));
+    });
+
+    // Légende
+    svg.appendChild(svgEl("line", { x1: padL + 4, y1: 11, x2: padL + 22, y2: 11, class: "chart-line--student" }));
+    svg.appendChild(svgEl("text", { x: padL + 26, y: 15, class: "chart-label" }, "Élève (/20)"));
+    svg.appendChild(svgEl("line", { x1: padL + 115, y1: 11, x2: padL + 133, y2: 11, class: "chart-line--class" }));
+    svg.appendChild(svgEl("text", { x: padL + 137, y: 15, class: "chart-label" }, "Moy. classe (/20)"));
+
+    container.replaceChildren(svg);
+  }
+
+  function renderSkillsChart(container, skills) {
+    if (!container) {
+      return;
+    }
+    if (!skills || !skills.length) {
+      renderEmptyChart(container, "Aucune compétence évaluée.");
+      return;
+    }
+
+    var rowH = 24;
+    var padL = 210;
+    var padR = 46;
+    var padT = 18;
+    var padB = 22;
+    var W = 680;
+    var plotW = W - padL - padR;
+    var plotH = skills.length * rowH;
+    var H = padT + plotH + padB;
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart-svg" });
+
+    // Seuils 40% et 70%
+    [0, 40, 70, 100].forEach(function (pct) {
+      var gx = padL + (pct / 100) * plotW;
+      var cls = pct === 40 || pct === 70 ? "chart-line--threshold" : "chart-grid";
+      svg.appendChild(svgEl("line", { x1: gx.toFixed(1), y1: padT, x2: gx.toFixed(1), y2: padT + plotH, class: cls }));
+      svg.appendChild(svgEl("text", { x: gx.toFixed(1), y: padT + plotH + 14, "text-anchor": "middle", class: "chart-label--muted" }, pct + " %"));
+    });
+
+    skills.forEach(function (sk, idx) {
+      var rate = Math.min(100, Math.max(0, Number(sk.rate || 0)));
+      var y = padT + idx * rowH;
+      var barH = 15;
+      var by = y + (rowH - barH) / 2;
+      var bw = (rate / 100) * plotW;
+      var lbl = sk.label || sk.skill_id;
+      var shortLbl = lbl.length > 30 ? lbl.slice(0, 29) + "…" : lbl;
+
+      var txt = svgEl("text", { x: padL - 8, y: y + rowH / 2 + 4, "text-anchor": "end", class: "chart-label" }, shortLbl);
+      txt.appendChild(svgEl("title", null, lbl + " (" + fmtNum(rate, 1) + " %, " + sk.attempts + " essais)"));
+      svg.appendChild(txt);
+
+      var barCls = rate >= 70 ? "chart-bar--ok" : rate >= 40 ? "chart-bar--partial" : "chart-bar--ko";
+      var rect = svgEl("rect", {
+        x: padL,
+        y: by.toFixed(1),
+        width: Math.max(2, bw).toFixed(1),
+        height: barH,
+        rx: 3,
+        class: barCls,
+      });
+      rect.appendChild(svgEl("title", null, lbl + " : " + fmtNum(rate, 1) + " % (" + sk.attempts + " essais)"));
+      svg.appendChild(rect);
+
+      svg.appendChild(
+        svgEl("text", { x: (padL + bw + 6).toFixed(1), y: y + rowH / 2 + 4, class: "chart-label--bold" }, fmtNum(rate, 0) + " %")
+      );
+    });
+
+    container.replaceChildren(svg);
+  }
+
   document.addEventListener("alpine:init", function () {
     var Alpine = window.Alpine;
 
@@ -190,13 +558,23 @@
         },
 
         showNotes: function () {
+          var self = this;
           this.view = "notes";
+          this.$nextTick(function () {
+            self._renderClassCharts();
+            self._renderStudentChart();
+          });
         },
 
         showSkills: function () {
+          var self = this;
           this.view = "skills";
           if (this.classe && !this.skillsData) {
             this.loadSkills();
+          } else {
+            this.$nextTick(function () {
+              self._renderSkillsChart();
+            });
           }
         },
 
@@ -232,6 +610,10 @@
               self.data = payload;
               self.subjects = payload.subjects || ["Toutes"];
               self.loading = false;
+              self.$nextTick(function () {
+                self._renderClassCharts();
+                self._renderStudentChart();
+              });
               if (self.view === "skills") {
                 self.loadSkills();
               } else {
@@ -256,6 +638,9 @@
               self.remediationSel = null;
               self.remediationReady = false;
               self.remediationMessage = "";
+              self.$nextTick(function () {
+                self._renderSkillsChart();
+              });
             })
             .catch(function (err) {
               self.errorMessage = err && err.message ? err.message : "Erreur de chargement des compétences.";
@@ -284,10 +669,35 @@
         },
 
         selectStudent: function (event) {
+          var self = this;
           var row = event && event.currentTarget;
           var sid = row ? row.getAttribute("data-sid") : "";
           if (sid) {
             this.selectedStudentId = sid;
+            this.$nextTick(function () {
+              self._renderStudentChart();
+            });
+          }
+        },
+
+        _renderClassCharts: function () {
+          if (!this.data) {
+            return;
+          }
+          renderDistChart(this.$refs.distChart, this.data);
+          renderClassEvolutionChart(this.$refs.classEvolutionChart, this.data);
+        },
+
+        _renderStudentChart: function () {
+          var st = this._selectedStudent;
+          if (st) {
+            renderStudentChart(this.$refs.studentChart, st);
+          }
+        },
+
+        _renderSkillsChart: function () {
+          if (this.skillsData && this.skillsData.skills) {
+            renderSkillsChart(this.$refs.skillsChart, this.skillsData.skills);
           }
         },
 
@@ -306,6 +716,9 @@
         },
         get isNotesView() {
           return this.hasData && this.view === "notes";
+        },
+        get isNotesWithEvals() {
+          return this.isNotesView && this.hasEvaluations;
         },
         get isSkillsView() {
           return this.hasData && this.view === "skills";

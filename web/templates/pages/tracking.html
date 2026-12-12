@@ -97,6 +97,19 @@
   </details>
 
   <!-- Vue 1 : Notes & Évolution -->
+  <section class="tracking__charts" x-show="isNotesWithEvals" x-cloak aria-label="Graphiques de la classe">
+    <div class="tracking__charts-grid">
+      <div class="tracking-chart-card">
+        <h2 class="conception__subheading">Distribution des moyennes (/20)</h2>
+        <div class="tracking-chart" x-ref="distChart" role="img" aria-label="Histogramme des moyennes de la classe"></div>
+      </div>
+      <div class="tracking-chart-card">
+        <h2 class="conception__subheading">Évolution de la moyenne de classe (/20)</h2>
+        <div class="tracking-chart" x-ref="classEvolutionChart" role="img" aria-label="Courbe d'évolution de la moyenne de la classe"></div>
+      </div>
+    </div>
+  </section>
+
   <div class="tracking__split" x-show="isNotesView" x-cloak>
     <section class="tracking__table-panel" aria-label="Heatmap élèves par évaluation">
       <div class="conception__bar">
@@ -157,6 +170,8 @@
           <span class="badge num" x-text="selectedTrendBadge"></span>
           <span class="badge num" x-text="selectedAbsBadge"></span>
         </div>
+
+        <div class="tracking-chart tracking-chart--student" x-ref="studentChart" role="img" aria-label="Courbe d'évolution de l'élève"></div>
 
         <table class="data-table">
           <thead>
@@ -245,6 +260,11 @@
     <p class="empty-state" x-show="noSkills">
       Aucune donnée de compétence agrégée pour cette classe.
     </p>
+
+    <div class="tracking__skills-chart" x-show="hasSkills">
+      <h2 class="conception__subheading">Taux de réussite par compétence</h2>
+      <div class="tracking-chart" x-ref="skillsChart" role="img" aria-label="Graphique des taux de réussite par compétence"></div>
+    </div>
 
     <div class="tracking__scroll" x-show="hasSkills">
       <table class="data-table tracking-table">
