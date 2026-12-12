@@ -93,7 +93,7 @@ Tests et qualité (équivalents de `make test`, `make lint`, `make ruff` sous Li
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
-.venv\Scripts\python.exe scripts\linter.py --banque src\questions
+.venv\Scripts\python.exe scripts\linter.py --banque demo\banque
 .venv\Scripts\ruff.exe check .
 ```
 

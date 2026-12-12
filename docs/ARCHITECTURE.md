@@ -49,7 +49,7 @@ Principes :
 | `core/generators/` | Générateurs de questions dynamiques 🎲 (automatismes) |
 | `core/qcm_engine.sty` | Moteur LaTeX (environnements `question`, `choices`, `\element`, QR codes, mires, `layout.csv`) — `LPPL-1.3c` |
 | `src/preamble.tex` | Préambule commun (macros maths, `\codeSNT`, `\snippetpath`) |
-| `src/questions/` | Banque de questions du mode historique (`<niveau>/<matière>/<thème>.tex`) |
+| `demo/banque/` | Banque de démonstration (CC-BY-SA) ; la banque réelle vit dans `<workspace>/banque` (source unique, hors dépôt) |
 | `main.template.tex`, `catalogue_template.tex` | Gabarits du sujet et du catalogue (cibles `make`) |
 | `utils/` | Utilitaires partagés : lecture/normalisation CSV (`csv_helper.py`), linter de banque (`linter.py`) |
 | `scripts/` | Points d'entrée CLI : `linter.py`, `run_tests.py` (`make test`), `clean_csv.py` |

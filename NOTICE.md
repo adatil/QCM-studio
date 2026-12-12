@@ -119,7 +119,7 @@ flowchart LR
 4. Mise en page : **1 ou 2 colonnes**, espacement entre questions, afficher les thèmes, mélange global, **numéros fixes** (même tirage pour tous les élèves, sinon un tirage par élève), **mode anonyme** (nombre de copies libre, par défaut élèves + 2). L'élève écrit alors son nom dans un cadre, associé ensuite à la copie.
 5. Avant génération, le **linter** (`make lint`) vérifie les banques : ID en doublon, accolades, `\correctchoice` manquant. Une erreur critique bloque la génération.
 
-Une question à choix multiples est repérée par un trèfle ♣ à côté de son numéro : plusieurs réponses (ou aucune) peuvent être correctes. Pour ajouter des questions, éditez les `.tex` de `src/questions/<niveau>/<matière>/` (IDs avec des tirets `-`, pas de `_`). Le nom de l'`\element{…}` doit être identique au nom du fichier.
+Une question à choix multiples est repérée par un trèfle ♣ à côté de son numéro : plusieurs réponses (ou aucune) peuvent être correctes. Pour ajouter des questions, éditez les `.tex` de `<espace de travail>/banque/<niveau>/<matière>/` (IDs avec des tirets `-`, pas de `_`). Le nom de l'`\element{…}` doit être identique au nom du fichier.
 
 ### 2.3 Génération du sujet et du corrigé
 - **Générer** produit le sujet PDF et crée le dossier de l'évaluation (§3). Deux passes `pdflatex` sont faites : elles sont indispensables pour enregistrer les positions des cases dans `layout.csv`.
@@ -197,7 +197,7 @@ Ce fichier pèse **88 à 98 Mo** sur les évaluations déjà corrigées. La sauv
 QCM-studio/
 ├── run.sh                              lancement (interface web)
 ├── core/ · web/                        code (§5)
-├── main.template.tex · src/preamble.tex · src/questions/<niveau>/<matière>/*.tex   gabarit et banques de questions
+├── main.template.tex · src/preamble.tex · demo/banque/<niveau>/<matière>/*.tex   gabarit et banque de démo
 ├── data/<classe>.csv · data/classes_meta.json    listes d'élèves
 ├── scratch/gui_state.json              réglages mémorisés de l'interface
 ├── scratch/backups/                    suppressions sauvegardées (matières, thèmes)

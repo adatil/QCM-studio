@@ -14,8 +14,15 @@ Ordre de résolution de l'espace de travail (:func:`resolve_paths`) :
    ``AMC_STUDIO_HOME``) ;
 2. clé ``workspace`` de ``<config_dir>/config.json`` (``~/.config/qcm-studio/config.json``) ;
 3. **mode historique** si ``<app>/data/`` existe : ``workspace = app`` et banque
-   ``<app>/src/questions`` (poste de développement, rien n'est déplacé) ;
+   ``<app>/src/questions`` si elle existe encore, sinon ``<app>/demo/banque`` (poste de
+   développement, rien n'est déplacé) ;
 4. sinon ``~/QCM-Studio`` (banque ``<workspace>/banque``).
+
+Une seule source de vérité : la banque réelle vit dans l'espace de travail
+(``<workspace>/banque``, dépôt Git privé), le dépôt applicatif ne livre que ``demo/banque``.
+Si le mode historique est actif alors qu'un espace de travail existe (clé ``workspace`` de
+``config.json`` ou ``~/QCM-Studio``), un avertissement est journalisé
+(:func:`legacy_mode_warning`).
 
 Les dossiers de configuration / cache suivent ``platformdirs`` s'il est installé, sinon XDG
 (``$XDG_CONFIG_HOME`` / ``$XDG_CACHE_HOME``, défauts ``~/.config`` / ``~/.cache``).
@@ -46,6 +53,7 @@ __all__ = [
     "code_root",
     "data_dir",
     "evaluations_dir",
+    "legacy_mode_warning",
     "make_command",
     "portable_root",
     "questions_dir",
@@ -157,9 +165,11 @@ class StudioPaths:
 
     @property
     def banque(self) -> Path:
-        """Banque de questions : ``<app>/src/questions`` (historique) ou ``<workspace>/banque``."""
+        """Banque de questions : ``<workspace>/banque`` ou, en mode historique,
+        ``<app>/src/questions`` si elle existe encore, sinon la banque de démo ``<app>/demo/banque``."""
         if self.legacy:
-            return self.app / "src" / "questions"
+            historic = self.app / "src" / "questions"
+            return historic if historic.is_dir() else self.app / "demo" / "banque"
         return self.workspace / "banque"
 
     @property
@@ -243,13 +253,65 @@ def resolve_paths(app: str | os.PathLike[str] | None = None) -> StudioPaths:
     else:
         workspace, legacy = (Path.home() / DEFAULT_WORKSPACE_DIRNAME).resolve(), False
 
-    return StudioPaths(
+    paths = StudioPaths(
         app=app_dir,
         workspace=workspace,
         config_dir=config_dir,
         cache_dir=cache_dir,
         legacy=legacy,
     )
+    if legacy:
+        legacy_mode_warning(paths)
+    return paths
+
+
+# Avertissements « mode historique » déjà journalisés (un seul par couple app / espace ignoré).
+_LEGACY_WARNED: set[tuple[Path, tuple[Path, ...]]] = set()
+
+
+def legacy_mode_warning(
+    paths: StudioPaths | None = None,
+    *,
+    log: bool = True,
+    once: bool = True,
+    bank: Path | None = None,
+) -> str | None:
+    """Signale le mode historique (``base_dir`` = dépôt) quand un espace de travail existe ailleurs.
+
+    Un espace de travail « existant » est la clé ``workspace`` de ``<config_dir>/config.json``
+    (si elle désigne un dossier autre que l'application) ou ``~/QCM-Studio``. Dans ce cas la banque
+    et les données de cet espace sont ignorées : risque de travailler sur une mauvaise source.
+
+    Retourne le message (``None`` si rien à signaler) et le journalise en ``WARNING`` (une seule
+    fois par configuration si ``once``). ``bank`` : banque réellement utilisée si elle diffère de
+    ``paths.banque`` (ex. ``base_dir`` forcé sur le dépôt).
+    """
+    paths = paths if paths is not None else resolve_paths()
+    if not paths.legacy:
+        return None
+    shadowed: list[Path] = []
+    configured = _workspace_from_config(paths.config_file)
+    if configured is not None and configured != paths.app and configured.is_dir():
+        shadowed.append(configured)
+    default = Path.home() / DEFAULT_WORKSPACE_DIRNAME
+    if default.is_dir():
+        default = default.resolve()
+        if default != paths.app and default not in shadowed:
+            shadowed.append(default)
+    if not shadowed:
+        return None
+    message = (
+        f"Mode historique actif : l'espace de travail est le dépôt applicatif ({paths.app}) et la "
+        f"banque utilisée est {bank if bank is not None else paths.banque}, alors qu'un espace de "
+        f"travail existe ({', '.join(map(str, shadowed))}) : ses données (data/, evaluations/…) "
+        f"et éventuellement sa banque sont IGNORÉES. "
+        f"Définir {HOME_ENV_VAR} ou la clé « workspace » de {paths.config_file} pour l'utiliser."
+    )
+    key = (paths.app, tuple(shadowed))
+    if log and (not once or key not in _LEGACY_WARNED):
+        _LEGACY_WARNED.add(key)
+        logger.warning(message)
+    return message
 
 
 # --------------------------------------------------------------------------- compilation via make
@@ -265,7 +327,7 @@ def make_command(
     """Commande ``make -C <build_dir> -f <app>/Makefile <target> APP_DIR=… DATA_DIR=…``.
 
     Le Makefile exporte ``TEXINPUTS=.:<app>/:<app>/core//:<app>/src//:`` pour trouver les gabarits.
-    ``banque`` (facultatif) fixe ``BANQUE_DIR`` ; défaut côté Makefile : ``<app>/src/questions``.
+    ``banque`` (facultatif) fixe ``BANQUE_DIR`` ; défaut côté Makefile : ``<app>/demo/banque``.
     """
     cmd = [
         "make",
@@ -312,12 +374,11 @@ def app_file(base_dir: str | os.PathLike[str] | None, *parts: str) -> Path:
 
 
 def questions_dir(base_dir: str | os.PathLike[str] | None = None) -> Path:
-    """Banque de questions : ``<base_dir>/src/questions`` si elle existe, sinon celle du code."""
-    if base_dir is not None:
-        candidate = Path(base_dir).resolve() / "src" / "questions"
-        if candidate.is_dir():
-            return candidate
-    return code_root() / "src" / "questions"
+    """Alias historique de :func:`bank_root` (banque active, jamais une copie cachée du code).
+
+    Autrefois repli sur ``<code>/src/questions`` : supprimé (une seule source de vérité).
+    """
+    return bank_root(base_dir)
 
 
 def bank_root(

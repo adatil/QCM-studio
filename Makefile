@@ -9,9 +9,12 @@
 # Racine de l'application (dossier de ce Makefile, avec « / » final)
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 APP_DIR ?= $(MAKEFILE_DIR)
-# Espace de travail : listes d'élèves et banque de questions (défauts : mode historique)
+# Espace de travail : listes d'élèves et banque de questions.
+# La banque réelle vit hors du dépôt (ex. ~/QCM-Studio/banque, dépôt Git privé) : l'application
+# passe toujours BANQUE_DIR explicitement. Défaut de développement : la banque de démo du dépôt.
+#   make lint BANQUE_DIR=~/QCM-Studio/banque   # linter la banque personnelle
 DATA_DIR ?= $(APP_DIR)data
-BANQUE_DIR ?= $(APP_DIR)src/questions
+BANQUE_DIR ?= $(APP_DIR)demo/banque
 
 # « . » (dossier de build) d'abord, puis l'application, puis les chemins TeX par défaut (« : » final)
 export TEXINPUTS := .:$(APP_DIR):$(APP_DIR)core//:$(APP_DIR)src//:$(TEXINPUTS)
@@ -41,7 +44,7 @@ all: help
 help:
 	@echo "Logiciel de Pilotage AMC-QCM"
 	@echo "Usage : make prepare CLASS=xxx LEVEL=2nde SUBJECT=yyy THEMES=t1/n1,t2/n2 [SHUFFLE=1]"
-	@echo "        make lint   (toute la banque)   |   make test   (suite de tests)   |   make ruff   (qualité Python)"
+	@echo "        make lint   (banque BANQUE_DIR, défaut demo/banque)   |   make test   (suite de tests)   |   make ruff   (qualité Python)"
 
 # Force 3eme pour l'histoire si non spécifié
 ifeq ($(SUBJECT),histoire)

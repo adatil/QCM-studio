@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Écran Conception : lecture seule de la banque ``src/questions`` et aperçu PDF → WebP.
+"""Écran Conception : lecture de la banque active (``core.paths.bank_root``) et aperçu PDF → WebP.
 
 Toutes les entrées (niveau, matière, thème, identifiants, révision) sont validées
 strictement (aucun séparateur de chemin, aucun ``..``) puis le chemin résolu est vérifié
-comme descendant de ``src/questions``. La compilation se fait exclusivement dans
+comme descendant de la racine de la banque. La compilation se fait exclusivement dans
 ``preview_dir/<rev>/build-*`` : rien n'est jamais écrit dans le dépôt.
 """
 
@@ -201,7 +201,7 @@ def _sorted_dirs(parent: Path, exclude: frozenset[str] = frozenset()) -> list[st
 
 
 def list_levels(base_dir: Path) -> list[str]:
-    """Niveaux disponibles (sous-dossiers de ``src/questions``), triés."""
+    """Niveaux disponibles (sous-dossiers de la banque active), triés."""
     return _sorted_dirs(_questions_root(base_dir))
 
 
@@ -1252,7 +1252,7 @@ def _validate_element_block(latex_block: Any, theme: str) -> tuple[str, str]:
 def save_generated_question(
     base_dir: Path, level: str, subject: str, theme: str, latex_block: str
 ) -> dict[str, Any]:
-    """Ajoute un bloc ``\\element{theme}{…}`` validé à ``src/questions/<niveau>/<matière>/<thème>.tex``.
+    """Ajoute un bloc ``\\element{theme}{…}`` validé à ``<banque>/<niveau>/<matière>/<thème>.tex``.
 
     Écriture atomique ; le fichier est créé s'il n'existe pas. Refuse tout identifiant déjà présent
     dans la banque.

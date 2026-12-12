@@ -79,7 +79,7 @@ def get_environment_diagnostics(base_dir: Path) -> dict[str, Any]:
         for mod, label, role, required in py_libs
     ]
 
-    # Banque active : <base>/banque (espace de travail séparé) ou <base>/src/questions (historique)
+    # Banque active (source unique) : <base>/banque, sinon résolution core.paths.bank_root
     questions_root = bank_root(base_dir)
     evals_root = base_dir / "evaluations"
     return {

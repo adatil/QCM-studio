@@ -204,7 +204,7 @@ def get_existing_ids(tex_path):
 
 
 def get_all_existing_ids(base_dir):
-    """Scanne tous les fichiers .tex de src/questions pour collecter les IDs existants."""
+    """Scanne tous les fichiers .tex de la banque active (:func:`bank_root`) pour collecter les IDs."""
     all_ids = set()
     for tex_file in glob.glob(os.path.join(os.fspath(questions_dir(base_dir)), "**", "*.tex"), recursive=True):
         all_ids |= get_existing_ids(tex_file)

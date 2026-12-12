@@ -60,11 +60,14 @@ def test_workspace_override_wins(clean_env: pytest.MonkeyPatch, tmp_path: Path) 
 
 
 def test_questions_dir_and_templates(tmp_path: Path) -> None:
-    assert paths.questions_dir() == paths.code_root() / "src" / "questions"
-    # base sans banque -> repli sur la banque du code
-    assert paths.questions_dir(tmp_path) == paths.code_root() / "src" / "questions"
+    # Alias de bank_root : jamais de repli caché sur une banque embarquée dans le code.
+    assert paths.questions_dir() == paths.bank_root()
+    assert paths.questions_dir(tmp_path) == paths.bank_root(tmp_path)
+    assert paths.questions_dir(tmp_path) != paths.code_root() / "src" / "questions"
     (tmp_path / "src" / "questions").mkdir(parents=True)
     assert paths.questions_dir(tmp_path) == tmp_path.resolve() / "src" / "questions"
+    (tmp_path / "banque").mkdir()
+    assert paths.questions_dir(tmp_path) == tmp_path.resolve() / "banque"
 
     tpl, preamble = paths.templates(tmp_path)
     assert tpl == tmp_path.resolve() / "main.template.tex"

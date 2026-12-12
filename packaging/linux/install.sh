@@ -105,7 +105,8 @@ MODE="copy"
 SKIP_APT=0
 SKIP_UV=0
 ASSUME_YES=0
-BANK_CHOICE="ask"  # ask | full | demo
+BANK_SOURCE=""     # --bank DIR : banque personnelle à copier (sinon banque de démonstration)
+FULL_BANK_DEPRECATED=0
 
 usage() {
     cat <<EOF
@@ -114,8 +115,10 @@ Installation de $APP_TITLE pour l'utilisateur courant (sans root).
 Usage : $(basename "$0") [options]
 
   --dev        Ne copie pas le code : le lanceur pointe vers ce dépôt ($SRC_DIR)
-  --full-bank  Installe la banque complète (src/questions) sans demander
-  --demo-only  Installe uniquement la banque de démonstration (29 questions)
+  --bank DIR   Copie la banque personnelle DIR (ex. clone du dépôt Git privé de la banque)
+               dans l'espace de travail si celui-ci n'a pas encore de banque
+  --demo-only  Installe uniquement la banque de démonstration (29 questions, défaut)
+  --full-bank  Obsolète : la banque complète n'est plus livrée avec le code (voir --bank)
   --skip-apt   Ne propose pas l'installation des paquets système (tests / CI)
   --skip-uv    Ne crée pas l'environnement Python (réutilise .venv s'il existe)
   -y, --yes    Répond « oui » aux confirmations (installation apt comprise)
@@ -129,8 +132,12 @@ EOF
 while (($#)); do
     case "$1" in
         --dev) MODE="dev" ;;
-        --full-bank) BANK_CHOICE="full" ;;
-        --demo-only) BANK_CHOICE="demo" ;;
+        --bank)
+            [[ $# -ge 2 && -n "$2" ]] || { echo "--bank attend un dossier" >&2; exit 2; }
+            BANK_SOURCE="$2"; shift ;;
+        --bank=*) BANK_SOURCE="${1#--bank=}" ;;
+        --full-bank) FULL_BANK_DEPRECATED=1 ;;
+        --demo-only) BANK_SOURCE="" ;;
         --skip-apt) SKIP_APT=1 ;;
         --skip-uv | --offline) SKIP_UV=1 ;;
         -y | --yes) ASSUME_YES=1 ;;
@@ -427,6 +434,7 @@ write_user_config() {
 step "Espace de travail ($WORKSPACE)"
 if [[ "$MODE" == "dev" && -z "${QCM_STUDIO_HOME:-}" && -d "$SRC_DIR/data" ]]; then
     ok "mode développement historique : l'espace de travail reste le dépôt ($SRC_DIR)"
+    warn "mode historique : la banque utilisée sera demo/banque ; configurer un espace de travail (QCM_STUDIO_HOME ou clé « workspace ») pour la banque réelle"
 else
     for sub in banque evaluations data exports scans logs; do
         mkdir -p "$WORKSPACE/$sub"
@@ -434,25 +442,19 @@ else
     # Données d'élèves et copies scannées : accès réservé au propriétaire
     chmod 0700 "$WORKSPACE/data" "$WORKSPACE/scans" "$WORKSPACE/evaluations" "$WORKSPACE/logs"
     ok "dossiers créés (data/, scans/, evaluations/, logs/ en 0700)"
+    if ((FULL_BANK_DEPRECATED)); then
+        warn "--full-bank est obsolète : la banque complète n'est plus livrée avec le code (utiliser --bank DIR)"
+    fi
+    # Une seule source de vérité : la banque vit dans l'espace de travail ($WORKSPACE/banque),
+    # jamais dans le dépôt applicatif (qui ne contient que demo/banque).
     if [[ -n "$(ls -A "$WORKSPACE/banque")" ]]; then
         ok "banque existante conservée"
-    elif [[ -d "$SRC_DIR/src/questions" && -d "$SRC_DIR/demo/banque" ]]; then
-        use_full=0
-        if [[ "$BANK_CHOICE" == "full" ]]; then
-            use_full=1
-        elif [[ "$BANK_CHOICE" == "ask" ]] && confirm "Installer la banque complète de questions (Maths/SNT/NSI, ~1 800 questions) plutôt que la démo seule ?"; then
-            use_full=1
+    elif [[ -n "$BANK_SOURCE" ]]; then
+        if [[ ! -d "$BANK_SOURCE" ]]; then
+            die "banque introuvable : $BANK_SOURCE"
         fi
-        if ((use_full)); then
-            cp -a "$SRC_DIR/src/questions/." "$WORKSPACE/banque/"
-            ok "banque complète copiée dans $WORKSPACE/banque"
-        else
-            cp -a "$SRC_DIR/demo/banque/." "$WORKSPACE/banque/"
-            ok "banque de démonstration copiée dans $WORKSPACE/banque"
-        fi
-    elif [[ -d "$SRC_DIR/src/questions" ]]; then
-        cp -a "$SRC_DIR/src/questions/." "$WORKSPACE/banque/"
-        ok "banque complète copiée dans $WORKSPACE/banque"
+        cp -a "$BANK_SOURCE/." "$WORKSPACE/banque/"
+        ok "banque personnelle copiée depuis $BANK_SOURCE dans $WORKSPACE/banque"
     elif [[ -d "$SRC_DIR/demo/banque" ]]; then
         cp -a "$SRC_DIR/demo/banque/." "$WORKSPACE/banque/"
         ok "banque de démonstration copiée dans $WORKSPACE/banque"

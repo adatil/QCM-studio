@@ -421,7 +421,7 @@ async def api_ai_generate(request: Request, payload: AIGenerateRequest) -> JSONR
 
 @router.post("/api/conception/ia/enregistrer")
 async def api_ai_save(request: Request, payload: AISaveRequest) -> JSONResponse:
-    """Ajoute une question générée (relue) à la banque ``src/questions/<niveau>/<matière>/<thème>.tex``."""
+    """Ajoute une question générée (relue) à la banque active ``<banque>/<niveau>/<matière>/<thème>.tex``."""
     try:
         result = await run_in_threadpool(
             svc.save_generated_question,

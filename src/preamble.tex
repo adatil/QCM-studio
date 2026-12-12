@@ -49,6 +49,8 @@
 % Macro pour l'inclusion de snippets de code
 % Chemin par défaut : 2nde/snt. Pour un autre niveau, redéfinir en tête du fichier .tex :
 %   \renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}
+% Forme historique « src/questions/<niveau>/<matière>/snippets » : QCM Studio la réécrit à la
+% génération en chemin absolu vers la banque active (<espace de travail>/banque).
 \providecommand{\snippetpath}{src/questions/2nde/snt/snippets}
 \newcommand{\codeSNT}[1]{\lstinputlisting{\snippetpath/#1.py}}
 

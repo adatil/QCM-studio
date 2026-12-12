@@ -3,9 +3,10 @@
 """Linter de la banque de questions.
 
 Usage :
-  scripts/linter.py                              # toute la banque (src/questions)
+  scripts/linter.py                              # banque active (espace de travail, ex. ~/QCM-Studio/banque)
+  scripts/linter.py --banque demo/banque         # une banque explicite (ex. la banque de démo)
   scripts/linter.py --level 2nde --subject snt   # un niveau / une matière
-  scripts/linter.py src/questions/1ere/nsi/nsi-listes.tex   # un fichier ou dossier
+  scripts/linter.py ~/QCM-Studio/banque/1ere/nsi/nsi-listes.tex   # un fichier ou dossier
 
 Contrôles notables : IDs uniques, Règle 5 (\\element == nom de fichier), Règle 8 (1ère NSI) et
 format du tag multi-niveaux « % niveaux: 2nde, 1ere, Terminale » (en-tête de fichier ou question,
@@ -30,11 +31,16 @@ def main(argv=None):
     parser.add_argument("--subject", help="Matière (ex: snt, nsi) ; nécessite --level.")
     parser.add_argument(
         "--banque",
-        help="Racine de la banque de questions (défaut : src/questions de l'application).",
+        help="Racine de la banque de questions (défaut : banque active de l'espace de travail).",
     )
     args = parser.parse_args(argv)
 
-    q_dir = os.path.abspath(args.banque) if args.banque else os.path.join(base_dir, "src", "questions")
+    if args.banque:
+        q_dir = os.path.abspath(args.banque)
+    else:
+        from core.paths import bank_root
+
+        q_dir = os.fspath(bank_root())
     try:
         target = resolve_lint_target(q_dir, path=args.path, level=args.level, subject=args.subject)
     except ValueError as e:

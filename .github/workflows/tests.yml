@@ -36,7 +36,7 @@ jobs:
         run: .venv/bin/ruff check .
 
       - name: Linter de la banque de questions
-        run: .venv/bin/python scripts/linter.py --banque src/questions
+        run: .venv/bin/python scripts/linter.py --banque demo/banque
 
       - name: Pytest
         run: .venv/bin/python -m pytest -q

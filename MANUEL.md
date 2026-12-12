@@ -41,7 +41,7 @@ L'espace de travail est résolu dans cet ordre : variable `QCM_STUDIO_HOME` → 
 
 | Dossier | Contenu |
 |---|---|
-| `banque/` *(ou `src/questions/` en mode historique)* | Questions `.tex` rangées en `<niveau>/<matière>/<thème>.tex`, avec `snippets/` |
+| `banque/` *(source unique ; dépôt Git privé conseillé — `demo/banque/` en mode historique)* | Questions `.tex` rangées en `<niveau>/<matière>/<thème>.tex`, avec `snippets/` |
 | `data/` | Listes d'élèves `<classe>.csv`, banque d'écritures, métadonnées de classes |
 | `evaluations/` | Une évaluation par dossier : sujet, corrigé, `layout.csv`, `answer_key.json`, `session.json`, `scores.json`, copies annotées, exports |
 | `scans/`, `exports/`, `logs/` | Scans, exports et journaux techniques (sans noms d'élèves ni clés) |

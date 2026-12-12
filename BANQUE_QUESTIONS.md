@@ -11,7 +11,7 @@ Ce guide explique comment créer des thèmes et des questions LaTeX pour **QCM S
 La banque suit l'arborescence `<niveau>/<matière>/<thème>.tex` :
 
 ```text
-banque/                       ← ~/QCM-Studio/banque (ou src/questions/ en mode historique)
+banque/                       ← ~/QCM-Studio/banque (dépôt Git privé, source unique)
 ├── 2nde/
 │   ├── maths/
 │   └── snt/
@@ -24,7 +24,8 @@ banque/                       ← ~/QCM-Studio/banque (ou src/questions/ en mode
 ```
 
 - **Mode installé** : `~/QCM-Studio/banque/` (ou `$QCM_STUDIO_HOME/banque/`, `workspace\banque\` en pack Windows).
-- **Mode historique / développement** (dépôt contenant `data/`) : `src/questions/`.
+- **Une seule source de vérité** : la banque réelle vit **uniquement** dans l'espace de travail ; le dépôt applicatif ne contient que `demo/banque/` et les fixtures de tests. Versionnez votre banque comme un dépôt Git local privé (`git init` dans `banque/`, jamais de `git push` public).
+- **Mode historique / développement** (dépôt contenant `data/`, sans espace de travail configuré) : banque de démo `demo/banque/`. Un avertissement est journalisé si ce mode est actif alors qu'un espace de travail (`config.json` → `workspace`, ou `~/QCM-Studio`) existe.
 
 Les dossiers de niveau et de matière sont détectés automatiquement (le dossier `snippets/` est ignoré). Après ajout ou modification, rechargez la page **Conception**.
 
@@ -155,7 +156,7 @@ Les générateurs Python de `core/generators/` (automatismes : calcul numérique
 N'écrivez **jamais** le code directement dans le `.tex` (`\begin{lstlisting}` est à éviter) : placez-le dans un fichier `snippets/<id>.py` à côté du thème et appelez `\codeSNT{<id>}`.
 
 ```text
-src/questions/1ere/nsi/
+banque/1ere/nsi/
 ├── nsi-listes.tex
 └── snippets/
     └── nsi-liste-01.py      ← t = []
@@ -164,7 +165,7 @@ src/questions/1ere/nsi/
 ```
 
 ```latex
-\renewcommand{\snippetpath}{src/questions/1ere/nsi/snippets}   % en tête du fichier, hors 2nde/snt
+\renewcommand{\snippetpath}{1ere/nsi/snippets}   % en tête du fichier, hors 2nde/snt (relatif à la banque)
 
 \element{nsi-listes}{
   \begin{question}{nsi-liste-01}
@@ -199,10 +200,10 @@ Balises HTML (SNT) : utilisez `\texttt{<h1>}`.
 ## 8. Vérifier sa banque
 
 ```bash
-make lint                                           # toute la banque (IDs dupliqués inter-matières)
-make lint-target LEVEL=1ere SUBJECT=nsi             # un niveau / une matière
-.venv/bin/python scripts/linter.py src/questions/1ere/nsi/nsi-listes.tex   # un fichier
-.venv/bin/python scripts/linter.py --banque ~/QCM-Studio/banque            # banque de l'espace de travail
+.venv/bin/python scripts/linter.py                  # banque active (IDs dupliqués inter-matières)
+.venv/bin/python scripts/linter.py --banque ~/QCM-Studio/banque --level 1ere --subject nsi   # un niveau / une matière
+.venv/bin/python scripts/linter.py ~/QCM-Studio/banque/1ere/nsi/nsi-listes.tex   # un fichier
+make lint BANQUE_DIR=~/QCM-Studio/banque            # via make (défaut : demo/banque)
 ```
 
 Le linter (`utils/linter.py`) signale : identifiants dupliqués ou contenant `_`, `\element` différent du nom de fichier ou finissant par un chiffre, questions hors `\element`, absence de `choices` / `\reponsecourte` ou de `\correctchoice`, accolades déséquilibrées, `_` non protégés, violations de la règle 1ère NSI et erreurs de syntaxe des snippets.

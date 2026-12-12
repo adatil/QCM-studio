@@ -307,7 +307,7 @@ def resolve_lint_target(questions_root, path=None, level=None, subject=None):
     """Détermine la cible du linter.
 
     - path : fichier .tex ou dossier explicite (prioritaire) ;
-    - level / subject : restreint à src/questions/<niveau>[/<matière>] ;
+    - level / subject : restreint à <questions_root>/<niveau>[/<matière>] ;
     - rien : toute la banque (questions_root).
     """
     if path:
@@ -334,12 +334,17 @@ def _iter_tex_files(target):
                 yield os.path.join(root, file)
 
 
-def run_linter(base_dir="src/questions"):
+def run_linter(base_dir=None):
     """Analyse un dossier (récursivement) ou un fichier .tex unique.
 
+    ``base_dir`` absent : banque active (:func:`core.paths.bank_root`).
     Note : la détection des ID dupliqués ne couvre que la cible analysée ;
-    `make lint` (sans argument) reste l'analyse globale de référence.
+    ``scripts/linter.py --banque <racine>`` reste l'analyse globale de référence.
     """
+    if base_dir is None:
+        from core.paths import bank_root
+
+        base_dir = os.fspath(bank_root())
     all_errors = {}
     all_warnings = {}
     global_ids = {}

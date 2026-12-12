@@ -117,9 +117,17 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt   # requirement
 ```
 
 `run_web.sh` et `run.sh` exécutent `.venv/bin/python -m web` depuis la racine du dépôt.
-Si le dépôt contient un dossier `data/`, QCM Studio fonctionne en **mode historique** : le
-dépôt sert d'espace de travail et la banque est `src/questions/`. Sinon, l'espace de travail
-est `~/QCM-Studio/` (ou `$QCM_STUDIO_HOME`).
+Si le dépôt contient un dossier `data/` et qu'aucun espace de travail n'est configuré, QCM Studio
+fonctionne en **mode historique** : le dépôt sert d'espace de travail et la banque est la démo
+`demo/banque/` (le dépôt ne contient plus de banque réelle). Sinon, l'espace de travail est
+`~/QCM-Studio/` (ou `$QCM_STUDIO_HOME`, ou la clé `workspace` de
+`~/.config/qcm-studio/config.json`). Un avertissement est journalisé au démarrage si le mode
+historique masque un espace de travail existant.
+
+La banque réelle est la **seule source de vérité** : `<espace de travail>/banque/`, à versionner
+comme un dépôt Git local privé. Pour l'installer sur un nouveau poste :
+`./packaging/linux/install.sh --bank /chemin/vers/ma-banque` (sinon la banque de démonstration
+est copiée).
 
 Variante : `./packaging/linux/install.sh --dev` installe le lanceur et l'entrée de menu en
 les faisant pointer vers le dépôt.

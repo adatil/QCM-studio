@@ -58,7 +58,7 @@ Ce document récapitule l'avancement et les évolutions prévues pour le pipelin
 - [x] `requirements-dev.txt` (`pytest`, `ruff` épinglés) + cible `make ruff` ; 215 avertissements ruff corrigés (`ruff check .` propre).
 
 **Données (hors dépôt, Stockage_2) — à faire par l'enseignant**
-- [ ] Le pack partagé (`git archive`, `install.sh`, build Windows) ne contient que `src/questions/` + `demo/` : partager via ces canaux, **jamais** en zippant le dossier de travail.
+- [ ] Le pack partagé (`git archive`, `install.sh`, build Windows) ne contient que `demo/` (la banque réelle vit dans `<workspace>/banque`, dépôt Git privé — Piste A) : partager via ces canaux, **jamais** en zippant le dossier de travail.
 - [ ] Archiver / supprimer les anciennes données réelles restées dans le dépôt de travail (`data/`, `evaluations/`, `projets/`, `scratch/`, PDF racine, 2ᵉ copie du profil Chrome Éléa + cookies) : l'espace de travail actif est `QCM-Studio/`.
 - [ ] Ancien dossier `AMC-QCM/` : `.env` (clé Gemini) en `664` → révoquer la clé si inutilisée ; passer `mapping_SECRET_*.csv` et exports Éléa en `600`.
 

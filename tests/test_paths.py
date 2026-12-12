@@ -123,6 +123,80 @@ def test_env_pointing_to_app_is_legacy(home: Path, app: Path, monkeypatch: pytes
     assert sp.banque == app.resolve() / "src" / "questions"
 
 
+# --------------------------------------------------------------------------- source unique (Piste A)
+
+
+def test_legacy_bank_falls_back_to_demo_when_src_questions_absent(home: Path, tmp_path: Path) -> None:
+    # Dépôt applicatif sans src/questions (la banque réelle vit dans l'espace de travail).
+    app = tmp_path / "app-sans-banque"
+    (app / "data").mkdir(parents=True)
+    (app / "demo" / "banque").mkdir(parents=True)
+    sp = paths.resolve_paths(app)
+    assert sp.legacy is True
+    assert sp.banque == app.resolve() / "demo" / "banque"
+
+
+def test_no_legacy_warning_without_other_workspace(
+    home: Path, app: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    (app / "data").mkdir()
+    with caplog.at_level("WARNING", logger="core.paths"):
+        sp = paths.resolve_paths(app)
+    assert sp.legacy is True
+    assert paths.legacy_mode_warning(sp, log=False) is None
+    assert "Mode historique" not in caplog.text
+
+
+def test_legacy_warning_when_home_qcm_studio_exists(
+    home: Path, app: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    (app / "data").mkdir()
+    (home / "QCM-Studio" / "banque").mkdir(parents=True)
+    paths._LEGACY_WARNED.clear()
+    with caplog.at_level("WARNING", logger="core.paths"):
+        sp = paths.resolve_paths(app)
+        paths.resolve_paths(app)  # journalisé une seule fois
+    assert sp.legacy is True
+    assert caplog.text.count("Mode historique actif") == 1
+    assert str((home / "QCM-Studio").resolve()) in caplog.text
+    message = paths.legacy_mode_warning(sp, log=False)
+    assert message is not None and paths.HOME_ENV_VAR in message
+
+
+def test_legacy_warning_when_config_workspace_exists_but_env_forces_app(
+    home: Path, app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configured = tmp_path / "ws-config"
+    (configured / "banque").mkdir(parents=True)
+    _write_studio_config(home, {"workspace": str(configured)})
+    monkeypatch.setenv("QCM_STUDIO_HOME", str(app))
+    sp = paths.resolve_paths(app)
+    assert sp.legacy is True
+    message = paths.legacy_mode_warning(sp, log=False)
+    assert message is not None and str(configured.resolve()) in message
+
+
+def test_no_warning_outside_legacy_mode(home: Path, app: Path, tmp_path: Path) -> None:
+    (home / "QCM-Studio").mkdir()
+    _write_studio_config(home, {"workspace": str(tmp_path / "ws")})
+    assert paths.legacy_mode_warning(paths.resolve_paths(app), log=False) is None
+
+
+def test_web_startup_warns_when_base_dir_is_repo(
+    home: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from web.app import warn_legacy_mode
+
+    (home / "QCM-Studio").mkdir()
+    # base_dir explicite hors du dépôt (tests, espace séparé) : silence.
+    assert warn_legacy_mode(tmp_path) is None
+    with caplog.at_level("WARNING", logger="web.app"):
+        message = warn_legacy_mode(paths.code_root())
+    assert message is not None
+    assert "Démarrage de QCM Studio" in caplog.text
+    assert str((home / "QCM-Studio").resolve()) in caplog.text
+
+
 def test_workspace_root_follows_resolution(home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("QCM_STUDIO_HOME", str(tmp_path / "ws"))
     assert paths.workspace_root() == (tmp_path / "ws").resolve()

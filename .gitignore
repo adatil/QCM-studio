@@ -10,6 +10,10 @@ scans/
 /config.json
 # Journaux de l'application
 logs/
+# Banque de questions réelle : source unique dans l'espace de travail (<workspace>/banque,
+# dépôt Git privé). Le dépôt applicatif ne livre que demo/banque et les fixtures de tests.
+/src/questions/
+/banque/
 
 # Fichiers de travail générés à la racine (contiennent des noms d'élèves)
 /students*.csv

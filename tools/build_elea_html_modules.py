@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
 Extrait les questions d'automatismes (BO 2025, 6 thèmes × 2 niveaux : 2nde & 1ere)
-depuis les banques LaTeX AMC (`src/questions/{2nde,1ere}/automatismes/*.tex`) et
+depuis la banque active (`<banque>/{2nde,1ere}/automatismes/*.tex`, option `--banque`) et
 génère les fichiers JSON prêts pour les modules HTML autonomes Éléa/Moodle
 (zéro CDN externe) :
   - scratch/elea_data_2nde.json
@@ -1105,11 +1105,23 @@ def audit_questions(questions: list[dict[str, Any]], level: str) -> list[str]:
     return issues
 
 
-def build_all() -> None:
+def _default_bank() -> Path:
+    """Banque active de l'espace de travail (source unique, ex. ~/QCM-Studio/banque)."""
+    import sys
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from core.paths import bank_root
+
+    return bank_root()
+
+
+def build_all(banque: Path | None = None) -> None:
     all_issues: list[str] = []
+    bank = Path(banque) if banque is not None else _default_bank()
 
     for level, out_path in LEVEL_OUTPUTS.items():
-        base_dir = ROOT / "src" / "questions" / level / "automatismes"
+        base_dir = bank / level / "automatismes"
         all_questions: list[dict[str, Any]] = []
         counts_by_theme: dict[str, dict[str, int]] = {}
 
@@ -1155,4 +1167,8 @@ def build_all() -> None:
 
 
 if __name__ == "__main__":
-    build_all()
+    import argparse
+
+    _parser = argparse.ArgumentParser(description=__doc__.splitlines()[1] if __doc__ else None)
+    _parser.add_argument("--banque", type=Path, help="Racine de la banque (défaut : banque active).")
+    build_all(_parser.parse_args().banque)

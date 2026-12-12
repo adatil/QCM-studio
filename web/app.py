@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -14,7 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from core.paths import workspace_root
+from core.paths import bank_root, code_root, legacy_mode_warning, resolve_paths, workspace_root
 from web.jobs import JobManager
 from web.routers import classes as classes_router
 from web.routers import conception as conception_router
@@ -28,6 +30,8 @@ from web.security import SecurityMiddleware, auth_router, generate_session_token
 from web.services import settings_service
 
 __all__ = ["NAV_ITEMS", "create_app", "licence_notice"]
+
+logger = logging.getLogger(__name__)
 
 WEB_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = WEB_DIR.parent
@@ -64,6 +68,22 @@ def licence_notice() -> str:
     except OSError:
         full_text = "Texte intégral : https://www.gnu.org/licenses/agpl-3.0.txt\n"
     return f"{LICENCE_HEADER}\n{'=' * 72}\n\n{full_text}"
+
+
+def warn_legacy_mode(base_dir: Path | None) -> str | None:
+    """Avertit au démarrage si l'interface tourne en mode historique (espace = dépôt applicatif)
+    alors qu'un espace de travail configuré (``config.json`` → ``workspace``) ou ``~/QCM-Studio``
+    existe. Ne fait rien si ``base_dir`` désigne un autre dossier (tests, espace explicite)."""
+    if base_dir is not None and Path(base_dir).resolve() != code_root():
+        return None
+    paths = resolve_paths()
+    if base_dir is not None and not paths.legacy:
+        # base_dir forcé sur le dépôt : même risque que le mode historique.
+        paths = replace(paths, workspace=paths.app, legacy=True)
+    message = legacy_mode_warning(paths, log=False, bank=bank_root(base_dir) if base_dir else None)
+    if message:
+        logger.warning("Démarrage de QCM Studio — %s", message)
+    return message
 
 # (slug, libellé, icône, description) — rail de navigation principal.
 NAV_ITEMS: tuple[tuple[str, str, str, str], ...] = (
@@ -116,6 +136,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.base_dir = Path(base_dir).resolve() if base_dir else workspace_root()
+    warn_legacy_mode(base_dir)
     app.state.job_manager = job_manager
     app.state.preview_dir = preview_root
     app.state.privacy_state = PrivacyState()

@@ -35,7 +35,7 @@ Depuis la racine du dépôt :
 | `make test` | suite de tests (`scripts/run_tests.py` : pytest si installé, sinon unittest) |
 | `make ruff` | style et erreurs Python (configuration dans `pyproject.toml`) |
 
-Équivalents directs : `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .`, `.venv/bin/python scripts/linter.py --banque src/questions`. La CI GitHub (`.github/workflows/tests.yml`) exécute ces trois contrôles sous Python 3.14.
+Équivalents directs : `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .`, `.venv/bin/python scripts/linter.py --banque demo/banque` (la banque réelle n'est pas dans le dépôt : elle vit dans l'espace de travail, `<workspace>/banque`). La CI GitHub (`.github/workflows/tests.yml`) exécute ces trois contrôles sous Python 3.14.
 
 Puis :
 
