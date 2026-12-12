@@ -119,8 +119,8 @@ async def api_search(
     no_skill: bool = False,
     limit: int = 200,
 ) -> JSONResponse:
-    rows = await _call(
-        svc.search,
+    data = await _call(
+        svc.search_page,
         _base_dir(request),
         level=level or None,
         subject=subject or None,
@@ -132,7 +132,7 @@ async def api_search(
         no_skill=no_skill,
         limit=limit,
     )
-    return JSONResponse({"count": len(rows), "questions": rows}, headers=NO_STORE)
+    return JSONResponse(data, headers=NO_STORE)
 
 
 @router.get("/api/banque/question")

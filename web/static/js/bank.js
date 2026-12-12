@@ -91,6 +91,9 @@
         fText: "",
         fNoSkill: false,
         results: [],
+        totalResults: 0,
+        searchLimit: 200,
+        searching: false,
         searched: false,
         searchError: "",
 
@@ -146,8 +149,15 @@
               self.searchError = err.message || "Index de la banque indisponible.";
             });
         },
-        search: function () {
+        search: function (keepLimit) {
           var self = this;
+          if (keepLimit !== true) {
+            this.searchLimit = 200;
+          }
+          var skillVal = (this.$refs.fSkillInput ? this.$refs.fSkillInput.value : this.fSkill) || "";
+          var textVal = (this.$refs.fTextInput ? this.$refs.fTextInput.value : this.fText) || "";
+          this.fSkill = skillVal;
+          this.fText = textVal;
           var params = new window.URLSearchParams();
           var pairs = [
             ["level", this.fLevel],
@@ -155,12 +165,13 @@
             ["theme", this.fTheme],
             ["diff", this.fDiff],
             ["qformat", this.fFormat],
-            ["q", this.fText.trim()],
+            ["q", textVal.trim()],
+            ["limit", String(this.searchLimit)],
           ];
           if (this.fNoSkill) {
             params.set("no_skill", "true");
           } else {
-            pairs.push(["skill", this.fSkill.trim()]);
+            pairs.push(["skill", skillVal.trim()]);
           }
           pairs.forEach(function (p) {
             if (p[1]) {
@@ -168,15 +179,24 @@
             }
           });
           this.searchError = "";
+          this.searching = true;
           return fetchJson("/api/banque/questions?" + params.toString())
             .then(function (data) {
               self.results = (data && data.questions) || [];
+              self.totalResults = Number((data && data.total !== undefined ? data.total : self.results.length) || 0);
               self.searched = true;
+              self.searching = false;
             })
             .catch(function (err) {
               self.results = [];
+              self.totalResults = 0;
+              self.searching = false;
               self.searchError = err.message || "Recherche impossible.";
             });
+        },
+        loadMore: function () {
+          this.searchLimit = Math.min(1000, this.searchLimit + 200);
+          return this.search(true);
         },
         resetFilters: function () {
           this.fLevel = "";
@@ -641,7 +661,16 @@
           return this.facets.files || [];
         },
         get resultCountLabel() {
+          if (this.totalResults > this.results.length) {
+            return this.results.length + " / " + this.totalResults;
+          }
           return String(this.results.length);
+        },
+        get hasMoreResults() {
+          return this.results.length < this.totalResults && this.searchLimit < 1000;
+        },
+        get searchBtnLabel() {
+          return this.searching ? "Recherche…" : "Rechercher";
         },
         get noResults() {
           return this.searched && !this.searchError && this.results.length === 0;

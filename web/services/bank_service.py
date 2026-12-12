@@ -323,6 +323,54 @@ def search(
     ]
 
 
+def search_page(
+    base_dir: Path,
+    *,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    qformat: str | None = None,
+    text: str | None = None,
+    no_skill: bool = False,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Recherche paginée : retourne ``questions``, ``count`` et ``total``."""
+    rows = search(
+        base_dir,
+        level=level,
+        subject=subject,
+        theme=theme,
+        skill=skill,
+        diff=diff,
+        qformat=qformat,
+        text=text,
+        no_skill=no_skill,
+        limit=limit,
+    )
+    criteria: dict[str, Any] = {}
+    if qformat == "qcm":
+        criteria.update(answer_format="qcm", multiple=False)
+    elif qformat == "questionmult":
+        criteria.update(multiple=True)
+    elif qformat == "short":
+        criteria.update(answer_format="short")
+    db = _require_index(base_dir)
+    total = db.count_questions(
+        level=level or None,
+        subject=subject or None,
+        theme=theme or None,
+        skill=None if no_skill else (skill or None),
+        diff=diff or None,
+        text=text or None,
+        dynamic=False,
+        skill_explicit=False if no_skill else None,
+        **criteria,
+    )
+    return {"count": len(rows), "total": total, "questions": rows}
+
+
 def get_question(base_dir: Path, relpath: str, qid: str) -> dict[str, Any]:
     """Question d'un fichier : LaTeX, modèle visuel (ou raison du mode brut), métadonnées, loupe."""
     bank = _bank(base_dir)

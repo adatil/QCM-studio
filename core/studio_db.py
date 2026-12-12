@@ -746,7 +746,7 @@ class StudioDB:
 
     # -- requêtes multi-critères --------------------------------------------------------------------
 
-    def query_questions(
+    def _question_where(
         self,
         *,
         level: str | None = None,
@@ -762,15 +762,7 @@ class StudioDB:
         exclude_qids: Iterable[str] | None = None,
         exclude_class: str | None = None,
         skill_explicit: bool | None = None,
-        limit: int = 500,
-    ) -> list[dict[str, Any]]:
-        """Recherche rapide multi-critères dans l'index (tous niveaux / rangements confondus).
-
-        ``level`` : niveau d'origine **ou** niveau cité par ``% niveaux:`` ; ``skill`` : identifiant
-        ou libellé (insensible à la casse) ; ``answer_format`` : ``qcm`` / ``short`` (compatibilité) ;
-        ``exclude_class`` : écarte les questions déjà posées à cette classe (``qid`` ou variante A/B) ;
-        ``skill_explicit`` : ``False`` = questions **sans** tag ``% skill:`` (à tagger).
-        """
+    ) -> tuple[str, list[Any]]:
         where = ["q.qid IS NOT NULL"]
         params: list[Any] = []
         if level:
@@ -783,8 +775,9 @@ class StudioDB:
                 where.append(f"q.{column} = ?")
                 params.append(value)
         if skill:
-            where.append("(q.skill_id = ? OR lower(q.skill_label) = lower(?))")
-            params += [skill, skill]
+            skill_pat = "%" + re.sub(r"([\\%_])", r"\\\1", str(skill).strip().lower()) + "%"
+            where.append("(q.skill_id = ? OR lower(q.skill_label) LIKE ? ESCAPE '\\')")
+            params += [skill, skill_pat]
         if diff:
             where.append("q.diff = ?")
             params.append(" ".join(str(diff).split()).casefold())
@@ -819,9 +812,59 @@ class StudioDB:
             )
             where.append(f"q.base_qid NOT IN ({asked}) AND q.qid NOT IN ({asked})")
             params += [exclude_class, exclude_class, exclude_class, exclude_class]
+        return " AND ".join(where), params
+
+    def count_questions(self, **criteria: Any) -> int:
+        """Nombre total de questions correspondant aux critères (sans limite)."""
+        clause, params = self._question_where(**criteria)
+        with self.connect() as conn:
+            row = conn.execute(f"SELECT COUNT(*) FROM questions q WHERE {clause}", params).fetchone()
+        return int(row[0]) if row else 0
+
+    def query_questions(
+        self,
+        *,
+        level: str | None = None,
+        subject: str | None = None,
+        theme: str | None = None,
+        domain: str | None = None,
+        skill: str | None = None,
+        diff: str | None = None,
+        answer_format: str | None = None,
+        dynamic: bool | None = None,
+        multiple: bool | None = None,
+        text: str | None = None,
+        exclude_qids: Iterable[str] | None = None,
+        exclude_class: str | None = None,
+        skill_explicit: bool | None = None,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
+        """Recherche rapide multi-critères dans l'index (tous niveaux / rangements confondus).
+
+        ``level`` : niveau d'origine **ou** niveau cité par ``% niveaux:`` ; ``skill`` : identifiant
+        ou sous-chaîne du libellé (insensible à la casse) ; ``answer_format`` : ``qcm`` / ``short``
+        (compatibilité) ; ``exclude_class`` : écarte les questions déjà posées à cette classe
+        (``qid`` ou variante A/B) ; ``skill_explicit`` : ``False`` = questions **sans** tag
+        ``% skill:`` (à tagger).
+        """
+        clause, params = self._question_where(
+            level=level,
+            subject=subject,
+            theme=theme,
+            domain=domain,
+            skill=skill,
+            diff=diff,
+            answer_format=answer_format,
+            dynamic=dynamic,
+            multiple=multiple,
+            text=text,
+            exclude_qids=exclude_qids,
+            exclude_class=exclude_class,
+            skill_explicit=skill_explicit,
+        )
         sql = (
-            "SELECT q.* FROM questions q WHERE " + " AND ".join(where)
-            + " ORDER BY q.dynamic, q.subject, q.theme, q.level_home, q.relpath, q.block_ord LIMIT ?"
+            f"SELECT q.* FROM questions q WHERE {clause}"
+            " ORDER BY q.dynamic, q.subject, q.theme, q.level_home, q.relpath, q.block_ord LIMIT ?"
         )
         params.append(max(1, int(limit)))
         with self.connect() as conn:

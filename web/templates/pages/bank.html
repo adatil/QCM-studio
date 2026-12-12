@@ -15,7 +15,7 @@
       <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
     </div>
 
-    <form class="bank-filters" @submit.prevent="search" @change="search">
+    <form class="bank-filters" @submit.prevent="search" @change="search" @input.debounce.300ms="search">
       <label class="field">
         <span class="field__label">Niveau</span>
         <select class="input input--sm" x-model="fLevel">
@@ -46,7 +46,7 @@
       <label class="field">
         <span class="field__label">Compétence</span>
         <input type="text" class="input input--sm" list="bank-skill-list" maxlength="120"
-               placeholder="ex. Résoudre une équation" x-model="fSkill" :disabled="fNoSkill">
+               placeholder="ex. Résoudre une équation" x-ref="fSkillInput" x-model="fSkill" :disabled="fNoSkill">
       </label>
       <label class="field">
         <span class="field__label">Difficulté</span>
@@ -71,14 +71,14 @@
       <label class="field bank-filters__wide">
         <span class="field__label">Texte libre</span>
         <input type="search" class="input input--sm" maxlength="200" placeholder="mot de l'énoncé ou identifiant"
-               x-model="fText">
+               x-ref="fTextInput" x-model="fText">
       </label>
       <label class="check bank-filters__wide">
         <input type="checkbox" x-model="fNoSkill">
         <span>Sans compétence (questions à tagger)</span>
       </label>
       <div class="cluster bank-filters__wide">
-        <button type="submit" class="btn btn--sm">Rechercher</button>
+        <button type="submit" class="btn btn--sm" @click.prevent="search" :disabled="searching" x-text="searchBtnLabel">Rechercher</button>
         <button type="button" class="btn btn--sm btn--ghost" @click="resetFilters">Réinitialiser</button>
       </div>
     </form>
@@ -101,6 +101,9 @@
         </li>
       </template>
     </ul>
+    <div class="cluster" x-show="hasMoreResults" x-cloak>
+      <button type="button" class="btn btn--sm btn--ghost" @click="loadMore" :disabled="searching">Afficher plus de questions</button>
+    </div>
   </aside>
 
   <!-- Colonne droite : éditeur (métadonnées + formulaire visuel / LaTeX brut) -->
