@@ -761,13 +761,15 @@ class StudioDB:
         text: str | None = None,
         exclude_qids: Iterable[str] | None = None,
         exclude_class: str | None = None,
+        skill_explicit: bool | None = None,
         limit: int = 500,
     ) -> list[dict[str, Any]]:
         """Recherche rapide multi-critères dans l'index (tous niveaux / rangements confondus).
 
         ``level`` : niveau d'origine **ou** niveau cité par ``% niveaux:`` ; ``skill`` : identifiant
         ou libellé (insensible à la casse) ; ``answer_format`` : ``qcm`` / ``short`` (compatibilité) ;
-        ``exclude_class`` : écarte les questions déjà posées à cette classe (``qid`` ou variante A/B).
+        ``exclude_class`` : écarte les questions déjà posées à cette classe (``qid`` ou variante A/B) ;
+        ``skill_explicit`` : ``False`` = questions **sans** tag ``% skill:`` (à tagger).
         """
         where = ["q.qid IS NOT NULL"]
         params: list[Any] = []
@@ -797,6 +799,9 @@ class StudioDB:
         if multiple is not None:
             where.append("q.multiple = ?")
             params.append(1 if multiple else 0)
+        if skill_explicit is not None:
+            where.append("q.skill_explicit = ?")
+            params.append(1 if skill_explicit else 0)
         if text:
             where.append("(q.preview_qcm LIKE ? ESCAPE '\\' OR q.qid LIKE ? ESCAPE '\\')")
             pattern = "%" + re.sub(r"([\\%_])", r"\\\1", str(text)) + "%"
@@ -842,9 +847,55 @@ class StudioDB:
                 "latex": r["latex"],
                 "levels": json.loads(r["levels"]),
                 "source_path": r["source_path"],
+                "relpath": r["relpath"],
+                "skill_explicit": bool(r["skill_explicit"]),
             }
             for r in rows
         ]
+
+    def bank_facets(self) -> dict[str, Any]:
+        """Valeurs disponibles pour les filtres du gestionnaire de banque (questions statiques).
+
+        ``levels`` (formes écrites, dédoublonnées par forme canonique), ``subjects``, ``themes``
+        (``{subject, theme}``), ``files`` (``{relpath, layout, level_home, subject, domain, theme}``),
+        ``skills`` (libellés ``% skill:`` explicites avec leur nombre de questions) et ``diffs``.
+        """
+        static = "q.dynamic = 0 AND q.qid IS NOT NULL"
+        with self.connect() as conn:
+            level_rows = conn.execute(
+                "SELECT l.level, l.level_canon FROM question_levels l JOIN questions q ON q.id = l.question_id"
+                f" WHERE {static} ORDER BY l.level_canon, l.level"
+            ).fetchall()
+            subjects = [r[0] for r in conn.execute(f"SELECT DISTINCT subject FROM questions q WHERE {static} ORDER BY 1")]
+            themes = [
+                {"subject": r[0], "theme": r[1]}
+                for r in conn.execute(f"SELECT DISTINCT subject, theme FROM questions q WHERE {static} ORDER BY 1, 2")
+            ]
+            files = [
+                {k: r[k] for k in ("relpath", "layout", "level_home", "subject", "domain", "theme")}
+                for r in conn.execute(
+                    "SELECT relpath, layout, level_home, subject, domain, theme FROM bank_files ORDER BY relpath"
+                )
+            ]
+            skills = [
+                {"label": r[0], "count": r[1]}
+                for r in conn.execute(
+                    f"SELECT skill_label, COUNT(*) FROM questions q WHERE {static} AND skill_explicit = 1"
+                    " GROUP BY lower(skill_label) ORDER BY lower(skill_label)"
+                )
+            ]
+            diffs = [r[0] for r in conn.execute(f"SELECT DISTINCT diff FROM questions q WHERE {static} AND diff != '' ORDER BY 1")]
+        levels: dict[str, str] = {}
+        for row in level_rows:
+            levels.setdefault(row["level_canon"], row["level"])
+        return {
+            "levels": sorted(levels.values(), key=bank_levels.canon_level),
+            "subjects": subjects,
+            "themes": themes,
+            "files": files,
+            "skills": skills,
+            "diffs": diffs,
+        }
 
     def bank_stats(self) -> dict[str, int]:
         with self.connect() as conn:

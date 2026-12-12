@@ -105,7 +105,8 @@ _STATEMENT_END_RE = re.compile(r"\\begin\{(?:choices|reponses)(?:horiz)?\}|\\rep
 _ELEMENT_RE = re.compile(r"\\element\s*\{([^{}]*)\}")
 _FORBIDDEN_TEX_RE = re.compile(
     r"\\(?:input|include|includeonly|write|openout|openin|immediate|catcode|read|special|directlua"
-    r"|usepackage|documentclass|def|gdef|edef|xdef|let)\b|\\(?:begin|end)\{document\}"
+    # (?![A-Za-z]) et non \b : « \write18{…} » (chiffre collé) doit aussi être refusé.
+    r"|usepackage|documentclass|def|gdef|edef|xdef|let)(?![A-Za-z])|\\(?:begin|end)\{document\}"
 )
 
 

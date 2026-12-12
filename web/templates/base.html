@@ -28,6 +28,8 @@
          {% if active == slug %}aria-current="page"{% endif %}>
         {% if slug == "conception" %}
         <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        {% elif slug == "banque" %}
+        <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
         {% elif slug == "correction" %}
         <svg class="rail__svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>
         {% elif slug == "suivi" %}

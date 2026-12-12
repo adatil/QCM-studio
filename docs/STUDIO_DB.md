@@ -365,7 +365,7 @@ Recherche dans **toute la banque** (tous niveaux, toutes organisations, généra
 | `exclude_class` | écarte les questions déjà posées à cette classe (`qid` ou variante A/B) |
 | `limit` | 1 à 1000 (défaut 200) |
 
-Réponse : `{"count": N, "questions": [{qid, base_qid, layout, level_home, subject, domain, theme, skill_id, skill_label, diff, answer_format, dynamic, multiple, compatible_qcm, compatible_short, preview_text, latex, levels, source_path}, …]}`. Erreur 400 si un paramètre est invalide ou si l'index est indisponible (`QCM_STUDIO_DB=0`). Tri : statiques puis dynamiques, par matière, thème, niveau, fichier, rang.
+Réponse : `{"count": N, "questions": [{qid, base_qid, layout, level_home, subject, domain, theme, skill_id, skill_label, skill_explicit, diff, answer_format, dynamic, multiple, compatible_qcm, compatible_short, preview_text, latex, levels, source_path, relpath}, …]}`. Erreur 400 si un paramètre est invalide ou si l'index est indisponible (`QCM_STUDIO_DB=0`). Tri : statiques puis dynamiques, par matière, thème, niveau, fichier, rang.
 
 L'API est appelable depuis le navigateur une fois connecté (cookie de session), par exemple :
 
@@ -374,6 +374,20 @@ L'API est appelable depuis le navigateur une fois connecté (cookie de session),
 /api/conception/recherche?diff=3&answer_format=short&exclude_class=2nde7
 /api/conception/recherche?q=pourcentage&limit=50
 ```
+
+### C.5 bis Gestionnaire de banque — page `/banque` (Phase 7.1)
+
+Explorateur et éditeur sans LaTeX, branchés sur l'index (`StudioDB.bank_facets` pour les menus, `StudioDB.query_questions(dynamic=False, skill_explicit=False…)` pour la recherche) :
+
+| Route | Rôle |
+|---|---|
+| `GET /api/banque/facettes` | niveaux, matières, thèmes, fichiers `.tex`, compétences `% skill:` (autocomplétion), difficultés |
+| `GET /api/banque/questions` | `level`, `subject`, `theme`, `skill`, `diff`, `qformat` (`qcm` / `questionmult` / `short` = compatible réponse courte), `q`, `no_skill=true` (questions sans `% skill:`), `limit` ≤ 500 |
+| `GET /api/banque/question?relpath=…&qid=…` | bloc LaTeX, modèle visuel (`core.question_model.from_latex`) ou raison du mode « LaTeX brut », métadonnées, cible de la loupe |
+| `POST /api/banque/convertir` / `POST /api/banque/analyser` | formulaire → LaTeX / LaTeX → formulaire (aucune écriture) |
+| `POST /api/banque/question` | création (`relpath` existant ou `new_file` = `{level, subject, theme}`) ou modification (`original_qid`, identifiant non modifiable) |
+
+Chaque écriture est validée par `utils.linter.check_file` sur une copie temporaire (seules les erreurs **nouvelles** bloquent), écrite atomiquement dans le `.tex`, puis l'index est rafraîchi immédiatement. Les questions créées portent `% origine: editeur`.
 
 ### C.6 Exclusion « déjà posée »
 
@@ -513,6 +527,8 @@ Utile pour diagnostiquer un écart entre l'index et les fichiers : si le résult
 | `web/services/conception_service.py` | `_bank_index` (ouvre + rafraîchit), `list_subjects/themes/questions`, `pick_random_questions`, `asked_qids`, `search_questions`, `update_question_levels` |
 | `web/routers/conception.py` | `GET /api/conception/recherche`, `POST /api/conception/tirage`, `PATCH /api/conception/question/niveaux` |
 | `utils/linter.py` | `check_niveaux_tags` (validation avant écriture) |
+| `core/question_model.py` | modèle `Question` (`to_latex`, `from_latex` strict, mini-balisage) |
+| `web/services/bank_service.py`, `web/routers/bank.py` | page `/banque` : `facets`, `search`, `get_question`, `save_question` |
 
 Règles pour faire évoluer l'index :
 

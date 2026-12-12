@@ -1,0 +1,541 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Gestionnaire de banque (``/banque``) : exploration multi-critères et édition des questions.
+
+Phase 7.1 : les fichiers ``.tex`` de la banque active (:func:`core.paths.bank_root`) restent la
+**seule source de vérité** ; ``studio.db`` sert d'index de recherche et est rafraîchi juste après
+chaque écriture. Toute écriture :
+
+1. passe par le modèle :class:`core.question_model.Question` (éditeur visuel) ou par le contrôle
+   d'un bloc ``\\element`` brut (``conception_service._validate_element_block`` : une seule
+   question, pas de ``\\input`` / ``\\write`` / ``\\def``…) ;
+2. est validée par ``utils.linter.check_file`` sur une **copie temporaire** du fichier (seules les
+   erreurs *nouvelles* bloquent : un défaut ancien ailleurs dans le fichier n'empêche pas d'éditer) ;
+3. est atomique (fichier temporaire + ``os.replace``) et confinée à la banque (chemins relatifs
+   validés, résolution vérifiée, dossiers ``snippets`` et cachés refusés).
+
+Les messages d'erreur sont destinés aux enseignants : jamais de journal LaTeX brut.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from core import bank_levels, studio_db
+from core.latex_engine import extract_balanced_block
+from core.paths import bank_root
+from core.question_model import (
+    DIFF_MAX,
+    DIFF_MIN,
+    MAX_LEVELS,
+    MAX_SKILL,
+    ORIGIN_EDITOR,
+    Question,
+    QuestionModelError,
+    render_latex,
+    try_from_latex,
+    validate_id,
+    validate_theme,
+)
+from web.services import conception_service as conception_svc
+
+__all__ = [
+    "BankError",
+    "analyse_latex",
+    "convert_question",
+    "facets",
+    "get_question",
+    "save_question",
+    "search",
+]
+
+QFORMATS = frozenset({"qcm", "questionmult", "short"})
+SEARCH_MAX = 500
+RELPATH_MAX = 300
+LATEX_MAX = conception_svc.AI_BLOCK_MAX
+SNIPPETS_DIRNAME = "snippets"
+
+_PART_RE = re.compile(r"^[A-Za-z0-9À-ÿ][\w.-]{0,99}$")
+_LEVEL_TOKEN_RE = re.compile(r"^[A-Za-z0-9À-ÿ][A-Za-z0-9À-ÿ-]{0,39}$")
+_QHEAD_RE = re.compile(r"\\begin\{(question(?:mult)?)\}\{([^{}]*)\}")
+_META_TAG_LINE_RE = re.compile(
+    r"^[ \t]*(?<!\\)%[ \t]*(?:skill|comp[eé]tence|tag|niveaux|diff|difficult[eé]|difficulty)[ \t]*:[^\n]*\n?",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+class BankError(ValueError):
+    """Requête invalide ou écriture refusée ; ``errors`` détaille les problèmes (linter, modèle)."""
+
+    def __init__(self, message: str, errors: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.errors = errors or [message]
+
+
+# --------------------------------------------------------------------------- chemins & index
+
+
+def _bank(base_dir: Path) -> Path:
+    return bank_root(base_dir).resolve()
+
+
+def _index(base_dir: Path) -> studio_db.StudioDB | None:
+    """Index ``studio.db`` rafraîchi (incrémental) sur la banque active, ou ``None``."""
+    db = studio_db.open_db(base_dir)
+    if db is None:
+        return None
+    try:
+        db.refresh_bank(_bank(base_dir))
+    except Exception as exc:  # index indisponible : l'appelant décide du repli
+        studio_db.logger.warning("[studio.db] index de la banque indisponible : %s", exc)
+        return None
+    return db
+
+
+def _require_index(base_dir: Path) -> studio_db.StudioDB:
+    db = _index(base_dir)
+    if db is None:
+        raise BankError("Index de la banque (studio.db) indisponible : vérifiez QCM_STUDIO_DB.")
+    return db
+
+
+def _validate_part(value: Any, label: str) -> str:
+    if not isinstance(value, str) or ".." in value or not _PART_RE.fullmatch(value) or value == SNIPPETS_DIRNAME:
+        raise BankError(f"{label} invalide.")
+    return value
+
+
+def _resolve_relpath(bank: Path, relpath: Any, *, must_exist: bool = True) -> tuple[Path, dict[str, str]]:
+    """Chemin absolu d'un ``.tex`` de la banque + sa classification ; refuse tout chemin hors banque."""
+    if not isinstance(relpath, str) or not relpath or len(relpath) > RELPATH_MAX or "\\" in relpath:
+        raise BankError("Fichier invalide.")
+    parts = relpath.split("/")
+    if not relpath.endswith(".tex") or any(not p or p.startswith(".") or p == ".." for p in parts):
+        raise BankError("Fichier invalide.")
+    for part in parts[:-1]:
+        _validate_part(part, "Dossier")
+    _validate_part(parts[-1][:-4], "Thème")
+    path = bank / relpath
+    try:
+        resolved = path.resolve()
+    except OSError as exc:
+        raise BankError("Fichier invalide.") from exc
+    if not resolved.is_relative_to(bank):
+        raise BankError("Fichier invalide.")
+    if must_exist and not resolved.is_file():
+        raise BankError("Fichier introuvable dans la banque.")
+    cls = bank_levels.classify_bank_file(bank, path)
+    if cls is None:
+        raise BankError("Ce fichier n'appartient pas à la banque (niveau/matière/thème).")
+    return path, cls
+
+
+def _locate_block(content: str, theme: str, qid: str) -> tuple[int, int]:
+    """``(début, fin)`` du bloc ``\\element{theme}{…}`` contenant la question ``qid``."""
+    for match in re.finditer(rf"\\element\s*\{{{re.escape(theme)}\}}", content):
+        block, end = extract_balanced_block(content, match.end())
+        if block is None:
+            continue
+        head = _QHEAD_RE.search(block)
+        if head and head.group(2).strip() == qid:
+            return match.start(), end
+    raise BankError(f"Question introuvable dans le fichier : {qid}.")
+
+
+def _bank_question_ids(bank: Path) -> dict[str, str]:
+    """``{qid: chemin relatif}`` pour toute la banque (contrôle d'unicité avant création)."""
+    ids: dict[str, str] = {}
+    if not bank.is_dir():
+        return ids
+    for path in sorted(bank.rglob("*.tex")):
+        rel = path.relative_to(bank)
+        if any(p == SNIPPETS_DIRNAME or p.startswith(".") for p in rel.parts[:-1]) or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for m in _QHEAD_RE.finditer(text):
+            ids.setdefault(m.group(2).strip(), rel.as_posix())
+    return ids
+
+
+def _preview_target(cls: dict[str, str], levels: list[str], theme: str, qid: str) -> dict[str, str] | None:
+    """Paramètres de la loupe ``/api/conception/loupe`` pour afficher la question, si visible."""
+    if cls["layout"] == "level" and not cls["domain"]:
+        return {"level": cls["level_home"], "subject": cls["subject"], "theme": theme, "id": qid}
+    if cls["layout"] == "subject" and levels:
+        return {"level": levels[0], "subject": cls["subject"], "theme": theme, "id": qid}
+    return None
+
+
+# --------------------------------------------------------------------------- métadonnées (% skill / % niveaux / % diff)
+
+
+def _clean_meta(skill: Any, levels: Any, diff: Any) -> tuple[str, list[str], int | None]:
+    skill_text = " ".join(str(skill or "").split())
+    if len(skill_text) > MAX_SKILL or "\n" in str(skill or "").strip():
+        raise BankError(f"Compétence invalide (une ligne, {MAX_SKILL} caractères maximum).")
+    if isinstance(levels, str):
+        levels = levels.split(",")
+    if not isinstance(levels, list):
+        raise BankError("Niveaux invalides.")
+    clean_levels: list[str] = []
+    seen: set[str] = set()
+    for raw in levels:
+        level = str(raw).strip()
+        if not level:
+            continue
+        if not _LEVEL_TOKEN_RE.fullmatch(level):
+            raise BankError(f"Niveau invalide : « {level} ».")
+        key = bank_levels.canon_level(level)
+        if key not in seen:
+            seen.add(key)
+            clean_levels.append(level)
+    if len(clean_levels) > MAX_LEVELS:
+        raise BankError("Trop de niveaux.")
+    if diff in (None, ""):
+        clean_diff = None
+    else:
+        try:
+            clean_diff = int(diff)
+        except (TypeError, ValueError) as exc:
+            raise BankError("Difficulté invalide (1 à 5).") from exc
+        if isinstance(diff, bool) or not DIFF_MIN <= clean_diff <= DIFF_MAX:
+            raise BankError("Difficulté invalide (1 à 5).")
+    return skill_text, clean_levels, clean_diff
+
+
+def _apply_meta_tags(block: str, skill: str, levels: list[str], diff: int | None) -> str:
+    """Remplace les tags ``% skill:`` / ``% niveaux:`` / ``% diff:`` de la question du bloc."""
+    head = _QHEAD_RE.search(block)
+    if head is None:
+        raise BankError("Le bloc doit contenir une question.")
+    line_end = block.find("\n", head.end())
+    if line_end == -1:
+        raise BankError("La question doit commencer sur sa propre ligne.")
+    before, after = block[: line_end + 1], block[line_end + 1 :]
+    after = _META_TAG_LINE_RE.sub("", after)
+    first = next((ln for ln in after.split("\n") if ln.strip()), "")
+    indent = first[: len(first) - len(first.lstrip())] or "    "
+    tags = []
+    if skill:
+        tags.append(f"{indent}% skill: {skill}\n")
+    if levels:
+        tags.append(f"{indent}% niveaux: {', '.join(levels)}\n")
+    if diff is not None:
+        tags.append(f"{indent}% diff: {diff}\n")
+    # Après un éventuel « % origine: » placé en tête de question.
+    origin = re.match(r"[ \t]*%[ \t]*origine[ \t]*:[^\n]*\n", after)
+    if origin:
+        return before + after[: origin.end()] + "".join(tags) + after[origin.end() :]
+    return before + "".join(tags) + after
+
+
+def _block_meta(block: str) -> dict[str, Any]:
+    from core.skills import extract_skill_tag
+
+    diff = studio_db.extract_diff_tag(block)
+    return {
+        "skill": extract_skill_tag(block),
+        "levels": bank_levels.block_levels(block) or [],
+        "diff": int(diff) if re.fullmatch(r"[1-5]", diff) else None,
+        "diff_raw": diff,
+    }
+
+
+# --------------------------------------------------------------------------- lecture
+
+
+def facets(base_dir: Path) -> dict[str, Any]:
+    """Valeurs des filtres (niveaux, matières, thèmes, fichiers, compétences, difficultés)."""
+    data = _require_index(base_dir).bank_facets()
+    data["diff_range"] = list(range(DIFF_MIN, DIFF_MAX + 1))
+    return data
+
+
+def search(
+    base_dir: Path,
+    *,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    qformat: str | None = None,
+    text: str | None = None,
+    no_skill: bool = False,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Recherche multi-critères des questions **statiques** (éditables) de la banque."""
+    for value, label in ((level, "Niveau"), (subject, "Matière"), (theme, "Thème")):
+        if value:
+            _validate_part(value, label)
+    for value, label in ((skill, "Compétence"), (diff, "Difficulté"), (text, "Texte")):
+        if value is not None and (not isinstance(value, str) or len(value) > 200):
+            raise BankError(f"{label} invalide.")
+    if qformat and qformat not in QFORMATS:
+        raise BankError("Format invalide (qcm, questionmult ou short).")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= SEARCH_MAX:
+        raise BankError(f"Limite invalide (1 à {SEARCH_MAX}).")
+    criteria: dict[str, Any] = {}
+    if qformat == "qcm":
+        criteria.update(answer_format="qcm", multiple=False)
+    elif qformat == "questionmult":
+        criteria.update(multiple=True)
+    elif qformat == "short":
+        criteria.update(answer_format="short")
+    db = _require_index(base_dir)
+    try:
+        rows = db.query_questions(
+            level=level or None,
+            subject=subject or None,
+            theme=theme or None,
+            skill=None if no_skill else (skill or None),
+            diff=diff or None,
+            text=text or None,
+            dynamic=False,
+            skill_explicit=False if no_skill else None,
+            limit=limit,
+            **criteria,
+        )
+    except ValueError as exc:
+        raise BankError(str(exc)) from exc
+    return [
+        {
+            "qid": r["qid"],
+            "relpath": r["relpath"],
+            "layout": r["layout"],
+            "level_home": r["level_home"],
+            "subject": r["subject"],
+            "domain": r["domain"],
+            "theme": r["theme"],
+            "levels": r["levels"],
+            "skill": r["skill_label"] if r["skill_explicit"] else "",
+            "diff": r["diff"],
+            "multiple": r["multiple"],
+            "compatible_qcm": r["compatible_qcm"],
+            "compatible_short": r["compatible_short"],
+            "preview_text": r["preview_text"],
+        }
+        for r in rows
+    ]
+
+
+def get_question(base_dir: Path, relpath: str, qid: str) -> dict[str, Any]:
+    """Question d'un fichier : LaTeX, modèle visuel (ou raison du mode brut), métadonnées, loupe."""
+    bank = _bank(base_dir)
+    path, cls = _resolve_relpath(bank, relpath)
+    if not isinstance(qid, str) or not conception_svc._QID_RE.fullmatch(qid):
+        raise BankError("Identifiant de question invalide.")
+    content = path.read_text(encoding="utf-8", errors="replace")
+    start, end = _locate_block(content, cls["theme"], qid)
+    latex = content[start:end]
+    model, reason = try_from_latex(latex, cls["theme"])
+    meta = _block_meta(latex)
+    levels = meta["levels"] or bank_levels.header_levels(content) or []
+    return {
+        "relpath": relpath,
+        "qid": qid,
+        "theme": cls["theme"],
+        "subject": cls["subject"],
+        "layout": cls["layout"],
+        "level_home": cls["level_home"],
+        "domain": cls["domain"],
+        "latex": latex,
+        "visual": model.to_dict() if model else None,
+        "raw_reason": reason,
+        "meta": meta,
+        "preview": _preview_target(cls, levels, cls["theme"], qid),
+    }
+
+
+def convert_question(question: dict[str, Any]) -> dict[str, Any]:
+    """Formulaire visuel → LaTeX (aperçu en direct) ; ``errors`` liste les problèmes de saisie."""
+    try:
+        model = Question.from_dict(question)
+    except QuestionModelError as exc:
+        return {"ok": False, "latex": "", "errors": exc.errors}
+    errors = model.errors() if model.origin else _errors_no_origin(model)
+    if errors:
+        return {"ok": False, "latex": "", "errors": errors}
+    return {"ok": True, "latex": render_latex(model), "errors": []}
+
+
+def _errors_no_origin(model: Question) -> list[str]:
+    model.origin = ORIGIN_EDITOR
+    try:
+        return model.errors()
+    finally:
+        model.origin = ""
+
+
+def analyse_latex(latex: str, theme: str | None = None) -> dict[str, Any]:
+    """LaTeX → formulaire visuel si la question est simple, sinon raison du mode brut."""
+    if not isinstance(latex, str) or len(latex) > LATEX_MAX:
+        raise BankError("Bloc LaTeX invalide.")
+    model, reason = try_from_latex(latex, theme)
+    return {"visual": model.to_dict() if model else None, "raw_reason": reason}
+
+
+# --------------------------------------------------------------------------- écriture
+
+
+def _lint(content: str, bank: Path, relpath: str) -> tuple[list[str], list[str]]:
+    """``utils.linter.check_file`` sur une copie temporaire reproduisant l'arborescence."""
+    from utils.linter import check_file
+
+    with tempfile.TemporaryDirectory(prefix="qcm_bank_lint_") as tmp:
+        root = Path(tmp)
+        for child in bank.iterdir() if bank.is_dir() else []:
+            if child.is_dir() and not child.name.startswith("."):
+                (root / child.name).mkdir(exist_ok=True)  # niveaux connus (tag % niveaux:)
+        target = root / relpath
+        target.parent.mkdir(parents=True, exist_ok=True)
+        snippets = (bank / relpath).parent / SNIPPETS_DIRNAME
+        if snippets.is_dir() and not (target.parent / SNIPPETS_DIRNAME).exists():
+            os.symlink(snippets.resolve(), target.parent / SNIPPETS_DIRNAME, target_is_directory=True)
+        target.write_text(content, encoding="utf-8")
+        errors, warnings, _ids = check_file(str(target))
+    prefix = str(target)
+    clean = [e.replace(prefix, relpath) for e in errors]
+    return clean, [w.replace(prefix, relpath) for w in warnings]
+
+
+def _atomic_write(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.stem}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        tmp.write_text(content, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _new_file_target(bank: Path, target: dict[str, Any]) -> tuple[str, Path, dict[str, str]]:
+    level = _validate_part(target.get("level"), "Niveau")
+    subject = _validate_part(target.get("subject"), "Matière")
+    try:
+        theme = validate_theme(str(target.get("theme") or ""))
+    except QuestionModelError as exc:
+        raise BankError(str(exc)) from exc
+    if (bank / level).is_dir() and bank_levels.is_subject_root(bank / level):
+        raise BankError("Ce dossier est rangé par matière : choisissez un fichier existant.")
+    relpath = f"{level}/{subject}/{theme}.tex"
+    path, cls = _resolve_relpath(bank, relpath, must_exist=False)
+    return relpath, path, cls
+
+
+def save_question(
+    base_dir: Path,
+    *,
+    mode: str,
+    relpath: str | None = None,
+    original_qid: str | None = None,
+    new_file: dict[str, Any] | None = None,
+    question: dict[str, Any] | None = None,
+    latex: str | None = None,
+    meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Crée (``original_qid`` absent) ou modifie une question de la banque active.
+
+    ``mode`` : ``visual`` (``question`` = dictionnaire du modèle) ou ``raw`` (``latex`` = bloc
+    ``\\element`` complet, ``meta`` = ``{skill, levels, diff}`` appliqués aux tags de la question).
+    Cible : ``relpath`` (fichier existant) ou ``new_file`` = ``{level, subject, theme}``.
+    """
+    if mode not in ("visual", "raw"):
+        raise BankError("Mode d'édition invalide.")
+    bank = _bank(base_dir)
+    editing = bool(original_qid)
+    if relpath:
+        path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+        rel = relpath
+    elif new_file and not editing:
+        rel, path, cls = _new_file_target(bank, new_file)
+    else:
+        raise BankError("Choisissez le fichier (thème) de destination.")
+    theme = cls["theme"]
+    try:
+        validate_theme(theme)
+    except QuestionModelError as exc:
+        raise BankError(f"Nom de fichier incompatible : {exc}") from exc
+    if path.exists() and not path.is_file():
+        raise BankError("Fichier invalide.")
+    content = path.read_text(encoding="utf-8") if path.is_file() else ""
+    span: tuple[int, int] | None = None
+    if editing:
+        if not isinstance(original_qid, str) or not conception_svc._QID_RE.fullmatch(original_qid):
+            raise BankError("Identifiant de question invalide.")
+        span = _locate_block(content, theme, original_qid)
+
+    # -- construction du bloc
+    if mode == "visual":
+        try:
+            model = Question.from_dict(question or {})
+        except QuestionModelError as exc:
+            raise BankError(str(exc), exc.errors) from exc
+        model.theme = theme
+        if not editing:
+            model.origin = ORIGIN_EDITOR
+        try:
+            block = render_latex(model)
+        except QuestionModelError as exc:
+            raise BankError(str(exc), exc.errors) from exc
+    else:
+        if not isinstance(latex, str) or not latex.strip() or len(latex) > LATEX_MAX:
+            raise BankError("Bloc LaTeX vide ou trop volumineux.")
+        block = latex.strip().replace("\r\n", "\n")
+        if meta is not None:
+            skill, levels, diff = _clean_meta(meta.get("skill"), meta.get("levels"), meta.get("diff"))
+            block = _apply_meta_tags(block, skill, levels, diff)
+    try:
+        block, qid = conception_svc._validate_element_block(block, theme)
+    except conception_svc.ConceptionError as exc:
+        raise BankError(str(exc)) from exc
+    if not editing:  # les identifiants historiques restent éditables tels quels
+        try:
+            validate_id(qid)
+        except QuestionModelError as exc:
+            raise BankError(str(exc)) from exc
+    if editing and qid != original_qid:
+        raise BankError(
+            "L'identifiant d'une question existante ne peut pas changer "
+            "(historique « déjà posée » et statistiques)."
+        )
+    if not editing:
+        owner = _bank_question_ids(bank).get(qid)
+        if owner:
+            raise BankError(f"Identifiant déjà utilisé dans la banque : {qid} ({owner}).")
+
+    # -- nouveau contenu du fichier
+    if span is not None:
+        new_content = content[: span[0]] + block + content[span[1] :]
+    elif content.strip():
+        new_content = f"{content.rstrip()}\n\n{block}\n"
+    else:
+        title = theme.replace("-", " ").strip().capitalize()
+        new_content = f"% Banque de questions — {title}\n\n{block}\n"
+
+    errors, warnings = _lint(new_content, bank, rel)
+    if errors:
+        old_errors = set(_lint(content, bank, rel)[0]) if content.strip() else set()
+        fresh = [e for e in errors if e not in old_errors]
+        if fresh:
+            raise BankError("Validation refusée par le linter.", fresh)
+    _atomic_write(path, new_content)
+    _index(base_dir)  # rafraîchit studio.db immédiatement (repli silencieux si désactivé)
+
+    meta_now = _block_meta(block)
+    levels = meta_now["levels"] or bank_levels.header_levels(new_content) or []
+    return {
+        "ok": True,
+        "created": not editing,
+        "created_file": not content,
+        "relpath": rel,
+        "qid": qid,
+        "theme": theme,
+        "latex": block,
+        "warnings": warnings,
+        "preview": _preview_target(cls, levels, theme, qid),
+    }

@@ -2430,3 +2430,165 @@ th[aria-sort="descending"] .th-sort {
 .app-footer a {
   color: inherit;
 }
+
+/* ------------------------------------------------------------------ Gestionnaire de banque (/banque) */
+.bank-page {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .bank-page {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bank-page__explorer,
+.bank-page__editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bank-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.bank-filters .input,
+.bank-grid .input,
+.bank-choice .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.bank-filters__wide,
+.bank-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.bank-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.bank-results__btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bank-results__btn:hover,
+.bank-results__btn:focus-visible {
+  border-color: var(--accent, currentColor);
+}
+
+.bank-results__btn--active {
+  border-color: var(--accent, currentColor);
+  background: var(--accent-soft, transparent);
+}
+
+.bank-results__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bank-results__id {
+  font-weight: 600;
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-results__text {
+  font-size: var(--fs-sm, 0.875rem);
+  overflow-wrap: anywhere;
+}
+
+.bank-results__meta {
+  font-size: var(--fs-xs, 0.75rem);
+}
+
+.bank-fieldset {
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  padding: var(--space-3);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bank-fieldset legend {
+  font-weight: 600;
+  padding: 0 var(--space-1, 4px);
+}
+
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+}
+
+.bank-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bank-stem,
+.bank-raw {
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.bank-raw {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-latex-preview pre {
+  max-height: 30vh;
+  overflow: auto;
+}
+
+.bank-errors,
+.bank-warnings {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-errors {
+  color: var(--ko);
+}
+
+.bank-warnings {
+  color: var(--partial);
+}
+
+.bank-loupe .preview-canvas img {
+  max-width: 100%;
+  height: auto;
+}

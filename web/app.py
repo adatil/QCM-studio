@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 
 from core.paths import bank_root, code_root, legacy_mode_warning, resolve_paths, workspace_root
 from web.jobs import JobManager
+from web.routers import bank as bank_router
 from web.routers import classes as classes_router
 from web.routers import conception as conception_router
 from web.routers import correction as correction_router
@@ -88,6 +89,7 @@ def warn_legacy_mode(base_dir: Path | None) -> str | None:
 # (slug, libellé, icône, description) — rail de navigation principal.
 NAV_ITEMS: tuple[tuple[str, str, str, str], ...] = (
     ("conception", "Conception", "✎", "Composer un sujet à partir de la banque de questions."),
+    ("banque", "Banque", "▤", "Explorer, créer et modifier les questions de la banque (sans LaTeX)."),
     ("correction", "Correction", "✓", "Traiter les scans et calculer les notes."),
     ("suivi", "Suivi", "◐", "Résultats, statistiques et exports par classe."),
     ("classes", "Classes", "👥", "Gérer les classes, élèves CSV Pronote et niveaux."),
@@ -155,6 +157,7 @@ def create_app(
     app.include_router(jobs_router.router)
     app.include_router(privacy_router.router)
     app.include_router(conception_router.router)
+    app.include_router(bank_router.router)
     app.include_router(correction_router.router)
     app.include_router(tracking_router.router)
     app.include_router(classes_router.router)
@@ -186,7 +189,7 @@ def create_app(
         page.__name__ = f"page_{slug}"
         app.add_api_route(f"/{slug}", page, methods=["GET"], response_class=HTMLResponse, include_in_schema=False)
 
-    real_pages = {"conception", "correction", "suivi", "classes", "parametres"}  # pages fournies par leurs routeurs dédiés
+    real_pages = {"conception", "banque", "correction", "suivi", "classes", "parametres"}  # pages fournies par leurs routeurs dédiés
     for item in NAV_ITEMS:
         if item[0] not in real_pages:
             _make_page(*item)

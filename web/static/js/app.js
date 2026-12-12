@@ -276,6 +276,7 @@
           var self = this;
           return [
             { id: "nav-conception", icon: "✎", label: "Aller à Conception", hint: "Page", run: function () { self.go("/conception"); } },
+            { id: "nav-banque", icon: "▤", label: "Aller à Banque", hint: "Page", run: function () { self.go("/banque"); } },
             { id: "nav-correction", icon: "✓", label: "Aller à Correction", hint: "Page", run: function () { self.go("/correction"); } },
             { id: "nav-suivi", icon: "◐", label: "Aller à Suivi", hint: "Page", run: function () { self.go("/suivi"); } },
             { id: "nav-classes", icon: "👥", label: "Aller à Classes", hint: "Page", run: function () { self.go("/classes"); } },
