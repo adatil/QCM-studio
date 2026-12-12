@@ -73,6 +73,12 @@ def block_levels(block: str) -> list[str] | None:
     return parse_levels(match.group("value")) if match else None
 
 
+def file_header_levels(bank: str | Path, level: str, subject: str, theme: str) -> list[str] | None:
+    """Tag ``% niveaux:`` d'en-tête pour ``bank/level/subject/theme.tex`` (ou ``None``)."""
+    path = Path(bank) / level / subject / f"{theme}.tex"
+    return header_levels(_read(path)) if path.is_file() else None
+
+
 def level_matches(level: str, levels: Iterable[str] | None) -> bool:
     """``True`` si ``level`` figure dans ``levels`` (casse et accents ignorés)."""
     if not levels:

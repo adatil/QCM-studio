@@ -685,6 +685,14 @@
   border-color: transparent;
 }
 
+.question-item__levels {
+  margin-left: var(--space-2);
+  font-weight: var(--fw-medium);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
 .question-item__check {
   margin-top: 4px;
 }

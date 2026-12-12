@@ -291,10 +291,15 @@ def list_questions(
     if not has_file and not templates and not _dynamic_templates(level, subject, theme):
         raise ConceptionError("Thème inconnu.")
     questions = []
+    hdr_cache: dict[str, list[str] | None] = {}
+    qroot = _questions_root(base_dir)
     for block, home in items:
         match = _QUESTION_HEAD_RE.search(block)
         if not match:
             continue
+        if home not in hdr_cache:
+            hdr_cache[home] = bank_levels.file_header_levels(qroot, home, subject, theme)
+        eff_levels = bank_levels.block_levels(block) or hdr_cache[home] or []
         questions.append(
             {
                 "id": match.group(2).strip(),
@@ -306,6 +311,7 @@ def list_questions(
                 "dynamic": False,
                 # Niveau d'origine si la question est partagée depuis un autre niveau (sinon None)
                 "shared_from": home if home != level else None,
+                "levels": eff_levels,
             }
         )
     questions.extend(_dynamic_question(template, theme) for template in templates)
