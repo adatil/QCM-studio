@@ -194,6 +194,16 @@ async def api_class_skills(
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
 
 
+@router.get("/api/suivi/classes/{classe}/questions")
+async def api_class_questions(
+    request: Request,
+    classe: str,
+    subject: str | None = None,
+) -> JSONResponse:
+    data = await _call(svc.get_class_questions, _base_dir(request), classe, subject)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
 @router.get("/api/suivi/classes/{classe}/export.csv")
 async def api_export_csv(
     request: Request,

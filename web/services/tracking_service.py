@@ -276,6 +276,45 @@ def get_class_skills(
     }
 
 
+def get_class_questions(
+    base_dir: Path,
+    classe: str,
+    subject: str | None = None,
+) -> dict[str, Any]:
+    """Historique agrégé des questions posées dans une classe (sans données élèves nominatives)."""
+    clean_class = _ensure_known_class(base_dir, classe)
+    subj = _normalize_subject(subject)
+    raw = tracker.collect_class_questions_tracking(str(base_dir), clean_class, subject_filter=subj)
+
+    questions = []
+    for q in raw.get("questions", []):
+        questions.append(
+            {
+                "qid": q["qid"],
+                "variants": q["variants"],
+                "theme": q["theme"],
+                "skill_id": q["skill_id"],
+                "skill_label": q["skill_label"],
+                "subject": q["subject"],
+                "prompt": q["prompt"],
+                "rate": q["rate"],
+                "heat_class": _heat_level_rate(q["rate"]),
+                "attempts": q["attempts"],
+                "eval_count": q["eval_count"],
+                "last_date": q["last_date"],
+                "evaluations": q["evaluations"],
+            }
+        )
+
+    return {
+        "classe": clean_class,
+        "subject": subj or "Toutes",
+        "eval_count": raw.get("eval_count", 0),
+        "question_count": len(questions),
+        "questions": questions,
+    }
+
+
 def export_tracking_csv_bytes(
     base_dir: Path,
     classe: str,

@@ -237,3 +237,26 @@ def test_export_csv_download(env) -> None:
 def test_invalid_class_rejected(env, bad_class: str) -> None:
     r = env["client"].get(f"/api/suivi/classes/{bad_class}", headers=env["headers"])
     assert r.status_code in (400, 404)
+
+
+def test_class_questions_tracking_and_charts_markup(env) -> None:
+    client, headers, classe = env["client"], env["headers"], env["classe"]
+
+    r = client.get(f"/api/suivi/classes/{classe}/questions", headers=headers)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["classe"] == classe
+    assert data["eval_count"] == 2
+    assert data["question_count"] == 2
+    by_qid = {q["qid"]: q for q in data["questions"]}
+    assert set(by_qid) == {"frac-01", "calc-01"}
+    assert by_qid["frac-01"]["eval_count"] == 2
+    assert by_qid["frac-01"]["rate"] < by_qid["calc-01"]["rate"]
+    # Aucun nom d'élève dans la réponse agrégée par question
+    assert "DUPONT" not in r.text
+    assert "MARTIN" not in r.text
+
+    page = client.get("/suivi", headers=headers)
+    assert page.status_code == 200
+    for ref in ("distChart", "classEvolutionChart", "studentChart", "skillsChart", "questionsChart"):
+        assert f'x-ref="{ref}"' in page.text

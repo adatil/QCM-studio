@@ -39,6 +39,8 @@
               :aria-selected="notesTabSelected" @click="showNotes">📈 Notes &amp; Évolution</button>
       <button type="button" role="tab" class="seg__btn" :class="skillsTabClass"
               :aria-selected="skillsTabSelected" @click="showSkills">🎯 Compétences</button>
+      <button type="button" role="tab" class="seg__btn" :class="questionsTabClass"
+              :aria-selected="questionsTabSelected" @click="showQuestions">📋 Questions posées</button>
       <button type="button" role="tab" class="seg__btn" :class="groupsTabClass" x-show="canShowGroups" x-cloak
               :aria-selected="groupsTabSelected" @click="showGroups">👥 Groupes de besoins</button>
     </div>
@@ -292,7 +294,71 @@
     </div>
   </section>
 
-  <!-- Vue 3 : Groupes de besoins (masquée en mode projection) -->
+  <!-- Vue 3 : Questions posées -->
+  <section class="tracking__skills stack" x-show="isQuestionsView" x-cloak aria-label="Suivi des questions posées">
+    <div class="conception__bar">
+      <div class="cluster">
+        <h2 class="conception__heading">Questions posées dans la classe</h2>
+        <span class="badge num" x-text="questionsCountBadge"></span>
+      </div>
+      <div class="cluster">
+        <input type="search" class="input input--sm" x-ref="questionSearch" @input="onQuestionSearch"
+               placeholder="Filtrer (ID, thème, compétence, éval)…" aria-label="Filtrer les questions">
+        <button type="button" class="btn btn--sm btn--ghost" @click="sortQuestionsByRate">Réussite</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="sortQuestionsByDate">Date</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="sortQuestionsByCount">Fois posée</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="sortQuestionsById">ID</button>
+      </div>
+    </div>
+
+    <p class="empty-state" x-show="noQuestions">
+      Aucune question enregistrée pour cette classe.
+    </p>
+
+    <div class="tracking__skills-chart" x-show="hasScoredQuestions">
+      <h3 class="conception__subheading">Taux de réussite par question (les plus fragiles en haut)</h3>
+      <div class="tracking-chart" x-ref="questionsChart" role="img" aria-label="Graphique des taux de réussite par question"></div>
+    </div>
+
+    <div class="tracking__scroll" x-show="hasQuestions">
+      <table class="data-table tracking-table">
+        <thead>
+          <tr>
+            <th>Question</th>
+            <th>Thème / Compétence</th>
+            <th class="num">Fois</th>
+            <th class="num">Dernière date</th>
+            <th>Évaluations</th>
+            <th class="num">Essais</th>
+            <th class="num">Réussite</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="q in sortedQuestions" :key="q.qid">
+            <tr>
+              <td>
+                <div class="tracking-table__name mono" x-text="q.qid"></div>
+                <div class="muted tracking__sub" x-show="q.hasPrompt" x-text="q.prompt"></div>
+              </td>
+              <td>
+                <div x-text="q.skillLabel"></div>
+                <div class="muted tracking__sub" x-show="q.hasTheme" x-text="q.theme"></div>
+              </td>
+              <td class="num" x-text="q.eval_count"></td>
+              <td class="num muted" x-text="q.lastDateLabel"></td>
+              <td class="muted tracking__sub" :title="q.evalsTooltip" x-text="q.evalsSummary"></td>
+              <td class="num muted" x-text="q.attempts"></td>
+              <td class="num">
+                <span class="heat-cell" :class="q.heat_class" x-text="q.rateLabel"></span>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Vue 4 : Groupes de besoins (masquée en mode projection) -->
   <section class="tracking__groups stack" x-show="isGroupsView" x-cloak aria-label="Groupes de besoins">
     <div class="card stack">
       <div class="groups-bar">

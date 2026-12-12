@@ -528,3 +528,143 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None, eval_na
         "weakest_skills": skills_list[:4],
         "latest_eval_dir": latest_eval_dir,
     }
+
+
+def collect_class_questions_tracking(base_dir, classe, subject_filter=None):
+    """Agrège l'historique des questions posées dans une classe à travers ses évaluations.
+
+    Inclut les évaluations générées (``answer_key.json``) et/ou corrigées (``scores.json``),
+    regroupées par identifiant normalisé (variantes A/B réunies).
+    """
+    import json
+
+    from core.short_mosaic_helpers import normalize_skill_id
+    from core.skills import build_skill_resolver
+
+    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
+    if subject_filter and subject_filter != "Toutes":
+        all_evals = [e for e in all_evals if e.get("subject") == subject_filter]
+    all_evals.sort(key=_chrono_key)
+
+    skill_resolver = build_skill_resolver(base_dir)
+    # base_qid -> entry
+    questions_map = {}
+
+    def _ensure_entry(base_qid, raw_qid, ev, ak_meta):
+        theme_hint = (ak_meta or {}).get("theme", "")
+        sk_info = skill_resolver.resolve(raw_qid, theme_hint=theme_hint)
+        prompt = ((ak_meta or {}).get("prompt") or (ak_meta or {}).get("text") or "").strip()
+        entry = questions_map.get(base_qid)
+        if entry is None:
+            entry = {
+                "qid": base_qid,
+                "variants": set(),
+                "theme": theme_hint or sk_info.theme or "",
+                "skill_id": sk_info.skill_id or "",
+                "skill_label": sk_info.label or sk_info.skill_id or "",
+                "subject": ev.get("subject") or "",
+                "prompt": prompt,
+                "pts": 0.0,
+                "max": 0.0,
+                "attempts": 0,
+                "evals": {},  # eval_name -> dict
+            }
+            questions_map[base_qid] = entry
+        entry["variants"].add(raw_qid)
+        if not entry["theme"] and (theme_hint or sk_info.theme):
+            entry["theme"] = theme_hint or sk_info.theme
+        if not entry["prompt"] and prompt:
+            entry["prompt"] = prompt
+        return entry
+
+    for ev in all_evals:
+        paths = ev.get("paths") or {}
+        ak = {}
+        ak_path = paths.get("answer_key", "")
+        if ak_path and os.path.exists(ak_path):
+            try:
+                with open(ak_path, encoding="utf-8") as f:
+                    ak = json.load(f) or {}
+            except Exception:
+                ak = {}
+
+        store = load_scores(ev["dir"])
+        all_scores = (store or {}).get("all_scores") or {}
+        has_scores = bool(all_scores)
+
+        for raw_qid, ak_meta in ak.items():
+            base_qid = normalize_skill_id(raw_qid) or raw_qid
+            entry = _ensure_entry(base_qid, raw_qid, ev, ak_meta)
+            entry["evals"].setdefault(
+                ev["name"],
+                {
+                    "name": ev["name"],
+                    "date": ev.get("date") or "",
+                    "subject": ev.get("subject") or "",
+                    "scored": has_scores,
+                },
+            )
+
+        if not has_scores:
+            continue
+
+        for sc in all_scores.values():
+            sid = str(sc.get("student_id") or "").strip()
+            if not sid or sid.upper() == "UNMATCHED" or sid.upper().startswith("ANON"):
+                continue
+            for raw_qid, qinfo in (sc.get("questions") or {}).items():
+                if qinfo.get("missing"):
+                    continue
+                base_qid = normalize_skill_id(raw_qid) or raw_qid
+                entry = _ensure_entry(base_qid, raw_qid, ev, ak.get(raw_qid))
+                ev_rec = entry["evals"].setdefault(
+                    ev["name"],
+                    {
+                        "name": ev["name"],
+                        "date": ev.get("date") or "",
+                        "subject": ev.get("subject") or "",
+                        "scored": True,
+                    },
+                )
+                ev_rec["scored"] = True
+                pts = float(qinfo.get("points", 1.0 if qinfo.get("is_correct") else 0.0))
+                mx = float(qinfo.get("max", 1.0)) or 1.0
+                entry["pts"] += pts
+                entry["max"] += mx
+                entry["attempts"] += 1
+
+    questions_list = []
+    for entry in questions_map.values():
+        rate = round((entry["pts"] / entry["max"]) * 100.0, 1) if entry["max"] > 0 else None
+        evals_list = sorted(entry["evals"].values(), key=lambda x: (x["date"], x["name"]))
+        last_date = evals_list[-1]["date"] if evals_list else ""
+        questions_list.append({
+            "qid": entry["qid"],
+            "variants": sorted(entry["variants"]),
+            "theme": entry["theme"],
+            "skill_id": entry["skill_id"],
+            "skill_label": entry["skill_label"],
+            "subject": entry["subject"],
+            "prompt": entry["prompt"][:160],
+            "rate": rate,
+            "attempts": entry["attempts"],
+            "eval_count": len(evals_list),
+            "last_date": last_date,
+            "evaluations": evals_list,
+        })
+
+    questions_list.sort(
+        key=lambda q: (
+            q["rate"] is None,
+            q["rate"] if q["rate"] is not None else 999.0,
+            -q["eval_count"],
+            q["qid"],
+        )
+    )
+
+    return {
+        "classe": classe,
+        "eval_count": len(all_evals),
+        "question_count": len(questions_list),
+        "questions": questions_list,
+    }

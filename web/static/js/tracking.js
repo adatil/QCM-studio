@@ -461,6 +461,35 @@
     container.replaceChildren(svg);
   }
 
+  function renderQuestionsChart(container, questions) {
+    if (!container) {
+      return;
+    }
+    var scored = (questions || []).filter(function (q) {
+      return q.rate !== null && q.rate !== undefined && !isNaN(q.rate);
+    });
+    if (!scored.length) {
+      renderEmptyChart(container, "Aucune question corrigée pour cette sélection.");
+      return;
+    }
+    var slice = scored
+      .slice()
+      .sort(function (a, b) {
+        return Number(a.rate) - Number(b.rate);
+      })
+      .slice(0, 20);
+
+    var mapped = slice.map(function (q) {
+      return {
+        skill_id: q.qid,
+        label: q.qid + (q.skill_label ? " · " + q.skill_label : ""),
+        rate: q.rate,
+        attempts: q.attempts,
+      };
+    });
+    renderSkillsChart(container, mapped);
+  }
+
   document.addEventListener("alpine:init", function () {
     var Alpine = window.Alpine;
 
@@ -475,6 +504,10 @@
         errorMessage: "",
         data: null,
         skillsData: null,
+        questionsData: null,
+        questionQuery: "",
+        questionSortKey: "rate",
+        questionSortAsc: true,
         selectedStudentId: "",
         sortKey: "name",
         sortAsc: true,
@@ -532,6 +565,7 @@
           } else {
             this.data = null;
             this.skillsData = null;
+            this.questionsData = null;
           }
         },
 
@@ -578,6 +612,18 @@
           }
         },
 
+        showQuestions: function () {
+          var self = this;
+          this.view = "questions";
+          if (this.classe && !this.questionsData) {
+            this.loadQuestions();
+          } else {
+            this.$nextTick(function () {
+              self._renderQuestionsChart();
+            });
+          }
+        },
+
         showGroups: function () {
           if (this.projection) {
             return;
@@ -619,6 +665,11 @@
               } else {
                 self.skillsData = null;
               }
+              if (self.view === "questions") {
+                self.loadQuestions();
+              } else {
+                self.questionsData = null;
+              }
               if (self.view === "groups") {
                 self.loadGroups();
               }
@@ -645,6 +696,52 @@
             .catch(function (err) {
               self.errorMessage = err && err.message ? err.message : "Erreur de chargement des compétences.";
             });
+        },
+
+        loadQuestions: function () {
+          var self = this;
+          var base = "/api/suivi/classes/" + encodeURIComponent(this.classe) + "/questions";
+          var qs = this.subject && this.subject !== "Toutes" ? "?subject=" + encodeURIComponent(this.subject) : "";
+          fetchJson(base + qs)
+            .then(function (payload) {
+              self.questionsData = payload;
+              self.$nextTick(function () {
+                self._renderQuestionsChart();
+              });
+            })
+            .catch(function (err) {
+              self.errorMessage = err && err.message ? err.message : "Erreur de chargement des questions.";
+            });
+        },
+
+        onQuestionSearch: function () {
+          var self = this;
+          var inp = this.$refs.questionSearch;
+          this.questionQuery = inp ? inp.value.trim().toLowerCase() : "";
+          this.$nextTick(function () {
+            self._renderQuestionsChart();
+          });
+        },
+
+        _setQuestionSort: function (key) {
+          if (this.questionSortKey === key) {
+            this.questionSortAsc = !this.questionSortAsc;
+          } else {
+            this.questionSortKey = key;
+            this.questionSortAsc = key === "rate" || key === "qid";
+          }
+        },
+        sortQuestionsByRate: function () {
+          this._setQuestionSort("rate");
+        },
+        sortQuestionsByDate: function () {
+          this._setQuestionSort("date");
+        },
+        sortQuestionsByCount: function () {
+          this._setQuestionSort("count");
+        },
+        sortQuestionsById: function () {
+          this._setQuestionSort("qid");
         },
 
         _setSort: function (key) {
@@ -701,6 +798,10 @@
           }
         },
 
+        _renderQuestionsChart: function () {
+          renderQuestionsChart(this.$refs.questionsChart, this._filteredQuestions());
+        },
+
         /* ------------------------------------------------ getters état */
         get hasClass() {
           return Boolean(this.classe);
@@ -723,11 +824,20 @@
         get isSkillsView() {
           return this.hasData && this.view === "skills";
         },
+        get isQuestionsView() {
+          return this.hasData && this.view === "questions";
+        },
         get notesTabClass() {
           return this.view === "notes" ? "seg__btn--active" : "";
         },
         get skillsTabClass() {
           return this.view === "skills" ? "seg__btn--active" : "";
+        },
+        get questionsTabClass() {
+          return this.view === "questions" ? "seg__btn--active" : "";
+        },
+        get questionsTabSelected() {
+          return this.view === "questions" ? "true" : "false";
         },
         get groupsTabClass() {
           return this.view === "groups" ? "seg__btn--active" : "";
@@ -947,6 +1057,95 @@
         },
         get noSkills() {
           return this.isSkillsView && this.skillsData !== null && !this.hasSkills;
+        },
+
+        /* ------------------------------------------------ questions posées */
+        _filteredQuestions: function () {
+          var list = this.questionsData && this.questionsData.questions ? this.questionsData.questions : [];
+          var q = this.questionQuery;
+          if (!q) {
+            return list;
+          }
+          return list.filter(function (item) {
+            var hay = [
+              item.qid || "",
+              item.theme || "",
+              item.skill_label || "",
+              item.prompt || "",
+              (item.evaluations || [])
+                .map(function (e) {
+                  return (e.name || "") + " " + (e.date || "");
+                })
+                .join(" "),
+            ]
+              .join(" ")
+              .toLowerCase();
+            return hay.indexOf(q) !== -1;
+          });
+        },
+        get hasQuestions() {
+          return this._filteredQuestions().length > 0;
+        },
+        get noQuestions() {
+          return this.isQuestionsView && this.questionsData !== null && !this.hasQuestions;
+        },
+        get hasScoredQuestions() {
+          return this._filteredQuestions().some(function (item) {
+            return item.rate !== null && item.rate !== undefined;
+          });
+        },
+        get questionsCountBadge() {
+          var total = this.questionsData ? this.questionsData.question_count || 0 : 0;
+          var shown = this._filteredQuestions().length;
+          return shown === total ? total + " question(s)" : shown + " / " + total + " question(s)";
+        },
+        get sortedQuestions() {
+          var key = this.questionSortKey;
+          var asc = this.questionSortAsc;
+          var list = this._filteredQuestions().slice();
+          list.sort(function (a, b) {
+            var cmp = 0;
+            if (key === "rate") {
+              var ra = a.rate === null || a.rate === undefined ? (asc ? 999 : -1) : Number(a.rate);
+              var rb = b.rate === null || b.rate === undefined ? (asc ? 999 : -1) : Number(b.rate);
+              cmp = ra - rb;
+            } else if (key === "date") {
+              cmp = (a.last_date || "").localeCompare(b.last_date || "");
+            } else if (key === "count") {
+              cmp = (a.eval_count || 0) - (b.eval_count || 0);
+            } else {
+              cmp = (a.qid || "").localeCompare(b.qid || "");
+            }
+            if (cmp === 0) {
+              cmp = (a.qid || "").localeCompare(b.qid || "");
+            }
+            return asc ? cmp : -cmp;
+          });
+          return list.map(function (item) {
+            var evals = item.evaluations || [];
+            var evalNames = evals.map(function (e) {
+              return (e.date ? e.date + " · " : "") + e.name;
+            });
+            var summary =
+              evalNames.length <= 2
+                ? evalNames.join(", ")
+                : evalNames.slice(0, 2).join(", ") + " +" + (evalNames.length - 2);
+            return {
+              qid: item.qid,
+              hasPrompt: Boolean(item.prompt),
+              prompt: item.prompt || "",
+              skillLabel: item.skill_label || item.qid,
+              hasTheme: Boolean(item.theme && item.theme !== item.skill_label),
+              theme: item.theme || "",
+              eval_count: item.eval_count || 0,
+              lastDateLabel: item.last_date || "—",
+              evalsSummary: summary || "—",
+              evalsTooltip: evalNames.join("\n"),
+              attempts: item.attempts || 0,
+              heat_class: item.heat_class,
+              rateLabel: item.rate === null || item.rate === undefined ? "—" : fmtNum(item.rate, 0) + " %",
+            };
+          });
         },
         /* ------------------------------------------------ fiche de remédiation */
         get remediationChoices() {
