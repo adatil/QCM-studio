@@ -95,6 +95,103 @@ def strip_latex_comments(content):
 
     return "\n".join(clean_lines)
 
+RE_NIVEAUX_LINE = re.compile(r"^[ \t]*%[ \t]*niveaux\b(?P<rest>[^\n]*)$", re.IGNORECASE | re.MULTILINE)
+RE_LEVEL_TOKEN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def _canon_level(token):
+    import unicodedata
+
+    text = unicodedata.normalize("NFKD", str(token)).encode("ascii", "ignore").decode("ascii")
+    return text.strip().casefold()
+
+
+def _known_levels(filepath):
+    """Niveaux de la banque (``<banque>/<niveau>/<matière>/<thème>.tex``), ``None`` si indéterminable."""
+    subject_dir = os.path.dirname(os.path.abspath(filepath))
+    bank = os.path.dirname(os.path.dirname(subject_dir))
+    try:
+        names = [n for n in os.listdir(bank) if os.path.isdir(os.path.join(bank, n))]
+    except OSError:
+        return None
+    return {_canon_level(n) for n in names} or None
+
+
+def check_niveaux_tags(content, filepath=""):
+    """Valide les tags ``% niveaux: 2nde, 1ere, Terminale`` (banque multi-niveaux).
+
+    Erreurs : syntaxe invalide (``:`` manquant, liste vide, séparateur autre que la virgule,
+    niveau mal formé, doublon), tag placé hors de l'en-tête et hors de tout ``\\element``,
+    plusieurs tags dans l'en-tête ou dans un même bloc.
+    Avertissement : niveau absent de la banque.
+    """
+    from core.latex_engine import extract_balanced_block
+
+    errors, warnings = [], []
+    matches = list(RE_NIVEAUX_LINE.finditer(content))
+    if not matches:
+        return errors, warnings
+
+    spans = []
+    for m_el in re.finditer(r"\\element\s*\{[^{}]*\}", content):
+        _block, end = extract_balanced_block(content, m_el.end())
+        if end != -1:
+            spans.append((m_el.start(), end))
+    first_element = spans[0][0] if spans else len(content)
+    known = _known_levels(filepath) if filepath else None
+
+    header_count = 0
+    per_block = {}
+    for m in matches:
+        line_no = content.count("\n", 0, m.start()) + 1
+        where = f"ligne {line_no}"
+        rest = m.group("rest")
+        stripped = rest.lstrip()
+        if not stripped.startswith(":"):
+            errors.append(f"Tag niveaux ({where}) : format attendu '% niveaux: 2nde, 1ere, Terminale'.")
+            continue
+        value = stripped[1:].strip()
+        if not value:
+            errors.append(f"Tag niveaux ({where}) : liste de niveaux vide.")
+            continue
+        if re.search(r"[;/|]", value):
+            errors.append(f"Tag niveaux ({where}) : séparez les niveaux par des virgules (',').")
+            continue
+        tokens = [t.strip() for t in value.split(",")]
+        if any(not t for t in tokens):
+            errors.append(f"Tag niveaux ({where}) : niveau vide (virgule en trop).")
+            continue
+        seen = set()
+        for token in tokens:
+            canon = _canon_level(token)
+            if not RE_LEVEL_TOKEN.fullmatch(canon):
+                errors.append(f"Tag niveaux ({where}) : niveau invalide '{token}'.")
+            elif canon in seen:
+                errors.append(f"Tag niveaux ({where}) : niveau '{token}' en double.")
+            else:
+                seen.add(canon)
+                if known is not None and canon not in known:
+                    warnings.append(f"Tag niveaux ({where}) : niveau '{token}' inconnu dans la banque.")
+
+        pos = m.start()
+        if pos < first_element:
+            header_count += 1
+            if header_count == 2:
+                errors.append(f"Tag niveaux ({where}) : un seul tag '% niveaux:' autorisé en en-tête de fichier.")
+            continue
+        span = next((sp for sp in spans if sp[0] <= pos < sp[1]), None)
+        if span is None:
+            errors.append(
+                f"Tag niveaux ({where}) : à placer en en-tête de fichier (avant le premier \\element) "
+                "ou à l'intérieur d'une question."
+            )
+            continue
+        per_block[span] = per_block.get(span, 0) + 1
+        if per_block[span] == 2:
+            errors.append(f"Tag niveaux ({where}) : un seul tag '% niveaux:' par question.")
+    return errors, warnings
+
+
 def check_file(filepath):
     errors = []
     warnings = []
@@ -170,7 +267,12 @@ def check_file(filepath):
     if raw_underscores > 0:
         warnings.append(f"Found {raw_underscores} unprotected underscore(s) '_'. This often causes 'Missing $' errors in LaTeX.")
 
-    # 6. Règle 8 (1ère NSI : pas de .get(), pas de slicing, pas de fusion de conteneurs)
+    # 6. Tags « % niveaux: » (banque multi-niveaux) — analysés sur le contenu brut (commentaires)
+    niv_errors, niv_warnings = check_niveaux_tags(content, filepath)
+    errors.extend(niv_errors)
+    warnings.extend(niv_warnings)
+
+    # 7. Règle 8 (1ère NSI : pas de .get(), pas de slicing, pas de fusion de conteneurs)
     norm_path = filepath.replace("\\", "/")
     if "1ere/nsi" in norm_path:
         if re.search(r"\.get\(", clean_content):

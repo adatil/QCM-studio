@@ -73,7 +73,7 @@ Ouvrir QCM Studio aux collègues non familiers avec LaTeX (HG, SVT, SES, langues
 - [ ] **Gestion des difficultés** : tags `% diff:1-5` dans les `.tex` et filtre par difficulté dans `/conception`.
 - [ ] **Partage de banques entre collègues** : bouton *Exporter / Importer un thème (`.zip`)* avec détection de doublons d'IDs, ou support de deux dossiers banques (*perso* + *équipe partagée*).
 - [ ] **Export dossier partagé / Cloud** : publication directe des PDF générés vers un dossier synchronisé (Nuage/Nextcloud, etc.) configuré par l'enseignant.
-- [ ] **Banque multi-niveaux (automatismes)** : tag optionnel `% niveaux: 2nde, 1ere, Terminale` (ou dossier transversal) pour partager les questions d'automatismes entre plusieurs niveaux sans duplication, tout en conservant le repérage « Déjà posée » par `qid` dans `/conception`.
+- [x] **Banque multi-niveaux (automatismes)** : tag optionnel `% niveaux: 2nde, 1ere, Terminale` (en-tête de fichier ou question) pour partager les questions d'automatismes entre plusieurs niveaux sans duplication, tout en conservant le repérage « Déjà posée » par `qid` dans `/conception` (`core/bank_levels.py`, validation dans le linter).
 
 ---
 *Dernière mise à jour : 12 décembre 2026*

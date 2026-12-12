@@ -22,6 +22,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from core import bank_levels
 from core import llm_openai_compat as llm
 from core.compiler import PDFLATEX_TIMEOUT_S, extract_latex_errors, run_latex_compilation
 from core.generation import GenerationError, generate_evaluation, link_project_dirs
@@ -154,13 +155,23 @@ def _subject_dir(base_dir: Path, level: str, subject: str) -> Path:
     return path
 
 
-def _theme_file(base_dir: Path, level: str, subject: str, theme: str) -> Path:
-    subject_dir = _subject_dir(base_dir, level, subject)
+def _bank_subject(base_dir: Path, level: str, subject: str) -> Path:
+    """Valide ``level/subject`` en lecture : dossier présent **ou** matière alimentée par des
+    questions partagées d'autres niveaux (tag ``% niveaux:``). Renvoie la racine de la banque."""
+    if subject == SNIPPETS_DIRNAME:
+        raise ConceptionError("Matière invalide.")
+    path = _safe_child(_level_dir(base_dir, level), subject, "Matière")
+    root = _questions_root(base_dir)
+    if not path.is_dir() and not bank_levels.subject_available(root, level, subject):
+        raise ConceptionError("Matière inconnue.")
+    return root
+
+
+def _theme_items(base_dir: Path, level: str, subject: str, theme: str) -> list[tuple[str, str]]:
+    """``[(bloc, niveau d'origine), …]`` visibles pour ``level`` (natifs puis partagés)."""
+    root = _bank_subject(base_dir, level, subject)
     _validate_name(theme, "Thème")
-    path = subject_dir / f"{theme}.tex"
-    if not path.resolve().is_relative_to(subject_dir.resolve()) or not path.is_file():
-        raise ConceptionError("Thème inconnu.")
-    return path
+    return bank_levels.theme_blocks(root, level, subject, theme)
 
 
 def _read_text(path: Path) -> str:
@@ -195,8 +206,11 @@ def list_levels(base_dir: Path) -> list[str]:
 
 
 def list_subjects(base_dir: Path, level: str) -> list[str]:
-    """Matières d'un niveau, triées (``snippets`` exclu)."""
-    return _sorted_dirs(_level_dir(base_dir, level), exclude=frozenset({SNIPPETS_DIRNAME}))
+    """Matières d'un niveau, triées (``snippets`` exclu), y compris celles alimentées uniquement
+    par des questions partagées d'autres niveaux (tag ``% niveaux:``)."""
+    own = _sorted_dirs(_level_dir(base_dir, level), exclude=frozenset({SNIPPETS_DIRNAME}))
+    shared = bank_levels.shared_subjects(_questions_root(base_dir), level)
+    return sorted({*own, *(name for name in shared if _NAME_RE.fullmatch(name))})
 
 
 def _dynamic_templates(
@@ -235,15 +249,17 @@ def _dynamic_question(template: Any, theme: str) -> dict[str, Any]:
 
 
 def list_themes(base_dir: Path, level: str, subject: str) -> list[dict[str, Any]]:
-    """Fichiers ``.tex`` de la matière (et thèmes dynamiques 🎲) avec leur nombre de questions."""
-    subject_dir = _subject_dir(base_dir, level, subject)
+    """Fichiers ``.tex`` de la matière (et thèmes dynamiques 🎲) avec leur nombre de questions.
+
+    Inclut les questions partagées par d'autres niveaux via le tag ``% niveaux:``.
+    """
+    root = _bank_subject(base_dir, level, subject)
     counts: dict[str, int] = {}
-    for path in sorted(subject_dir.glob("*.tex")):
-        theme = path.stem
-        if not path.is_file() or not _NAME_RE.fullmatch(theme):
+    for theme in bank_levels.theme_names(root, level, subject):
+        if not _NAME_RE.fullmatch(theme):
             continue
-        blocks = extract_all_elements(_read_text(path), theme)
-        counts[theme] = sum(1 for block in blocks if _QUESTION_HEAD_RE.search(block))
+        items = bank_levels.theme_blocks(root, level, subject, theme)
+        counts[theme] = sum(1 for block, _home in items if _QUESTION_HEAD_RE.search(block))
     for template in _dynamic_templates(level, subject):
         counts[template.theme] = counts.get(template.theme, 0) + 1
     return [
@@ -257,12 +273,6 @@ def _preview_text(block: str, head_end: int, fmt: str) -> str:
     return _truncate(latex_to_plain_display(resolve_qcmoucourt(statement, answer_format=fmt)))
 
 
-def _iter_questions(content: str, theme: str):
-    for block in extract_all_elements(content, theme):
-        match = _QUESTION_HEAD_RE.search(block)
-        if match:
-            yield match, block
-
 
 def list_questions(
     base_dir: Path,
@@ -273,27 +283,31 @@ def list_questions(
 ) -> list[dict[str, Any]]:
     """Questions d'un thème (statiques puis dynamiques 🎲) : id, aperçu, source LaTeX, compatibilité."""
     fmt = _normalize_format(answer_format)
-    subject_dir = _subject_dir(base_dir, level, subject)
-    _validate_name(theme, "Thème")
+    items = _theme_items(base_dir, level, subject, theme)
+    subject_dir = _questions_root(base_dir) / level / subject
     path = subject_dir / f"{theme}.tex"
-    has_file = path.resolve().is_relative_to(subject_dir.resolve()) and path.is_file()
+    has_file = bool(items) or (path.resolve().is_relative_to(subject_dir.resolve()) and path.is_file())
     templates = _dynamic_templates(level, subject, theme, fmt)
     if not has_file and not templates and not _dynamic_templates(level, subject, theme):
         raise ConceptionError("Thème inconnu.")
     questions = []
-    if has_file:
-        for match, block in _iter_questions(_read_text(path), theme):
-            questions.append(
-                {
-                    "id": match.group(2).strip(),
-                    "theme": theme,
-                    "preview_text": _preview_text(block, match.end(), fmt),
-                    "latex": block.strip("\n"),
-                    "compatible": bool(is_question_compatible(block, fmt)),
-                    "multiple": match.group(1) == "questionmult",
-                    "dynamic": False,
-                }
-            )
+    for block, home in items:
+        match = _QUESTION_HEAD_RE.search(block)
+        if not match:
+            continue
+        questions.append(
+            {
+                "id": match.group(2).strip(),
+                "theme": theme,
+                "preview_text": _preview_text(block, match.end(), fmt),
+                "latex": block.strip("\n"),
+                "compatible": bool(is_question_compatible(block, fmt)),
+                "multiple": match.group(1) == "questionmult",
+                "dynamic": False,
+                # Niveau d'origine si la question est partagée depuis un autre niveau (sinon None)
+                "shared_from": home if home != level else None,
+            }
+        )
     questions.extend(_dynamic_question(template, theme) for template in templates)
     return questions
 
@@ -319,9 +333,19 @@ def resolve_selection(
     """``{thème: [(qid, bloc), ...]}`` dans l'ordre demandé, sans doublon ; blocs lus depuis la banque.
 
     Les identifiants dynamiques (``dyn-…``) sont instanciés via leur générateur (graine fixe).
+    Les questions partagées par d'autres niveaux (tag ``% niveaux:``) sont résolues aussi.
     """
-    _subject_dir(base_dir, level, subject)
-    indexes: dict[str, dict[str, str]] = {}
+    selection, _homes = _resolve_selection_with_homes(base_dir, level, subject, selected_questions)
+    return selection
+
+
+def _resolve_selection_with_homes(
+    base_dir: Path, level: str, subject: str, selected_questions: list[dict[str, Any]]
+) -> tuple[dict[str, list[tuple[str, str]]], dict[str, str]]:
+    """Comme :func:`resolve_selection` + ``{qid: niveau d'origine}`` (snippets des questions partagées)."""
+    _bank_subject(base_dir, level, subject)
+    indexes: dict[str, dict[str, tuple[str, str]]] = {}
+    homes: dict[str, str] = {}
     selection: dict[str, list[tuple[str, str]]] = {}
     seen: set[tuple[str, str]] = set()
     for item in selected_questions:
@@ -338,13 +362,21 @@ def resolve_selection(
             selection.setdefault(theme, []).append((qid, _resolve_dynamic(level, subject, theme, qid)))
             continue
         if theme not in indexes:
-            content = _read_text(_theme_file(base_dir, level, subject, theme))
-            indexes[theme] = {m.group(2).strip(): block for m, block in _iter_questions(content, theme)}
-        block = indexes[theme].get(qid)
-        if block is None:
+            items = _theme_items(base_dir, level, subject, theme)
+            if not items:
+                raise ConceptionError("Thème inconnu.")
+            index: dict[str, tuple[str, str]] = {}
+            for block, home in items:
+                match = _QUESTION_HEAD_RE.search(block)
+                if match:
+                    index.setdefault(match.group(2).strip(), (block, home))
+            indexes[theme] = index
+        found = indexes[theme].get(qid)
+        if found is None:
             raise ConceptionError(f"Question introuvable : {theme}/{qid}.")
-        selection.setdefault(theme, []).append((qid, block))
-    return selection
+        homes[qid] = found[1]
+        selection.setdefault(theme, []).append((qid, found[0]))
+    return selection, homes
 
 
 # --------------------------------------------------------------------------- document LaTeX
@@ -360,9 +392,11 @@ def _build_minimal_document(
     show_themes: bool,
     is_solution: bool,
     preamble_path: Path | None,
+    homes: dict[str, str] | None = None,
 ) -> str:
     """Document AMC autonome minimal (repli quand ``main.template.tex`` est absent)."""
     snippet_abs = (_questions_root(base) / level / subject / SNIPPETS_DIRNAME).as_posix()
+    homes = homes or {}
     preamble_text = _read_text(preamble_path) if preamble_path else ""
     lines = [r"\documentclass[a4paper]{article}"]
     if preamble_path:
@@ -390,9 +424,13 @@ def _build_minimal_document(
         "",
     ]
     for theme, items in selection.items():
-        for _qid, block in items:
+        for qid, block in items:
             body = resolve_qcmoucourt(block, answer_format=fmt)
-            lines.append(f"\\element{{{theme}}}{{\\renewcommand{{\\snippetpath}}{{{snippet_abs}}}\n{body}}}")
+            home = homes.get(qid, level)
+            snip = snippet_abs
+            if home != level:  # question partagée : snippets de son niveau d'origine
+                snip = (_questions_root(base) / home / subject / SNIPPETS_DIRNAME).as_posix()
+            lines.append(f"\\element{{{theme}}}{{\\renewcommand{{\\snippetpath}}{{{snip}}}\n{body}}}")
     lines += [
         "",
         r"\begin{document}",
@@ -420,6 +458,7 @@ def _build_document(
     columns: int,
     show_themes: bool,
     is_solution: bool,
+    homes: dict[str, str] | None = None,
 ) -> tuple[str, str]:
     """Renvoie ``(source LaTeX, mode)`` ; mode ``amc`` (gabarit du projet) ou ``minimal``."""
     paths = resolve_paths()
@@ -453,7 +492,7 @@ def _build_document(
         return tex, "amc"
     preamble = preamble_path if preamble_path.is_file() else None
     tex = _build_minimal_document(
-        base, level, subject, selection, fmt, columns, show_themes, is_solution, preamble
+        base, level, subject, selection, fmt, columns, show_themes, is_solution, preamble, homes
     )
     return tex, "minimal"
 
@@ -534,8 +573,10 @@ def _prepare_preview(
     is_solution: bool,
 ) -> tuple[dict[str, list[tuple[str, str]]], str, str, str]:
     """``(sélection, source LaTeX, mode, rev)`` ; ``rev`` = SHA-256 tronqué du document."""
-    selection = resolve_selection(base, level, subject, selected_questions)
-    tex, mode = _build_document(base, level, subject, selection, fmt, columns, show_themes, is_solution)
+    selection, homes = _resolve_selection_with_homes(base, level, subject, selected_questions)
+    tex, mode = _build_document(
+        base, level, subject, selection, fmt, columns, show_themes, is_solution, homes
+    )
     rev = hashlib.sha256(tex.encode("utf-8")).hexdigest()[:24]
     return selection, tex, mode, rev
 

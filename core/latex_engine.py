@@ -4,6 +4,7 @@ import random
 import re
 from collections import Counter
 
+from core.bank_levels import theme_blocks
 from core.generators import get_template_by_id, get_templates, is_dynamic_qid
 from core.paths import bank_root
 
@@ -476,6 +477,16 @@ def _index_static_blocks(content, theme):
     return idx
 
 
+def _index_static_items(items):
+    """``{qid: (bloc, niveau d'origine)}`` à partir de :func:`core.bank_levels.theme_blocks`."""
+    idx = {}
+    for block, home in items:
+        m = re.search(r"\\begin\{question(?:mult)?\}\{([^}]+)\}", block)
+        if m:
+            idx.setdefault(m.group(1).strip(), (block, home))
+    return idx
+
+
 def build_monolithic_latex(
     base_dir,
     template_path,
@@ -550,24 +561,24 @@ def build_monolithic_latex(
     ab_rng = random.Random(int(seed))
 
     for theme, count_or_ids in selected_data:
-        theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
-        content = ""
-        if os.path.exists(theme_path):
-            with open(theme_path, encoding="utf-8") as f:
-                content = f.read()
-            rel_path = os.path.relpath(theme_path, base_dir)
-            all_questions_tex.append(f"\n% >>> SOURCE: {rel_path}")
+        # Blocs visibles pour ce niveau : fichier natif + questions partagées (``% niveaux:``)
+        static_items = theme_blocks(bank, level, subject, theme)
+        homes = sorted({home for _b, home in static_items})
+        if static_items:
+            for home in homes:
+                rel_path = os.path.relpath(os.path.join(bank, home, subject, f"{theme}.tex"), base_dir)
+                all_questions_tex.append(f"\n% >>> SOURCE: {rel_path}")
         else:
             all_questions_tex.append(f"\n% >>> SOURCE DYNAMIQUE: {level}/{subject}/{theme}")
 
         dyn_templates = get_templates(level=level, subject=subject, theme=theme, answer_format=answer_fmt)
-        if not content and not dyn_templates:
+        if not static_items and not dyn_templates:
             continue
 
         if isinstance(count_or_ids, list):
             grp_name = f"MANUAL{theme}"
             themes_params.append(f"{grp_name}/{len(count_or_ids)}")
-            static_by_id = _index_static_blocks(content, theme) if content else {}
+            static_by_id = _index_static_items(static_items)
             total_counts = Counter(count_or_ids)
             seen_idx = Counter()
             seen_sigs = {}
@@ -614,10 +625,10 @@ def build_monolithic_latex(
                             )
                             blocks_b.append(_wrap_snippet_path(b_b, level, subject, bank))
                     else:
-                        raw_b = static_by_id.get(qid)
-                        if not raw_b:
+                        item = static_by_id.get(qid)
+                        if not item:
                             continue
-                        prep = _wrap_snippet_path(raw_b, level, subject, bank)
+                        prep = _wrap_snippet_path(item[0], item[1], subject, bank)
                         if tgt in ("A", "AB"):
                             blocks_a.append(prep)
                         if tgt in ("B", "AB"):
@@ -644,15 +655,14 @@ def build_monolithic_latex(
                         )
                         all_questions_tex.append(f"\\element{{{grp_name}}}{{{_wrap_snippet_path(b, level, subject, bank)}}}")
                     else:
-                        raw_b = static_by_id.get(qid)
-                        if raw_b:
-                            all_questions_tex.append(f"\\element{{{grp_name}}}{{{_wrap_snippet_path(raw_b, level, subject, bank)}}}")
+                        item = static_by_id.get(qid)
+                        if item:
+                            all_questions_tex.append(f"\\element{{{grp_name}}}{{{_wrap_snippet_path(item[0], item[1], subject, bank)}}}")
         else:
             req_n = max(1, int(count_or_ids))
             static_blocks = []
-            if bank_src in ("all", "static") and content:
-                blocks = extract_all_elements(content, theme)
-                static_blocks = [b for b in blocks if is_question_compatible(b, answer_fmt)]
+            if bank_src in ("all", "static") and static_items:
+                static_blocks = [(b, h) for b, h in static_items if is_question_compatible(b, answer_fmt)]
 
             use_dyn = dyn_templates if bank_src in ("all", "dynamic") else []
 
@@ -700,7 +710,7 @@ def build_monolithic_latex(
             else:
                 # Pool mixte (statiques + dynamiques) ou 100% statique
                 if two_ver_bool:
-                    pool_items = [("static", _wrap_snippet_path(b, level, subject, bank)) for b in static_blocks]
+                    pool_items = [("static", _wrap_snippet_path(b, h, subject, bank)) for b, h in static_blocks]
                     pool_items.extend([("dyn", tpl) for tpl in use_dyn])
                     ab_rng.shuffle(pool_items)
                     n = max(1, min(req_n, len(pool_items)))
@@ -749,7 +759,7 @@ def build_monolithic_latex(
                     for b in blocks_b:
                         all_questions_tex.append(f"\\element{{{theme}-B}}{{{b}}}")
                 else:
-                    prepared = [_wrap_snippet_path(b, level, subject, bank) for b in static_blocks]
+                    prepared = [_wrap_snippet_path(b, h, subject, bank) for b, h in static_blocks]
                     for tpl in use_dyn:
                         b = tpl.render_latex_block(
                             ab_rng,
@@ -880,17 +890,15 @@ def build_answer_key(base_dir, level, subject, selected_data, short_answer_mode=
     answer_fmt = "short" if short_answer_mode in (True, 1, "1") else "qcm"
 
     for theme, count_or_ids in selected_data:
-        theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
-        if not os.path.exists(theme_path):
+        items = theme_blocks(bank, level, subject, theme)
+        if not items:
             continue
-        with open(theme_path, encoding="utf-8") as f:
-            content = f.read()
 
         if isinstance(count_or_ids, list):
-            blocks = extract_specific_elements(content, theme, count_or_ids)
+            by_id = _index_static_items(items)
+            blocks = [by_id[q][0] for q in dict.fromkeys(str(q) for q in count_or_ids) if q in by_id]
         else:
-            all_blocks = extract_all_elements(content, theme)
-            blocks = [b for b in all_blocks if is_question_compatible(b, answer_fmt)]
+            blocks = [b for b, _home in items if is_question_compatible(b, answer_fmt)]
 
         for block in blocks:
             meta = extract_question_metadata(block, theme_name=theme, answer_format=answer_fmt)
@@ -913,17 +921,13 @@ def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path,
     sample_rng = random.Random(2026)
 
     for theme in themes_list:
-        theme_path = os.path.join(bank, level, subject, f"{theme}.tex")
-        compatible = []
-        if os.path.exists(theme_path):
-            with open(theme_path, encoding="utf-8") as f:
-                content = f.read()
-            blocks = extract_all_elements(content, theme)
-            compatible = [b for b in blocks if is_question_compatible(b, "short")]
+        compatible = [
+            (b, home) for b, home in theme_blocks(bank, level, subject, theme) if is_question_compatible(b, "short")
+        ]
 
         dyn_tpls = get_templates(level=level, subject=subject, theme=theme, answer_format="short")
         for tpl in dyn_tpls:
-            compatible.append(tpl.render_latex_block(sample_rng))
+            compatible.append((tpl.render_latex_block(sample_rng), level))
 
         if not compatible:
             continue
@@ -935,7 +939,7 @@ def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path,
         insertions_parts.append(f"\\insertgroup{{{theme}}}")
         insertions_parts.append(r"\end{multicols}")
 
-        for b in compatible:
+        for b, home in compatible:
             m_q = re.search(r"(\\begin\{question(?:mult)?\}\{([^}]+)\}\s*\n?)", b)
             if m_q:
                 raw_qid = m_q.group(2).strip()
@@ -952,7 +956,7 @@ def compile_short_catalogue(base_dir, level, subject, themes_list, out_pdf_path,
                     badge = f"{{\\scriptsize\\color{{gray}}\\texttt{{[{qid_disp}]}}}}~"
                 b = b[:m_q.end()] + "".join(rest_lines[:insert_idx]) + badge + "".join(rest_lines[insert_idx:])
 
-            b_wrapped = f"\\renewcommand{{\\snippetpath}}{{{_snippet_dir(level, subject, bank)}}}\n" + b
+            b_wrapped = f"\\renewcommand{{\\snippetpath}}{{{_snippet_dir(home, subject, bank)}}}\n" + b
             elements_parts.append(f"\\element{{{theme}}}{{{b_wrapped}}}")
 
     if total_q == 0:

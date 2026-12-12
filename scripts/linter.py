@@ -6,6 +6,10 @@ Usage :
   scripts/linter.py                              # toute la banque (src/questions)
   scripts/linter.py --level 2nde --subject snt   # un niveau / une matière
   scripts/linter.py src/questions/1ere/nsi/nsi-listes.tex   # un fichier ou dossier
+
+Contrôles notables : IDs uniques, Règle 5 (\\element == nom de fichier), Règle 8 (1ère NSI) et
+format du tag multi-niveaux « % niveaux: 2nde, 1ere, Terminale » (en-tête de fichier ou question,
+niveaux séparés par des virgules, sans doublon ; niveau inconnu de la banque = avertissement).
 """
 import argparse
 import os
