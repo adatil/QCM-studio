@@ -1,4 +1,7 @@
 {% for t in themes %}
+{% if t.domain and (loop.first or loop.previtem.domain != t.domain) %}
+<p class="theme-domain" title="Domaine de la matière">{{ t.domain_name }}</p>
+{% endif %}
 <label class="theme-item">
   <input type="radio" name="theme" value="{{ t.id }}"
          hx-get="/api/conception/questions" hx-include="#bank-form" hx-target="#questions-list" hx-trigger="change">

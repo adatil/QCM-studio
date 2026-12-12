@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : proportions-pourcentages (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : proportions-pourcentages (2nde & 1ère — maths, domaine automatismes).
 """
 
 import random
@@ -139,7 +139,8 @@ def _gen_prop_composee(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-prop-appliquer",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="proportions-pourcentages",
     title="Calculer t% d'une quantité",
     preview_pattern="Calculer t % d'une quantité Q sans calculatrice",
@@ -149,7 +150,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prop-taux",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="proportions-pourcentages",
     title="Proportion en pourcentage",
     preview_pattern="Exprimer une proportion n / N en pourcentage",
@@ -159,7 +161,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prop-retrouver",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="proportions-pourcentages",
     title="Retrouver la quantité totale",
     preview_pattern="Retrouver le total sachant que t % vaut V",
@@ -169,7 +172,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prop-composee",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="proportions-pourcentages",
     title="Proportion de proportion",
     preview_pattern="Calculer p1 % de p2 % d'une population",

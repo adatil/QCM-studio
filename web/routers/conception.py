@@ -238,6 +238,7 @@ async def api_search_questions(
     q: str | None = None,
     exclude_class: str | None = None,
     limit: int = 200,
+    domain: str | None = None,
 ) -> JSONResponse:
     """Recherche multi-critères dans toute la banque (index ``studio.db``)."""
     try:
@@ -246,6 +247,7 @@ async def api_search_questions(
             _base_dir(request),
             level=level or None,
             subject=subject or None,
+            domain=domain or None,
             theme=theme or None,
             skill=skill or None,
             diff=diff or None,

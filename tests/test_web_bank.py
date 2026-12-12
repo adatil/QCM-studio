@@ -86,7 +86,7 @@ def base(tmp_path: Path) -> Path:
     hg.mkdir(parents=True)
     (hg / "hg-rome.tex").write_text(ROME_TEX, encoding="utf-8")
     (ws / "banque" / "1ere" / "nsi" / "snippets").mkdir(parents=True)
-    auto = ws / "banque" / "automatismes" / "calcul"
+    auto = ws / "banque" / "maths" / "automatismes"  # matière maths, domaine automatismes
     auto.mkdir(parents=True)
     (auto / "fractions.tex").write_text(AUTO_TEX, encoding="utf-8")
     (tmp_path / "secret.tex").write_text(ROME_TEX, encoding="utf-8")
@@ -164,7 +164,8 @@ def test_bank_assets_are_csp_safe(client: TestClient) -> None:
 def test_facets_and_multi_criteria_search(client: TestClient) -> None:
     facets = client.get("/api/banque/facettes").json()
     assert {"2nde", "1ere"} <= set(facets["levels"])
-    assert {"hg", "automatismes"} <= set(facets["subjects"])
+    assert {"hg", "maths"} <= set(facets["subjects"])
+    assert "automatismes" not in facets["subjects"]  # domaine des maths, pas une matière
     assert {"Situer un événement", "Fractions"} <= {s["label"] for s in facets["skills"]}
     assert "2nde/hg/hg-rome.tex" in {f["relpath"] for f in facets["files"]}
     assert facets["diff_range"] == [1, 2, 3, 4, 5]
@@ -197,7 +198,8 @@ def test_facets_cascade_by_subject_and_level(client: TestClient) -> None:
     assert [s["label"] for s in f_hg["skills"]] == ["Situer un événement"]
 
     f_1ere = client.get("/api/banque/facettes", params={"level": "1ere"}).json()
-    assert f_1ere["subjects"] == ["automatismes"]
+    assert f_1ere["subjects"] == ["maths"]
+    assert f_1ere["themes"] == [{"subject": "maths", "domain": "automatismes", "theme": "fractions"}]
     assert f_1ere["skills"] == [{"label": "Fractions", "count": 1}]
 
 
@@ -233,7 +235,7 @@ def test_get_question_visual_raw_and_preview(client: TestClient) -> None:
     assert complex_["latex"].startswith(r"\element{hg-rome}{")
 
     shared = client.get(
-        "/api/banque/question", params={"relpath": "automatismes/calcul/fractions.tex", "qid": "auto-frac-01"}
+        "/api/banque/question", params={"relpath": "maths/automatismes/fractions.tex", "qid": "auto-frac-01"}
     ).json()
     assert shared["layout"] == "subject" and shared["preview"]["level"] == "2nde"
 
@@ -308,7 +310,7 @@ def test_create_question_in_new_file(client: TestClient, base: Path) -> None:
         {"level": "2nde", "subject": "snippets", "theme": "svt-x"},
         {"level": "2nde", "subject": "svt", "theme": "svt_x"},
         {"level": "2nde", "subject": "svt", "theme": "svt-chap2"},
-        {"level": "automatismes", "subject": "svt", "theme": "svt-x"},
+        {"level": "maths", "subject": "svt", "theme": "svt-x"},
     ],
 )
 def test_create_in_invalid_new_file_refused(client: TestClient, base: Path, new_file: dict) -> None:
@@ -431,7 +433,7 @@ def test_service_uses_active_bank_root_only(base: Path, tmp_path: Path) -> None:
     result = svc.save_question(base, mode="visual", relpath="2nde/hg/hg-rome.tex", question=_visual(id="hg-rome-30"))
     assert result["ok"]
     written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.tex"))
-    assert written == ["secret.tex", "ws/banque/2nde/hg/hg-rome.tex", "ws/banque/automatismes/calcul/fractions.tex"]
+    assert written == ["secret.tex", "ws/banque/2nde/hg/hg-rome.tex", "ws/banque/maths/automatismes/fractions.tex"]
     assert not list((base / "banque").rglob("*.tmp"))
 
 

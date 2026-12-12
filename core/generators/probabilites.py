@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : probabilites (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : probabilites (2nde & 1ère — maths, domaine automatismes).
 """
 
 import random
@@ -183,7 +183,8 @@ def _gen_prob_cond(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-prob-urne",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="probabilites",
     title="Tirage dans une urne (probabilité simple)",
     preview_pattern="Calculer la probabilité d'un tirage simple (fraction irréductible)",
@@ -193,7 +194,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prob-contraire",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="probabilites",
     title="Probabilité de l'événement contraire",
     preview_pattern="Calculer P(Ā) = 1 - P(A) (décimal ou fraction)",
@@ -203,7 +205,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prob-tableau",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="probabilites",
     title="Probabilité d'intersection (tableau croisé)",
     preview_pattern="Lire P(F ∩ S) dans un tableau croisé d'effectifs 2×2",
@@ -213,7 +216,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-prob-cond",
     levels=["1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="probabilites",
     title="Probabilité conditionnelle (tableau croisé)",
     preview_pattern="Calculer P_F(S) à partir d'un tableau croisé 2×2 (1ère)",

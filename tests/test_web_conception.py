@@ -220,9 +220,14 @@ def test_list_levels_subjects_themes(bank):
     assert svc.list_subjects(bank, "2nde") == ["snt"]
     themes = svc.list_themes(bank, "1ere", "nsi")
     assert [t["id"] for t in themes] == ["nsi-listes", "nsi-web"]
-    assert themes[0] == {"id": "nsi-listes", "name": "Nsi listes", "question_count": 3}
+    assert themes[0] == {
+        "id": "nsi-listes", "name": "Nsi listes", "question_count": 3, "domain": "", "domain_name": "",
+    }
     assert themes[1]["question_count"] == 1
-    assert svc.list_themes(bank, "1ere", "maths") == []
+    # Dossier maths vide : seuls les générateurs du domaine « automatismes » des maths apparaissent.
+    maths = svc.list_themes(bank, "1ere", "maths")
+    assert maths and {t["domain"] for t in maths} == {"automatismes"}
+    assert {t["domain_name"] for t in maths} == {"Automatismes"}
 
 
 def test_list_levels_without_bank(tmp_path):
@@ -423,7 +428,9 @@ def test_conception_page_renders_without_inline_code(client):
     html = resp.text
     assert 'x-data="conception"' in html
     assert 'value="1ere"' in html and 'value="nsi"' in html
-    assert "Nsi listes" in html
+    # 1re matière ayant des thèmes : maths (générateurs), regroupés sous le domaine « Automatismes »
+    assert '<p class="theme-domain"' in html and "Automatismes" in html
+    assert "Calcul numerique" in html
     assert "Compiler l" in html
     assert "<style" not in html
     assert "style=" not in html
@@ -762,14 +769,14 @@ def test_list_themes_and_questions_include_dynamic(bank, fake_dynamic):
 
 
 def test_real_generators_are_listed(bank):
-    (bank / "src" / "questions" / "1ere" / "automatismes").mkdir()
-    themes = svc.list_themes(bank, "1ere", "automatismes")
-    assert themes, "les générateurs core.generators (automatismes) doivent apparaître"
+    themes = svc.list_themes(bank, "1ere", "maths")
+    assert themes, "les générateurs core.generators (maths › automatismes) doivent apparaître"
+    assert all(t["domain"] == "automatismes" for t in themes)
     first = themes[0]["id"]
-    questions = svc.list_questions(bank, "1ere", "automatismes", first)
+    questions = svc.list_questions(bank, "1ere", "maths", first)
     assert questions and all(q["dynamic"] and q["id"].startswith("dyn-") for q in questions)
     chosen = [{"theme": first, "id": questions[0]["id"]}]
-    selection = svc.resolve_selection(bank, "1ere", "automatismes", chosen)
+    selection = svc.resolve_selection(bank, "1ere", "maths", chosen)
     assert "\\begin{question" in selection[first][0][1]
 
 
@@ -897,7 +904,7 @@ def test_generate_evaluation_uses_workspace_banque_and_ab_targets(tmp_path: Path
     from core.generation import generate_evaluation
 
     ws = tmp_path / "QCM-Studio"
-    banque = ws / "banque" / "2nde" / "automatismes"
+    banque = ws / "banque" / "2nde" / "maths" / "automatismes"  # domaine des maths
     banque.mkdir(parents=True)
     (banque / "calc-test.tex").write_text(
         "\n".join(
@@ -923,7 +930,7 @@ def test_generate_evaluation_uses_workspace_banque_and_ab_targets(tmp_path: Path
         ws,
         classe="anonyme",
         level="2nde",
-        subject="automatismes",
+        subject="maths",
         selected_data=[("calc-test", ["q-1", "q-2", "q-3", "q-4"])],
         anonymous_mode=True,
         two_versions=True,
@@ -931,6 +938,8 @@ def test_generate_evaluation_uses_workspace_banque_and_ab_targets(tmp_path: Path
     )
     assert res["ok"] is True
     tex = captured_tex[0]
+    assert "\\providecommand{\\targetsubject}{maths}" in tex
+    assert "\\providecommand{\\targetdomain}{automatismes}" in tex
     # q-1 et q-2 (A+B) doivent être dans -A ET dans -B ; q-3 dans -A ; q-4 dans -B
     assert tex.count("\\begin{question}{q-1}") == 2
     assert tex.count("\\begin{question}{q-2}") == 2
@@ -943,7 +952,7 @@ def test_anonymous_copies_uses_class_size_plus_two(tmp_path, monkeypatch):
     from core.generation import generate_evaluation
 
     ws = tmp_path / "ws_anon35"
-    qdir = ws / "src" / "questions" / "2nde" / "automatismes"
+    qdir = ws / "src" / "questions" / "2nde" / "maths"
     qdir.mkdir(parents=True)
     (qdir / "calc.tex").write_text(
         "\\element{calc}{\n"
@@ -971,7 +980,7 @@ def test_anonymous_copies_uses_class_size_plus_two(tmp_path, monkeypatch):
         ws,
         classe="1erespe1",
         level="2nde",
-        subject="automatismes",
+        subject="maths",
         selected_data=[("calc", ["q-1"])],
         students_csv=roster,
         anonymous_mode=True,

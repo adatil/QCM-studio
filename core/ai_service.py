@@ -55,7 +55,12 @@ def normalize_search_text(text):
     return text
 
 
-def find_twake_courses(level="", subject="", topic="", max_results=25):
+def is_automatismes(subject="", domain=""):
+    """``True`` pour le domaine « automatismes » des maths (ou l'ancienne matière homonyme)."""
+    return "automatisme" in f"{subject or ''} {domain or ''}".lower()
+
+
+def find_twake_courses(level="", subject="", topic="", max_results=25, domain=""):
     """
     Recherche et classe intelligemment les cours (paths.courses_dir) correspondants
     au niveau, à la matière et au sujet renseignés.
@@ -80,7 +85,7 @@ def find_twake_courses(level="", subject="", topic="", max_results=25):
         keywords.extend(["nsi terminale", "nsi-2025", "nsi"])
     elif "snt" in subj:
         keywords.extend(["snt"])
-    elif "automatisme" in subj:
+    elif is_automatismes(subj, domain):
         keywords.extend(["maths specifiques-2026-2027", "premiere spécialité-2026-2027", "seconde-2026-2027", "cahier de calcul", "automatismes"])
     else:
         # Maths ou général
@@ -134,8 +139,8 @@ def find_twake_courses(level="", subject="", topic="", max_results=25):
         norm_rel = normalize_search_text(rel_p)
         rel_tokens = set(norm_rel.split())
 
-        # Priorité aux automatismes si demandé
-        if "automatisme" in subj:
+        # Priorité aux automatismes (domaine des maths) si demandé
+        if is_automatismes(subj, domain):
             if "annexe" in rl:
                 score += 1000  # Document officiel BO du dossier 1ère (référence absolue)
             if "automatisme" in rl:
@@ -382,7 +387,7 @@ def extract_choices_with_balanced_braces(body):
     return correct, wrong
 
 
-def get_pedagogical_guidelines(level, subject, question_format="qcm"):
+def get_pedagogical_guidelines(level, subject, question_format="qcm", domain=""):
     """Retourne les contraintes de programme spécifiques documentées dans CLAUDE.md."""
     subj = str(subject).lower()
     guidelines = []
@@ -409,7 +414,7 @@ def get_pedagogical_guidelines(level, subject, question_format="qcm"):
             "- Privilégier des distracteurs pédagogiques plausibles ou des contrastes historiques réels."
         )
 
-    if "automatisme" in subj:
+    if is_automatismes(subj, domain):
         guidelines.append(
             "RÉFÉRENTIEL OFFICIEL DES AUTOMATISMES (BO N° 24 DU 12 JUIN 2025 - ÉPREUVE ANTICIPÉE DE MATHÉMATIQUES) :\n"
             "Ce document officiel définit strictement les 6 familles d'automatismes évaluables sans calculatrice :\n"
@@ -537,16 +542,22 @@ def build_generation_prompt(
     question_format="qcm",
     start_num_override=None,
     already_generated=None,
+    domain="",
 ):
-    """Construit un prompt complet conforme à CLAUDE.md avec numérotation prédictive et conscience de l'existant."""
+    """Construit un prompt complet conforme à CLAUDE.md avec numérotation prédictive et conscience de l'existant.
+
+    ``domain`` : domaine de la matière (ex. ``"automatismes"`` pour ``subject="maths"``)."""
     ascii_prefix = sanitize_theme_name(theme_name)
     if start_num_override is not None:
         start_num = int(start_num_override)
     else:
         start_num = get_next_available_id_number(target_path, theme_name) if target_path else 1
 
-    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format)
-    pedagogical_section = f"\nCONTRAINTES OFFICIELLES DU PROGRAMME ({level} - {subject}) :\n{pedagogical}\n" if pedagogical else ""
+    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format, domain=domain)
+    subject_label = f"{subject} ({domain})" if domain else subject
+    pedagogical_section = (
+        f"\nCONTRAINTES OFFICIELLES DU PROGRAMME ({level} - {subject_label}) :\n{pedagogical}\n" if pedagogical else ""
+    )
 
     # Ciblage spécifique vs panachage
     is_mixed = any(k in topic.lower() for k in ["panachage", "variée", "variee", "mixte"])
@@ -592,7 +603,7 @@ EXTRAIT DU COURS / DOCUMENTS FOURNIS PAR LE PROFESSEUR :
 
     if question_format == "short":
         format_block = f"""Agis en tant qu'enseignant expert et spécialiste de LaTeX et des épreuves d'automatismes (Bac anticipé 1ère).
-Génère exactement {count} questions à RÉPONSE COURTE (sans propositions QCM) sur le thème "{topic}" pour des élèves de niveau {level} en {subject}.
+Génère exactement {count} questions à RÉPONSE COURTE (sans propositions QCM) sur le thème "{topic}" pour des élèves de niveau {level} en {subject_label}.
 
 NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
 Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).
@@ -615,7 +626,7 @@ RÈGLES DE FORMAT STRICTES (RÉPONSES COURTES - CONVENTIONS DU PROJET) :
    - L'énoncé doit être 100 % autonome (interdiction de "Parmi les valeurs suivantes...", "Laquelle de ces droites...") et préciser la forme attendue si ambiguë ("sous forme de fraction irréductible", "sous forme développée et réduite", etc.)."""
     else:
         format_block = f"""Agis en tant qu'enseignant expert et spécialiste de LaTeX et Auto-Multiple-Choice (AMC).
-Génère exactement {count} questions de QCM sur le thème "{topic}" pour des élèves de niveau {level} en {subject}.
+Génère exactement {count} questions de QCM sur le thème "{topic}" pour des élèves de niveau {level} en {subject_label}.
 
 NUMÉROTATION DES IDENTIFIANTS OBLIGATOIRE :
 Les IDs doivent commencer à partir de {ascii_prefix}-{start_num:02d} (ex: {suggested_ids_example}...).

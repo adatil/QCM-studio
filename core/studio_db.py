@@ -9,8 +9,9 @@ dépendance externe). Emplacement : :func:`core.paths.studio_db_path` (``<worksp
 Rôle 1 — index de la banque (:meth:`StudioDB.refresh_bank`)
     Chaque ``.tex`` est ré-indexé dès que sa taille, sa date de modification ou sa classification
     (arborescence) change ; les fichiers disparus sont retirés. Deux organisations coexistent
-    (voir :mod:`core.bank_levels`) : ``<niveau>/<matière>/<thème>.tex`` (historique, ``demo/banque``)
-    et ``<matière>/[<domaine>/…]<thème>.tex`` (niveaux portés par ``% niveaux:``). Tags normalisés
+    (voir :mod:`core.bank_levels`) : ``<niveau>/<matière>/[<domaine>/…]<thème>.tex`` (historique,
+    ``demo/banque`` ; ex. ``2nde/maths/automatismes/…``) et ``<matière>/[<domaine>/…]<thème>.tex``
+    (niveaux portés par ``% niveaux:``). Tags normalisés
     indexés : ``% skill:`` (ou ``% competence:`` / ``% tag:``), ``% niveaux:``, ``% diff:`` (ou
     ``% difficulte:``) et ``% format:`` (ou ``% qcm-only`` / ``% short-ok``). Les générateurs
     dynamiques (``core.generators``) sont indexés aussi (``dynamic = 1``).
@@ -562,7 +563,9 @@ class StudioDB:
             return "none", []
         import hashlib
 
-        sig = "|".join(f"{t.id}:{t.subject}:{t.theme}:{','.join(t.levels)}" for t in templates)
+        sig = "|".join(
+            f"{t.id}:{t.subject}:{getattr(t, 'domain', '')}:{t.theme}:{','.join(t.levels)}" for t in templates
+        )
         return f"{hashlib.sha1(sig.encode('utf-8')).hexdigest()[:16]}:{len(templates)}", templates
 
     def _index_generators(self, conn: sqlite3.Connection, templates: list[Any]) -> None:
@@ -578,7 +581,8 @@ class StudioDB:
                 prev = f"{title} — {pattern}" if pattern else title
                 prev = prev if len(prev) <= PREVIEW_TEXT_MAX else prev[: PREVIEW_TEXT_MAX - 1].rstrip() + "…"
                 qcm, short = bool(tpl.is_compatible("qcm")), bool(tpl.is_compatible("short"))
-                cls = {"layout": "dynamic", "level_home": "", "subject": tpl.subject, "domain": "", "theme": tpl.theme}
+                cls = {"layout": "dynamic", "level_home": "", "subject": tpl.subject,
+                       "domain": getattr(tpl, "domain", "") or "", "theme": tpl.theme}
                 row = (
                     None, 0, tpl.id, tpl.id, cls, tpl.id, title, 1, "",
                     "both" if qcm and short else ("qcm" if qcm else "short"), 1, 0,
@@ -671,8 +675,6 @@ class StudioDB:
         out: list[IndexedBlock] = []
         seen: set[str] = set()
         for row in rows:
-            if row["layout"] == "level" and row["domain"]:
-                continue
             header = _loads(row["file_header"])
             own = _loads(row["own_levels"])
             if row["layout"] == "level" and row["level_home"] == level:
@@ -696,7 +698,7 @@ class StudioDB:
     def native_themes(self, level: str, subject: str) -> list[str]:
         with self.connect() as conn:
             rows = conn.execute(
-                "SELECT DISTINCT theme FROM bank_files WHERE layout = 'level' AND domain = ''"
+                "SELECT DISTINCT theme FROM bank_files WHERE layout = 'level'"
                 " AND level_home = ? AND subject = ?",
                 (level, subject),
             ).fetchall()
@@ -710,7 +712,7 @@ class StudioDB:
                 r[0]
                 for r in conn.execute(
                     "SELECT DISTINCT theme FROM bank_files WHERE subject = ? AND ((layout = 'level'"
-                    " AND domain = '' AND level_home != ? AND has_levels_tag = 1) OR layout = 'subject')",
+                    " AND level_home != ? AND has_levels_tag = 1) OR layout = 'subject')",
                     (subject, level),
                 )
             ]
@@ -733,7 +735,7 @@ class StudioDB:
             candidates = [
                 r[0]
                 for r in conn.execute(
-                    "SELECT DISTINCT subject FROM bank_files WHERE (layout = 'level' AND domain = ''"
+                    "SELECT DISTINCT subject FROM bank_files WHERE (layout = 'level'"
                     " AND level_home != ? AND has_levels_tag = 1) OR layout = 'subject'",
                     (level,),
                 )
@@ -929,9 +931,10 @@ class StudioDB:
                 )
             ]
             themes = [
-                {"subject": r[0], "theme": r[1]}
+                {"subject": r[0], "domain": r[1], "theme": r[2]}
                 for r in conn.execute(
-                    f"SELECT DISTINCT subject, theme FROM questions q WHERE {static} AND ({th_clause}) ORDER BY 1, 2",
+                    f"SELECT DISTINCT subject, domain, theme FROM questions q WHERE {static} AND ({th_clause})"
+                    " ORDER BY 1, 2, 3",
                     th_params,
                 )
             ]

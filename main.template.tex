@@ -17,6 +17,8 @@
 % Ces valeurs sont écrasées par le script Python lors de la génération.
 \providecommand{\targetclasse}{demo\_classe}
 \providecommand{\targetsubject}{maths}
+% Domaine (sous-catégorie) de la matière commun à tous les thèmes, ex. « automatismes » (maths).
+\providecommand{\targetdomain}{}
 \providecommand{\targetthemes}{maths/1}
 \providecommand{\globalshuffle}{0}
 \providecommand{\targetcolumns}{1}
@@ -30,13 +32,17 @@
 \providecommand{\paperformat}{a4}
 \providecommand{\twoversions}{0}
 
-% Définition dynamique du titre selon la matière
+% Définition dynamique du titre selon la matière (puis le domaine)
 \newcommand{\titreSujet}{Évaluation}
 \ifdefstring{\targetsubject}{maths}{\renewcommand{\titreSujet}{Évaluation de Mathématiques}}{}
-\ifdefstring{\targetsubject}{automatismes}{\renewcommand{\titreSujet}{Épreuve d'Automatismes}}{}
 \ifdefstring{\targetsubject}{nsi}{\renewcommand{\titreSujet}{Évaluation de NSI}}{}
 \ifdefstring{\targetsubject}{snt}{\renewcommand{\titreSujet}{Évaluation de SNT}}{}
 \ifdefstring{\targetsubject}{histoire}{\renewcommand{\titreSujet}{Évaluation d'Histoire-Géographie}}{}
+% Automatismes : domaine des mathématiques (épreuve anticipée), pas une matière à part.
+\newif\ifAutomatismes
+\ifdefstring{\targetdomain}{automatismes}{\Automatismestrue}{}
+\ifdefstring{\targetsubject}{automatismes}{\Automatismestrue}{}% anciens sujets (matière « automatismes »)
+\ifAutomatismes\renewcommand{\titreSujet}{Mathématiques -- Épreuve d'Automatismes}\fi
 
 % --- NETTOYAGE DES NOMS DE THÈMES ---
 \newcommand{\cleanThemeName}[1]{%
@@ -175,7 +181,7 @@
           \hrule\vspace{\ifQCMIsAFive{0.35ex}{1ex}}
           \ifQCMIsAFive{\scriptsize}{}
           \ifnum\shortanswermode=1
-            \textit{Écrivez uniquement votre réponse finale lisiblement à l'intérieur de chaque cadre prévu, sans dépasser des bordures.\ifdefstring{\targetsubject}{automatismes}{ Calculatrice interdite.}{}}
+            \textit{Écrivez uniquement votre réponse finale lisiblement à l'intérieur de chaque cadre prévu, sans dépasser des bordures.\ifAutomatismes{} Calculatrice interdite.\fi}
           \else
             \textit{Cochez les cases proprement. Une seule réponse par question, sauf pour celles marquées d'un trèfle ($\clubsuit$) qui peuvent en avoir plusieurs.}
           \fi

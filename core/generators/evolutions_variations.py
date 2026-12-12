@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : evolutions-variations (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : evolutions-variations (2nde & 1ère — maths, domaine automatismes).
 """
 
 import random
@@ -193,7 +193,8 @@ def _gen_evol_successives(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-evol-taux-cm",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="evolutions-variations",
     title="Taux d'évolution → Coefficient multiplicateur",
     preview_pattern="Trouver le CM associé à une hausse ou baisse de t %",
@@ -203,7 +204,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-evol-cm-taux",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="evolutions-variations",
     title="Coefficient multiplicateur → Taux d'évolution",
     preview_pattern="Trouver le taux d'évolution associé à un CM donné",
@@ -213,7 +215,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-evol-prix-final",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="evolutions-variations",
     title="Prix après hausse ou baisse",
     preview_pattern="Calculer la valeur finale après une évolution de t %",
@@ -223,7 +226,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-evol-prix-init",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="evolutions-variations",
     title="Retrouver le prix initial",
     preview_pattern="Calculer le prix initial avant une hausse/baisse de t %",
@@ -233,7 +237,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-evol-successives",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="evolutions-variations",
     title="Évolutions successives (taux global)",
     preview_pattern="Taux global après deux évolutions successives de t1 % et t2 %",

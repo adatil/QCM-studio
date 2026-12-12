@@ -47,7 +47,7 @@ Principes :
 |---|---|
 | `web/` | Application FastAPI (interface web locale) |
 | `core/` | Logique métier : génération, OMR, notation, IA, stockage, chemins |
-| `core/generators/` | Générateurs de questions dynamiques 🎲 (automatismes) |
+| `core/generators/` | Générateurs de questions dynamiques 🎲 (maths, domaine automatismes) |
 | `core/qcm_engine.sty` | Moteur LaTeX (environnements `question`, `choices`, `\element`, QR codes, mires, `layout.csv`) — `LPPL-1.3c` |
 | `src/preamble.tex` | Préambule commun (macros maths, `\codeSNT`, `\snippetpath`) |
 | `demo/banque/` | Banque de démonstration (CC-BY-SA) ; la banque réelle vit dans `<workspace>/banque` (source unique, hors dépôt) |
@@ -132,7 +132,7 @@ Chaque écran suit le schéma **router → service → core** :
 | `bank_levels.py` | Banque multi-niveaux (tag `% niveaux:`) et double organisation *par niveau* / *par matière-domaine* (`classify_bank_file`, `theme_entries`). |
 | `studio_db.py` | Index SQLite `studio.db` (banque + activité/suivi), synchronisé de façon incrémentale depuis les `.tex` et `evaluations/`, repli fichiers automatique, désactivable par `QCM_STUDIO_DB=0` — voir [`STUDIO_DB.md`](STUDIO_DB.md). |
 | `latex_engine.py` | Extraction des blocs `\element`, compatibilité QCM / réponses courtes (`is_question_compatible`, `resolve_qcmoucourt`), métadonnées, assemblage du document monolithique (`build_monolithic_latex`), réécriture absolue de `\snippetpath`, échappement LaTeX. |
-| `generators/` | Registre `REGISTRY` de `QuestionTemplate` (`base.py`) ; un module par thème d'automatismes ; `math_utils.py` pour le formatage à la française. |
+| `generators/` | Registre `REGISTRY` de `QuestionTemplate` (`base.py`) ; un module par thème d'automatismes (`subject="maths"`, `domain="automatismes"`) ; `math_utils.py` pour le formatage à la française. |
 | `compiler.py` | Exécution de `pdflatex` (`-no-shell-escape`, timeout), recherche de TinyTeX/`pdflatex` système (`prefer_system_latex`), extraction des erreurs. |
 | `generation.py` | `generate_evaluation()` : source monolithique → 2 passes `pdflatex` dans un dossier temporaire → imposition A5 éventuelle → corrigé → `answer_key.json`, `layout.csv` → archivage dans `evaluations/`. |
 | `evaluation_manager.py` | Rangement et découverte des évaluations, chemins standard (`session.json`, `scores.json`, `exports/notes_pronote.csv`, `copies_corrigees/`…). |

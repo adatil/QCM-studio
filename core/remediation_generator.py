@@ -26,6 +26,7 @@ import uuid
 import zipfile
 from datetime import datetime
 
+from core.bank_levels import MATHS_SUBJECT, canon_subject
 from core.generators import get_template_by_id, get_templates
 from core.latex_engine import (
     _wrap_snippet_path,
@@ -42,9 +43,6 @@ from core.skills import build_skill_resolver, extract_skill_tag, slugify_skill
 
 PDFLATEX_CMD = ("pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error")
 COMPILE_TIMEOUT_S = 90
-# Matières « mathématiques » : les automatismes (générateurs dynamiques) y sont rattachés
-_MATHS_FAMILY = frozenset({"maths", "automatismes"})
-_DYN_SUBJECT = "automatismes"
 _QID_RE = re.compile(r"\\begin\{question(?:mult)?\}\{([^}]+)\}")
 
 # --------------------------------------------------------------------------- index de la banque
@@ -118,13 +116,9 @@ def clear_bank_cache():
         _BANK_CACHE.clear()
 
 
-def _subject_family(subject):
-    subj = (subject or "").strip().lower()
-    if not subj:
-        return set()
-    if subj in _MATHS_FAMILY:
-        return set(_MATHS_FAMILY)
-    return {subj}
+def _canon_subject(subject):
+    """Matière canonique en minuscules (``automatismes`` → ``maths`` : c'est un domaine des maths)."""
+    return canon_subject(subject).lower()
 
 
 def _filter_entries(entries, level="", subject=""):
@@ -138,9 +132,9 @@ def _filter_entries(entries, level="", subject=""):
         by_level = [e for e in out if e["level"] == lvl]
         if by_level:
             out = by_level
-    family = _subject_family(subject)
-    if family:
-        by_subject = [e for e in out if e["subject"].lower() in family]
+    subj = _canon_subject(subject)
+    if subj:
+        by_subject = [e for e in out if _canon_subject(e["subject"]) == subj]
         if by_subject:
             out = by_subject
     return out
@@ -166,10 +160,10 @@ def _collect_static_bank(base_dir, subject_hint="", level=""):
 
 def _dynamic_templates(level="", subject="", answer_format="short"):
     """Générateurs dynamiques compatibles avec le niveau et la matière (automatismes de maths)."""
-    family = _subject_family(subject)
-    if family and not (family & _MATHS_FAMILY):
-        return []  # NSI, SNT, histoire… : aucun générateur d'automatismes
-    return get_templates(level=(level or None), subject=_DYN_SUBJECT, answer_format=answer_format)
+    subj = _canon_subject(subject)
+    if subj and subj != MATHS_SUBJECT:
+        return []  # NSI, SNT, histoire… : aucun générateur
+    return get_templates(level=(level or None), subject=MATHS_SUBJECT, answer_format=answer_format)
 
 
 def _template_allowed(tpl, level="", subject="", answer_format="short"):
@@ -177,8 +171,8 @@ def _template_allowed(tpl, level="", subject="", answer_format="short"):
         return False
     if level and tpl.levels and level not in tpl.levels:
         return False
-    family = _subject_family(subject)
-    return not family or bool(family & _MATHS_FAMILY)
+    subj = _canon_subject(subject)
+    return not subj or subj == tpl.subject
 
 
 # --------------------------------------------------------------------------- sélection

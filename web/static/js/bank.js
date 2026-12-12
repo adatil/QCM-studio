@@ -137,11 +137,14 @@
         return true;
       })
       .map(function (t) {
+        // Domaine = sous-catégorie de la matière (ex. maths › automatismes)
+        var name = t.domain ? t.domain + " › " + t.theme : t.theme;
         return {
           key: t.subject + "/" + t.theme,
           theme: t.theme,
           subject: t.subject,
-          label: subject ? t.theme : t.theme + " (" + t.subject + ")",
+          domain: t.domain || "",
+          label: subject ? name : name + " (" + t.subject + ")",
           selected: t.theme === current,
         };
       });

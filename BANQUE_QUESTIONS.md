@@ -8,12 +8,15 @@ Ce guide explique comment créer des thèmes et des questions LaTeX pour **QCM S
 
 ## 1. Où ranger les fichiers ?
 
-La banque suit l'arborescence `<niveau>/<matière>/<thème>.tex` :
+La banque suit l'arborescence `<niveau>/<matière>/[<domaine>/]<thème>.tex` :
 
 ```text
 banque/                       ← ~/QCM-Studio/banque (dépôt Git privé, source unique)
 ├── 2nde/
 │   ├── maths/
+│   │   ├── vecteurs.tex
+│   │   └── automatismes/     ← domaine (sous-catégorie) des maths, pas une matière
+│   │       └── calcul-numerique.tex
 │   └── snt/
 │       ├── snt-web.tex       ← un fichier = un thème
 │       └── snippets/         ← extraits de code Python (\codeSNT)
@@ -28,6 +31,8 @@ banque/                       ← ~/QCM-Studio/banque (dépôt Git privé, sourc
 - **Mode historique / développement** (dépôt contenant `data/`, sans espace de travail configuré) : banque de démo `demo/banque/`. Un avertissement est journalisé si ce mode est actif alors qu'un espace de travail (`config.json` → `workspace`, ou `~/QCM-Studio`) existe.
 
 Les dossiers de niveau et de matière sont détectés automatiquement (le dossier `snippets/` est ignoré). Après ajout ou modification, rechargez la page **Conception**.
+
+**Domaines.** Un sous-dossier d'une matière est un *domaine* de cette matière : ses thèmes apparaissent dans la matière (regroupés sous l'intitulé du domaine dans **Conception**). Les **automatismes** sont un domaine des **mathématiques** : rangez-les dans `<niveau>/maths/automatismes/`, pas dans un dossier `<niveau>/automatismes/`. Quand tous les thèmes d'un sujet viennent de ce domaine, le sujet s'intitule « Mathématiques — Épreuve d'Automatismes » et, en réponses courtes, porte la mention « Calculatrice interdite ». Une ancienne banque se migre avec `python tools/migrate_automatismes_domain.py` (simulation), puis `--apply`.
 
 ---
 
@@ -143,11 +148,11 @@ Mode mathématique `$…$` et environnements `amsmath` (`pmatrix`, `align`…). 
   \end{question}}
 ```
 
-Les schémas **TikZ** et les tableaux de variations **`tkz-tab`** sont pris en charge (exemples dans `demo/banque/2nde/maths/maths-automatismes.tex`).
+Les schémas **TikZ** et les tableaux de variations **`tkz-tab`** sont pris en charge (exemples dans `demo/banque/2nde/maths/automatismes/maths-automatismes.tex`).
 
 ### Questions dynamiques 🎲
 
-Les générateurs Python de `core/generators/` (automatismes : calcul numérique, proportions et pourcentages, évolutions, fonctions, statistiques, probabilités) produisent des questions dont les valeurs changent à chaque sujet et entre les sujets A et B. Ils apparaissent dans la Conception avec le badge 🎲 (filtre *Source → Dynamiques*). Pour en ajouter, inspirez-vous d'un module existant et de `core/generators/base.py` (enregistrement via `register_template`).
+Les générateurs Python de `core/generators/` (matière `maths`, domaine `automatismes` : calcul numérique, proportions et pourcentages, évolutions, fonctions, statistiques, probabilités) produisent des questions dont les valeurs changent à chaque sujet et entre les sujets A et B. Ils apparaissent dans la Conception avec le badge 🎲 (filtre *Source → Dynamiques*). Pour en ajouter, inspirez-vous d'un module existant et de `core/generators/base.py` (enregistrement via `register_template`).
 
 ---
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Noyau du moteur de questions générées à la volée (automatismes paramétrés).
+Noyau du moteur de questions générées à la volée (automatismes de maths paramétrés).
 Fournit les dataclasses, le rendu LaTeX compatible AMC / qcm_engine.sty,
 la génération de paires A/B distinctes et le registre global.
 """
@@ -28,7 +28,11 @@ class GeneratedQuestion:
 
 @dataclass
 class QuestionTemplate:
-    """Modèle générique d'une question d'automatisme paramétrée."""
+    """Modèle générique d'une question paramétrée (ex. automatismes de mathématiques).
+
+    ``subject`` : matière (``"maths"``) ; ``domain`` : sous-catégorie de la matière
+    (``"automatismes"``), au sens des domaines de la banque (``<niveau>/<matière>/<domaine>/``).
+    """
     id: str
     levels: list[str]
     subject: str
@@ -38,6 +42,7 @@ class QuestionTemplate:
     generator_fn: Callable[[random.Random], GeneratedQuestion]
     supports_qcm: bool = True
     supports_short: bool = True
+    domain: str = ""
 
     def __post_init__(self):
         if "_" in self.id:
@@ -183,13 +188,24 @@ def get_templates(
     subject: str | None = None,
     theme: str | None = None,
     answer_format: str | None = None,
+    domain: str | None = None,
 ) -> list[QuestionTemplate]:
-    """Retourne les modèles dynamiques correspondant aux filtres donnés."""
+    """Retourne les modèles dynamiques correspondant aux filtres donnés.
+
+    ``subject`` accepte l'ancien nom de matière ``"automatismes"`` (≡ ``maths`` + domaine
+    ``automatismes``) ; ``domain`` restreint à un domaine de la matière."""
+    from core.bank_levels import SUBJECT_ALIASES  # import tardif (évite un cycle)
+
+    alias = SUBJECT_ALIASES.get((subject or "").strip().casefold())
+    if alias:
+        subject, domain = alias[0], domain or alias[1]
     out = []
     for tpl in REGISTRY.values():
         if level and level not in tpl.levels:
             continue
         if subject and tpl.subject != subject:
+            continue
+        if domain and tpl.domain != domain:
             continue
         if theme and tpl.theme != theme:
             continue

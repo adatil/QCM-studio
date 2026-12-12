@@ -224,7 +224,10 @@ def test_dynamic_generators_respect_level_and_subject() -> None:
     assert rgen._dynamic_templates("1ere", "nsi") == []
     assert rgen._dynamic_templates("2nde", "snt") == []
     maths = rgen._dynamic_templates("2nde", "maths")
-    assert maths and all("2nde" in t.levels and t.subject == "automatismes" for t in maths)
+    assert maths and all("2nde" in t.levels and t.subject == "maths" for t in maths)
+    assert {t.domain for t in maths} == {"automatismes"}
+    # Ancien nom de « matière » : alias du domaine des maths
+    assert [t.id for t in rgen._dynamic_templates("2nde", "automatismes")] == [t.id for t in maths]
     assert rgen._dynamic_templates("Terminale", "maths") == []
     tpl = maths[0]
     assert rgen._template_allowed(tpl, "2nde", "maths") is True

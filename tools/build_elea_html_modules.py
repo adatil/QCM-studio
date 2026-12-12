@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
 Extrait les questions d'automatismes (BO 2025, 6 thèmes × 2 niveaux : 2nde & 1ere)
-depuis la banque active (`<banque>/{2nde,1ere}/automatismes/*.tex`, option `--banque`) et
+depuis la banque active (`<banque>/{2nde,1ere}/maths/automatismes/*.tex` — domaine
+« automatismes » des maths ; ancien rangement `<banque>/<niveau>/automatismes/` accepté —,
+option `--banque`) et
 génère les fichiers JSON prêts pour les modules HTML autonomes Éléa/Moodle
 (zéro CDN externe) :
   - scratch/elea_data_2nde.json
@@ -1121,7 +1123,10 @@ def build_all(banque: Path | None = None) -> None:
     bank = Path(banque) if banque is not None else _default_bank()
 
     for level, out_path in LEVEL_OUTPUTS.items():
-        base_dir = bank / level / "automatismes"
+        # Automatismes = domaine des maths ; repli sur l'ancien dossier « matière » automatismes
+        base_dir = bank / level / "maths" / "automatismes"
+        if not base_dir.is_dir() and (bank / level / "automatismes").is_dir():
+            base_dir = bank / level / "automatismes"
         all_questions: list[dict[str, Any]] = []
         counts_by_theme: dict[str, dict[str, int]] = {}
 

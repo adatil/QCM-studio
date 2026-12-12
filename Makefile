@@ -29,6 +29,8 @@ IMPORTS_TEX = questions_imports.tex
 
 # Paramètres par défaut
 SUBJECT ?= maths
+# Domaine de la matière (sous-catégorie, ex. DOMAIN=automatismes pour les automatismes de maths)
+DOMAIN ?=
 THEMES ?= maths/1
 SHUFFLE ?= 0
 LEVEL ?= 2nde
@@ -43,7 +45,7 @@ all: help
 
 help:
 	@echo "Logiciel de Pilotage AMC-QCM"
-	@echo "Usage : make prepare CLASS=xxx LEVEL=2nde SUBJECT=yyy THEMES=t1/n1,t2/n2 [SHUFFLE=1]"
+	@echo "Usage : make prepare CLASS=xxx LEVEL=2nde SUBJECT=yyy THEMES=t1/n1,t2/n2 [SHUFFLE=1] [DOMAIN=automatismes]"
 	@echo "        make lint   (banque BANQUE_DIR, défaut demo/banque)   |   make test   (suite de tests)   |   make ruff   (qualité Python)"
 
 # Force 3eme pour l'histoire si non spécifié
@@ -79,8 +81,8 @@ ifeq ($(SKIP_IMPORTS),1)
 	$(PDFLATEX) -jobname=main main
 	$(PDFLATEX) -jobname=main main
 else
-	$(PDFLATEX) -jobname=main "\providecommand{\targetclasse}{$(CLASS)}\providecommand{\targetsubject}{$(SUBJECT)}\providecommand{\targetthemes}{$(THEMES)}\providecommand{\globalshuffle}{$(SHUFFLE)}\providecommand{\targetcolumns}{$(COLUMNS)}\providecommand{\targetspacing}{$(SPACING)}\providecommand{\showthemes}{$(SHOWTHEMES)}\providecommand{\fixedselection}{$(FIXED)}\input{main}"
-	$(PDFLATEX) -jobname=main "\providecommand{\targetclasse}{$(CLASS)}\providecommand{\targetsubject}{$(SUBJECT)}\providecommand{\targetthemes}{$(THEMES)}\providecommand{\globalshuffle}{$(SHUFFLE)}\providecommand{\targetcolumns}{$(COLUMNS)}\providecommand{\targetspacing}{$(SPACING)}\providecommand{\showthemes}{$(SHOWTHEMES)}\providecommand{\fixedselection}{$(FIXED)}\input{main}"
+	$(PDFLATEX) -jobname=main "\providecommand{\targetclasse}{$(CLASS)}\providecommand{\targetsubject}{$(SUBJECT)}\providecommand{\targetdomain}{$(DOMAIN)}\providecommand{\targetthemes}{$(THEMES)}\providecommand{\globalshuffle}{$(SHUFFLE)}\providecommand{\targetcolumns}{$(COLUMNS)}\providecommand{\targetspacing}{$(SPACING)}\providecommand{\showthemes}{$(SHOWTHEMES)}\providecommand{\fixedselection}{$(FIXED)}\input{main}"
+	$(PDFLATEX) -jobname=main "\providecommand{\targetclasse}{$(CLASS)}\providecommand{\targetsubject}{$(SUBJECT)}\providecommand{\targetdomain}{$(DOMAIN)}\providecommand{\targetthemes}{$(THEMES)}\providecommand{\globalshuffle}{$(SHUFFLE)}\providecommand{\targetcolumns}{$(COLUMNS)}\providecommand{\targetspacing}{$(SPACING)}\providecommand{\showthemes}{$(SHOWTHEMES)}\providecommand{\fixedselection}{$(FIXED)}\input{main}"
 endif
 	mv main.pdf "subject_$(CLASS)_$(SUBJECT).pdf"
 	@echo "[OK] Sujet généré : subject_$(CLASS)_$(SUBJECT).pdf"

@@ -177,7 +177,7 @@ def _bank_question_ids(bank: Path) -> dict[str, str]:
 
 def _preview_target(cls: dict[str, str], levels: list[str], theme: str, qid: str) -> dict[str, str] | None:
     """Paramètres de la loupe ``/api/conception/loupe`` pour afficher la question, si visible."""
-    if cls["layout"] == "level" and not cls["domain"]:
+    if cls["layout"] == "level":
         return {"level": cls["level_home"], "subject": cls["subject"], "theme": theme, "id": qid}
     if cls["layout"] == "subject" and levels:
         return {"level": levels[0], "subject": cls["subject"], "theme": theme, "id": qid}
@@ -596,7 +596,14 @@ def _new_file_target(bank: Path, target: dict[str, Any]) -> tuple[str, Path, dic
         raise BankError(str(exc)) from exc
     if (bank / level).is_dir() and bank_levels.is_subject_root(bank / level):
         raise BankError("Ce dossier est rangé par matière : choisissez un fichier existant.")
-    relpath = f"{level}/{subject}/{theme}.tex"
+    raw_domain = str(target.get("domain") or "").strip()
+    domain = _validate_part(raw_domain, "Domaine") if raw_domain else ""
+    if not domain:
+        # Thème déjà rangé dans un domaine de la matière (ex. maths/automatismes) : on le complète.
+        existing = bank_levels.native_theme_files(bank, level, subject, theme)
+        if len(existing) == 1:
+            domain = bank_levels.classify_bank_file(bank, existing[0])["domain"]
+    relpath = f"{level}/{subject}/{domain}/{theme}.tex" if domain else f"{level}/{subject}/{theme}.tex"
     path, cls = _resolve_relpath(bank, relpath, must_exist=False)
     return relpath, path, cls
 
@@ -618,7 +625,8 @@ def save_question(
     ``mode`` : ``visual`` (``question`` = dictionnaire du modèle) ou ``raw`` (``latex`` = bloc
     ``\\element`` complet, ``meta`` = ``{skill, levels, diff}`` appliqués aux tags de la question,
     ``snippets`` = blocs de code ``{nom: code}`` à écrire pour les ``\\codeSNT`` du bloc).
-    Cible : ``relpath`` (fichier existant) ou ``new_file`` = ``{level, subject, theme}``.
+    Cible : ``relpath`` (fichier existant) ou ``new_file`` = ``{level, subject, theme}`` (clé
+    ``domain`` facultative : ``{level: "2nde", subject: "maths", domain: "automatismes", …}``).
     """
     if mode not in ("visual", "raw"):
         raise BankError("Mode d'édition invalide.")

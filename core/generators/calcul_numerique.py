@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : calcul-numerique (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : calcul-numerique (2nde & 1ère — maths, domaine automatismes).
 """
 
 import math
@@ -278,7 +278,8 @@ def _gen_eq_affine(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-calc-frac-add",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Somme / différence de deux fractions",
     preview_pattern="Calcul de a/b ± c/d sous forme irréductible",
@@ -288,7 +289,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-frac-div",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Quotient de deux fractions",
     preview_pattern="Calcul de (a/b) ÷ (c/d) sous forme irréductible",
@@ -298,7 +300,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-priorites",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Priorités opératoires et puissances",
     preview_pattern="Calcul avec parenthèses, carrés et cubes (a - b×(c-d)² ou -a² + (-b)³)",
@@ -308,7 +311,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-puiss10",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Calcul avec puissances de 10",
     preview_pattern="Simplifier (10^a × 10^b) / 10^c sous forme 10^n",
@@ -318,7 +322,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-radicaux",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Simplification de racines carrées",
     preview_pattern="Écrire √(n1) ± √(n2) sous la forme a√b",
@@ -328,7 +333,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-dev-red",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Développer et réduire une expression",
     preview_pattern="Développer et réduire a(bx + c) + d(ex + f)",
@@ -338,7 +344,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-calc-eq-affine",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="calcul-numerique",
     title="Équation du premier degré",
     preview_pattern="Résoudre ax + b = cx + d",

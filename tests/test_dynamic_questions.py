@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Suite de tests complète pour les questions d'automatismes générées à la volée :
+Suite de tests complète pour les questions d'automatismes (domaine des maths) générées à la volée :
 1. Fuzzing (100 tirages par générateur) : unicité des choix, IDs, métadonnées.
 2. Mode 2 versions A/B : paires distinctes.
 3. Réutilisation multiple d'un même modèle (x3) en mode simple et A/B.
@@ -34,7 +34,8 @@ def test_registry_count_and_ids():
     for qid, tpl in REGISTRY.items():
         assert qid.startswith("dyn-"), f"ID doit commencer par dyn-: {qid}"
         assert "_" not in qid, f"Underscore interdit dans {qid}"
-        assert tpl.subject == "automatismes"
+        # Les automatismes sont un domaine des mathématiques, pas une matière.
+        assert tpl.subject == "maths" and tpl.domain == "automatismes"
     print(f"[OK] {len(REGISTRY)} générateurs enregistrés sur les 6 thèmes d'automatismes.")
 
 
@@ -76,10 +77,13 @@ def test_ab_pairs_and_multi_reuse():
     selected = [("calcul-numerique", ["dyn-calc-frac-add", "dyn-calc-frac-add", "dyn-calc-frac-add"])]
 
     tex_single = build_monolithic_latex(
-        BASE_DIR, tpl_path, pre_path, "2nde", "automatismes", "demo_classe",
+        BASE_DIR, tpl_path, pre_path, "2nde", "maths", "demo_classe",
         selected, shuffle=0, columns=2, spacing=4, show_themes=1, fixed_selection=1,
         seed=4242, short_answer_mode=True, two_versions=False,
     )
+    # Thèmes tous issus du domaine « automatismes » : épreuve d'automatismes de maths
+    assert "\\providecommand{\\targetsubject}{maths}" in tex_single
+    assert "\\providecommand{\\targetdomain}{automatismes}" in tex_single
     ak_single = build_answer_key_from_latex(tex_single, short_answer_mode=True)
     for k in (1, 2, 3):
         assert f"dyn-calc-frac-add-{k}" in ak_single, f"Clé manquante dyn-calc-frac-add-{k}"
@@ -87,7 +91,7 @@ def test_ab_pairs_and_multi_reuse():
     assert len(stmts_single) == 3, f"Attendu 3 énoncés distincts en x3, obtenu {stmts_single}"
 
     tex_ab = build_monolithic_latex(
-        BASE_DIR, tpl_path, pre_path, "2nde", "automatismes", "demo_classe",
+        BASE_DIR, tpl_path, pre_path, "2nde", "maths", "demo_classe",
         selected, shuffle=0, columns=2, spacing=4, show_themes=1, fixed_selection=1,
         seed=4242, short_answer_mode=True, two_versions=True,
     )
@@ -114,14 +118,14 @@ def test_pdflatex_compile_all_generators():
     ]
     selected_all = []
     for th in themes_1ere:
-        ids = [t.id for t in get_templates(level="1ere", subject="automatismes", theme=th)]
+        ids = [t.id for t in get_templates(level="1ere", subject="maths", theme=th)]
         if ids:
             selected_all.append((th, ids))
 
     for short_mode in (False, True):
         mode_lbl = "Réponses courtes" if short_mode else "QCM"
         tex_code = build_monolithic_latex(
-            BASE_DIR, tpl_path, pre_path, "1ere", "automatismes", "demo_classe",
+            BASE_DIR, tpl_path, pre_path, "1ere", "maths", "demo_classe",
             selected_all, shuffle=0, columns=2, spacing=3, show_themes=1, fixed_selection=1,
             seed=7777, short_answer_mode=short_mode, two_versions=True,
         )

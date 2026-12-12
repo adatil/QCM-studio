@@ -3,8 +3,9 @@ import os
 import random
 import re
 from collections import Counter
+from pathlib import Path
 
-from core.bank_levels import theme_blocks
+from core.bank_levels import classify_bank_file, subject_dir_files, theme_blocks, theme_entries
 from core.generators import get_template_by_id, get_templates, is_dynamic_qid
 from core.paths import bank_root
 
@@ -306,10 +307,9 @@ def write_questions_imports(questions_root, level, subject, dest_dir):
     imports_path = os.path.join(dest_dir, "questions_imports.tex")
     with open(imports_path, "w", encoding="utf-8") as f:
         f.write("% Fichier généré automatiquement pour les imports de thèmes\n")
-        for name in sorted(os.listdir(q_dir)):
-            if name.endswith(".tex"):
-                abs_path = os.path.join(q_dir, name).replace("\\", "/")
-                f.write(f"\\input{{{abs_path}}}\n")
+        # Racine de la matière et ses domaines (ex. maths/automatismes/), snippets exclus
+        for path in subject_dir_files(Path(q_dir)):
+            f.write(f"\\input{{{os.fspath(path).replace(chr(92), '/')}}}\n")
     return imports_path
 
 
@@ -480,6 +480,22 @@ def _index_static_blocks(content, theme):
     return idx
 
 
+def _selection_domain(bank, entries, templates):
+    """Domaine commun (ex. ``automatismes``) des questions d'un thème, ``""`` si aucun ou mixte."""
+    domains = set()
+    for entry in entries:
+        cls = classify_bank_file(bank, entry.path)
+        domains.add(cls["domain"] if cls else "")
+    domains.update(getattr(tpl, "domain", "") or "" for tpl in templates)
+    return domains.pop() if len(domains) == 1 else ""
+
+
+def exam_domain(theme_domains):
+    """Domaine de l'épreuve : celui de **tous** les thèmes retenus, sinon ``""``."""
+    found = set(theme_domains)
+    return found.pop() if len(found) == 1 else ""
+
+
 def _index_static_items(items):
     """``{qid: (bloc, niveau d'origine)}`` à partir de :func:`core.bank_levels.theme_blocks`."""
     idx = {}
@@ -563,20 +579,21 @@ def build_monolithic_latex(
     answer_fmt = "short" if short_answer_mode in (True, 1, "1") else "qcm"
     ab_rng = random.Random(int(seed))
 
+    theme_domains = []
     for theme, count_or_ids in selected_data:
-        # Blocs visibles pour ce niveau : fichier natif + questions partagées (``% niveaux:``)
-        static_items = theme_blocks(bank, level, subject, theme)
-        homes = sorted({home for _b, home in static_items})
-        if static_items:
-            for home in homes:
-                rel_path = os.path.relpath(os.path.join(bank, home, subject, f"{theme}.tex"), base_dir)
-                all_questions_tex.append(f"\n% >>> SOURCE: {rel_path}")
+        # Blocs visibles pour ce niveau : fichier(s) natif(s) + questions partagées (``% niveaux:``)
+        entries = theme_entries(bank, level, subject, theme)
+        static_items = [(e.block, e.home) for e in entries]
+        if entries:
+            for src in sorted({os.fspath(e.path) for e in entries}):
+                all_questions_tex.append(f"\n% >>> SOURCE: {os.path.relpath(src, base_dir)}")
         else:
             all_questions_tex.append(f"\n% >>> SOURCE DYNAMIQUE: {level}/{subject}/{theme}")
 
         dyn_templates = get_templates(level=level, subject=subject, theme=theme, answer_format=answer_fmt)
         if not static_items and not dyn_templates:
             continue
+        theme_domains.append(_selection_domain(bank, entries, dyn_templates))
 
         if isinstance(count_or_ids, list):
             grp_name = f"MANUAL{theme}"
@@ -780,6 +797,7 @@ def build_monolithic_latex(
 
     escaped_classe = escape_latex(classe)
     escaped_subject = escape_latex(subject)
+    escaped_domain = escape_latex(exam_domain(theme_domains))
     themes_str = ",".join(themes_params)
 
     shuffle_val = "1" if shuffle in (True, 1, "1") else "0"
@@ -791,6 +809,7 @@ def build_monolithic_latex(
     template = re.sub(r"\\csvreader\[head to column names\]\{.*?\}", lambda _m: r"\csvreader[head to column names]{students.csv}", template)
     template = _sub_providecommand(template, "targetclasse", escaped_classe)
     template = _sub_providecommand(template, "targetsubject", escaped_subject)
+    template = _sub_providecommand(template, "targetdomain", escaped_domain)
     template = _sub_providecommand(template, "targetthemes", themes_str)
     template = _sub_providecommand(template, "globalshuffle", shuffle_val)
     template = _sub_providecommand(template, "targetcolumns", effective_cols)

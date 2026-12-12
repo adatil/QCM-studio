@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : fonctions-representations (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : fonctions-representations (2nde & 1ère — maths, domaine automatismes).
 """
 
 import random
@@ -184,7 +184,8 @@ def _gen_fonc_racine_affine(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-fonc-image",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="fonctions-representations",
     title="Calcul d'image f(x0)",
     preview_pattern="Calculer l'image d'un réel par une fonction affine ou du 2nd degré",
@@ -194,7 +195,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-fonc-antecedent",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="fonctions-representations",
     title="Calcul d'antécédent (fonction affine)",
     preview_pattern="Déterminer l'antécédent de y0 par f(x) = ax + b",
@@ -204,7 +206,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-fonc-pente",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="fonctions-representations",
     title="Coefficient directeur d'une droite (AB)",
     preview_pattern="Calculer la pente de (AB) à partir des coordonnées de A et B",
@@ -214,7 +217,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-fonc-eq-droite",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="fonctions-representations",
     title="Équation réduite d'une droite",
     preview_pattern="Trouver y = mx + p connaissant la pente m et un point A",
@@ -224,7 +228,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-fonc-racine-affine",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="fonctions-representations",
     title="Racine d'une fonction affine",
     preview_pattern="Trouver la valeur qui annule f(x) = ax + b",

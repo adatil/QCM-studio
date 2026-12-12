@@ -65,7 +65,7 @@ def test_import_pronote_csv_list_edit_and_delete(env) -> None:
     created = r_imp.json()
     assert created["name"] == "2nde7"
     assert created["level"] == "2nde"
-    assert created["subject"] == "automatismes"
+    assert created["subject"] == "maths"  # automatismes = domaine des maths, pas une matière
     assert len(created["students"]) == 2
     assert created["students"][0]["nom"] == "DUPONT"
     assert created["students"][0]["prenom"] == "Jean-Luc"

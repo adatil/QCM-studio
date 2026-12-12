@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from core.bank_levels import canon_subject
 from core.roster import format_student_name, read_roster
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}$")
@@ -169,7 +170,8 @@ def save_class(
     meta = _load_meta(base_dir)
     entry = dict(meta.get(clean) or {})
     entry["level"] = (level or "").strip()
-    entry["subject"] = (subject or "").strip()
+    # « automatismes » est un domaine des maths : la matière de la classe est ``maths``.
+    entry["subject"] = canon_subject(subject)
     meta[clean] = entry
     _save_meta(base_dir, meta)
 

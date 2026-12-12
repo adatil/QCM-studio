@@ -17,6 +17,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from core import bank_levels
 from core import llm_openai_compat as llm
 from core.latex_engine import latex_to_plain_display, resolve_qcmoucourt
 from core.paths import app_file
@@ -26,6 +27,7 @@ from web.services.conception_service import (
     AIRemoteBlockedError,
     ConceptionError,
     _normalize_format,
+    _questions_root,
     _subject_dir,
     _tail,
     _truncate,
@@ -170,8 +172,11 @@ def generate_ai_questions_job(
         engine=engine,
     )
     fmt, eng, theme = req["format"], req["engine"], req["theme"]
-    theme_path = _subject_dir(base, level, subject) / f"{theme}.tex"
-    target = str(theme_path) if theme_path.is_file() else ""
+    bank = _questions_root(base)
+    # Fichier du thème (racine de la matière ou domaine, ex. maths/automatismes/<thème>.tex)
+    native = bank_levels.native_theme_files(bank, level, subject, theme)
+    target = str(native[0]) if native else ""
+    domain = bank_levels.theme_domain(bank, level, subject, theme) if native else ""
 
     reporter.update(5, "Préparation du prompt…")
     if eng in AI_REMOTE_ENGINES and privacy_state is not None:
@@ -209,6 +214,7 @@ def generate_ai_questions_job(
             question_format=fmt,
             start_num_override=base_start_num + len(parsed),
             already_generated=generated_summaries,
+            domain=domain,
         )
 
         reporter.update(

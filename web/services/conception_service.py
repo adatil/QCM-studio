@@ -281,7 +281,9 @@ def _dynamic_question(template: Any, theme: str) -> dict[str, Any]:
 def list_themes(base_dir: Path, level: str, subject: str) -> list[dict[str, Any]]:
     """Fichiers ``.tex`` de la matière (et thèmes dynamiques 🎲) avec leur nombre de questions.
 
-    Inclut les questions partagées par d'autres niveaux via le tag ``% niveaux:``.
+    Inclut les questions partagées par d'autres niveaux via le tag ``% niveaux:``. Chaque thème
+    porte son ``domain`` (sous-catégorie de la matière, ex. ``automatismes`` en maths) ; la liste
+    est triée par domaine (thèmes sans domaine en tête) puis par nom.
     """
     root = _bank_subject(base_dir, level, subject)
     counts: dict[str, int] = {}
@@ -300,11 +302,23 @@ def list_themes(base_dir: Path, level: str, subject: str) -> list[dict[str, Any]
                 continue
             items = bank_levels.theme_blocks(root, level, subject, theme)
             counts[theme] = sum(1 for block, _home in items if _QUESTION_HEAD_RE.search(block))
+    domains = bank_levels.theme_domains(root, level, subject)
     for template in _dynamic_templates(level, subject):
         counts[template.theme] = counts.get(template.theme, 0) + 1
+        tpl_domain = getattr(template, "domain", "") or ""
+        if domains.setdefault(template.theme, tpl_domain) != tpl_domain:
+            domains[template.theme] = ""
+    # Thèmes sans domaine (racine de la matière) d'abord, puis regroupés par domaine
+    ordered = sorted(counts.items(), key=lambda item: (domains.get(item[0], ""), item[0]))
     return [
-        {"id": theme, "name": _display_name(theme), "question_count": count}
-        for theme, count in sorted(counts.items())
+        {
+            "id": theme,
+            "name": _display_name(theme),
+            "question_count": count,
+            "domain": domains.get(theme, ""),
+            "domain_name": _display_name(domains.get(theme, "")),
+        }
+        for theme, count in ordered
     ]
 
 
@@ -1131,14 +1145,18 @@ def search_questions(
     text: str | None = None,
     exclude_class: str | None = None,
     limit: int = 200,
+    domain: str | None = None,
 ) -> list[dict[str, Any]]:
     """Recherche multi-critères dans toute la banque (index ``studio.db``).
 
-    Critères facultatifs : niveau (origine ou tag ``% niveaux:``), matière, thème, compétence
+    Critères facultatifs : niveau (origine ou tag ``% niveaux:``), matière, domaine de la
+    matière (ex. ``automatismes`` en ``maths``), thème, compétence
     (``% skill:``), difficulté (``% diff:``), format compatible, texte libre, et exclusion des
     questions déjà posées à une classe. Lève ``ConceptionError`` si l'index est indisponible.
     """
-    for value, label in ((level, "Niveau"), (subject, "Matière"), (theme, "Thème"), (exclude_class, "Classe")):
+    for value, label in (
+        (level, "Niveau"), (subject, "Matière"), (domain, "Domaine"), (theme, "Thème"), (exclude_class, "Classe"),
+    ):
         if value is not None:
             _validate_name(value, label)
     fmt = _normalize_format(answer_format) if answer_format else None
@@ -1156,6 +1174,7 @@ def search_questions(
         return db.query_questions(
             level=level,
             subject=subject,
+            domain=domain,
             theme=theme,
             skill=skill or None,
             diff=diff or None,

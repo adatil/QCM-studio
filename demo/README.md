@@ -9,7 +9,7 @@ Contenu **100 % original**, rédigé pour QCM Studio : il ne reprend aucune sour
 |---|---|---|---|
 | `banque/2nde/snt/snt-web.tex` | 2nde SNT | 9 | `question`, `questionmult`, schéma TikZ, extrait Python `\codeSNT`, `\qcmoucourt`, réponse courte |
 | `banque/1ere/nsi/nsi-listes.tex` | 1ère NSI | 10 | listes Python (sans slicing ni `.get()`), deux `\codeSNT`, schéma TikZ, réponse courte |
-| `banque/2nde/maths/maths-automatismes.tex` | 2nde Maths | 10 | calcul, repère TikZ, tableau de variations `tkz-tab`, `questionmult`, réponse courte |
+| `banque/2nde/maths/automatismes/maths-automatismes.tex` | 2nde Maths › Automatismes (domaine) | 10 | calcul, repère TikZ, tableau de variations `tkz-tab`, `questionmult`, réponse courte |
 | `data/classe-demo.csv` | — | 12 élèves | liste de classe **fictive** (`Élève Démo 01` … `12`) au format `id;nom;prenom` |
 
 Les extraits de code sont dans `banque/<niveau>/<matière>/snippets/`. QCM Studio réécrit `\snippetpath` pour chaque question lors de la génération ; le `\renewcommand{\snippetpath}{1ere/nsi/snippets}` en tête de `nsi-listes.tex` est relatif à la racine de la banque.

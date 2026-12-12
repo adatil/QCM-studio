@@ -102,9 +102,9 @@ L'écran comporte trois colonnes : **Banque de questions**, **Sélection** (pani
 | Filtre | Valeurs |
 |---|---|
 | **Niveau** | sous-dossiers de la banque (`2nde`, `1ere`, `Terminale`…) |
-| **Matière** | sous-dossiers du niveau (`maths`, `snt`, `nsi`, `automatismes`…) |
+| **Matière** | sous-dossiers du niveau (`maths`, `snt`, `nsi`…) ; les **automatismes** sont un domaine des `maths` (`maths/automatismes/`), pas une matière |
 | **Format** | **QCM** (cases cochées lues par OMR) ou **Réponses courtes** (cadre manuscrit) |
-| **Thèmes** | un fichier `.tex` = un thème, avec son nombre de questions ; la case ☑ à droite inclut le thème dans le tirage au sort |
+| **Thèmes** | un fichier `.tex` = un thème, avec son nombre de questions, regroupés par domaine de la matière (ex. **Automatismes** en maths) ; la case ☑ à droite inclut le thème dans le tirage au sort |
 | **Source** *(tirage)* | **Toutes**, **Statiques** (questions écrites dans la banque) ou **Dynamiques 🎲** (générateurs `core/generators/` qui tirent de nouvelles valeurs à chaque sujet) |
 
 Le format filtre la liste : en *Réponses courtes*, seules les questions compatibles sont cochables (`\reponsecourte`, `\qcmoucourt`, marqueurs `% short-ok` / `% format:short`, ou question à réponse unique dont l'attendu est court). Une question marquée `% format:short-only` n'apparaît pas en QCM, et `% qcm-only` l'exclut des réponses courtes. Le format est **commun à toute l'évaluation** ; les questions `\qcmoucourt{…}{…}` s'adaptent automatiquement au format choisi.

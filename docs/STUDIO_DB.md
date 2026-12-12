@@ -107,12 +107,12 @@ La **jointure transversale** `questions.base_qid ↔ eval_questions.base_qid / s
 
 | Colonne | Type | Description |
 |---|---|---|
-| `relpath` | TEXT **PK** | chemin relatif à la banque (`2nde/maths/fonctions.tex`, `automatismes/calcul/fractions.tex`) |
+| `relpath` | TEXT **PK** | chemin relatif à la banque (`2nde/maths/fonctions.tex`, `2nde/maths/automatismes/fractions.tex`, `maths/automatismes/fractions.tex`) |
 | `mtime_ns`, `size` | INTEGER | signature du fichier : s'ils changent, le fichier est réindexé |
 | `layout` | TEXT | `level` (`<niveau>/<matière>/…`) ou `subject` (`<matière>/[<domaine>/…]`) |
 | `level_home` | TEXT | niveau d'origine (vide pour `layout = subject`) |
-| `subject` | TEXT | matière (`maths`, `nsi`, `automatismes`…) |
-| `domain` | TEXT | sous-dossiers entre matière et thème (`calcul`, `geometrie/plane`…), sinon `''` |
+| `subject` | TEXT | matière (`maths`, `nsi`, `snt`…) |
+| `domain` | TEXT | sous-dossiers entre matière et thème : domaine de la matière (`automatismes`, `geometrie/plane`…), sinon `''` ; pour un générateur 🎲, son `domain` |
 | `theme` | TEXT | nom du fichier sans `.tex` (= nom du groupe `\element{…}`) |
 | `header_levels` | TEXT (JSON) | liste du `% niveaux:` d'en-tête de fichier, ou `NULL` |
 | `has_levels_tag` | INTEGER 0/1 | le fichier contient au moins un `% niveaux:` (en-tête ou question) |
@@ -294,10 +294,10 @@ Déclencheurs : toutes les fonctions de `core.student_tracker` (écran `/suivi`,
 
 | Organisation | Arborescence | Visibilité dans les niveaux |
 |---|---|---|
-| **Par niveau** (historique) | `banque/<niveau>/<matière>/<thème>.tex` | toujours dans `<niveau>` ; dans d'autres niveaux **de la même matière** si le tag `% niveaux:` les cite |
+| **Par niveau** (historique) | `banque/<niveau>/<matière>/[<domaine>/…/]<thème>.tex` | toujours dans `<niveau>` ; dans d'autres niveaux **de la même matière** si le tag `% niveaux:` les cite |
 | **Par matière / domaine** | `banque/<matière>/<thème>.tex` ou `banque/<matière>/<domaine>/…/<thème>.tex` | **uniquement** dans les niveaux cités par `% niveaux:` (pas de niveau d'origine) |
 
-Un dossier de premier niveau est une **racine de matière** si son nom ne ressemble pas à un niveau (`2nde`, `1ere`, `Terminale`, `3eme`, `CM2`, `BTS…`) **et** qu'il contient directement des `.tex` ou porte un nom de matière connu (`maths`, `nsi`, `snt`, `automatismes`, `physique-chimie`, `histoire-geo`, `svt`…, liste `core.bank_levels.KNOWN_SUBJECTS`).
+Un dossier de premier niveau est une **racine de matière** si son nom ne ressemble pas à un niveau (`2nde`, `1ere`, `Terminale`, `3eme`, `CM2`, `BTS…`) **et** qu'il contient directement des `.tex` ou porte un nom de matière connu (`maths`, `nsi`, `snt`, `physique-chimie`, `histoire-geo`, `svt`…, liste `core.bank_levels.KNOWN_SUBJECTS`).
 
 Règles communes :
 
@@ -305,7 +305,7 @@ Règles communes :
 - ordre d'affichage : fichier natif du niveau → fichiers partagés des autres niveaux (ordre alphabétique) → fichiers rangés par matière (ordre des chemins) ;
 - un même `qid` n'apparaît **qu'une fois** (première occurrence conservée) ;
 - les niveaux cités par les tags `% niveaux:` des questions **rangées par matière** apparaissent dans le menu **Niveau** même sans dossier `banque/<niveau>/` ;
-- ⚠ un fichier `banque/<niveau>/<matière>/<domaine>/<thème>.tex` (sous-dossier sous un niveau) est **indexé et trouvable par la recherche**, mais **pas affiché** dans les listes par niveau de `/conception`.
+- un sous-dossier de matière est un **domaine** (`banque/<niveau>/<matière>/<domaine>/<thème>.tex`) : ses thèmes sont affichés dans la matière, regroupés par domaine dans `/conception` (ex. `2nde/maths/automatismes/` : les **automatismes sont un domaine des maths**, pas une matière). L'ancien nom de dossier `automatismes` reste lu comme racine de matière (alias) tant que la banque n'est pas migrée par `tools/migrate_automatismes_domain.py`.
 
 ### C.3 Tags reconnus (commentaires LaTeX)
 
@@ -370,7 +370,7 @@ Réponse : `{"count": N, "questions": [{qid, base_qid, layout, level_home, subje
 L'API est appelable depuis le navigateur une fois connecté (cookie de session), par exemple :
 
 ```text
-/api/conception/recherche?level=1ere&subject=automatismes&skill=Développer une expression
+/api/conception/recherche?level=1ere&subject=maths&domain=automatismes&skill=Développer une expression
 /api/conception/recherche?diff=3&answer_format=short&exclude_class=2nde7
 /api/conception/recherche?q=pourcentage&limit=50
 ```
@@ -418,7 +418,8 @@ Grâce à l'index, ces écrans ne relisent plus des dizaines de `scores.json` à
 │   ├── 2nde/maths/fonctions.tex           organisation par niveau
 │   ├── 1ere/nsi/nsi-listes.tex
 │   ├── 1ere/nsi/snippets/                 codes Python pour \codeSNT{…}
-│   └── automatismes/calcul/fractions.tex  organisation par matière/domaine (+ % niveaux:)
+│   ├── 2nde/maths/automatismes/calcul-numerique.tex  domaine « automatismes » des maths
+│   └── maths/automatismes/fractions.tex   organisation par matière/domaine (+ % niveaux:)
 ├── data/                   ← listes d'élèves (données personnelles)
 ├── evaluations/            ← sujets, corrigés, scans, notes (données personnelles)
 ├── studio.db               ← INDEX (jetable, ne pas commiter, ne pas modifier)

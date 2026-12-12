@@ -634,6 +634,17 @@
   white-space: nowrap;
 }
 
+/* Domaine d'une matière (ex. « Automatismes » en maths) : intertitre de la liste des thèmes */
+.theme-domain {
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--ink-3);
+}
+
 .question-list__meta {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-xs);

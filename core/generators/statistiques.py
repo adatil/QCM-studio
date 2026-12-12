@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Générateurs à la volée — Thème : statistiques (2nde & 1ère Automatismes).
+Générateurs à la volée — Thème : statistiques (2nde & 1ère — maths, domaine automatismes).
 """
 
 import random
@@ -152,7 +152,8 @@ def _gen_stat_etendue(rng: random.Random) -> GeneratedQuestion:
 register_template(QuestionTemplate(
     id="dyn-stat-moyenne",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="statistiques",
     title="Moyenne d'une série simple",
     preview_pattern="Calculer la moyenne d'une série de 4 ou 5 valeurs",
@@ -162,7 +163,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-stat-moyenne-pond",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="statistiques",
     title="Moyenne pondérée (avec coefficients)",
     preview_pattern="Calculer une moyenne de 3 notes avec coefficients",
@@ -172,7 +174,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-stat-mediane",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="statistiques",
     title="Médiane d'une série non triée",
     preview_pattern="Déterminer la médiane d'une série de 5 à 7 valeurs",
@@ -182,7 +185,8 @@ register_template(QuestionTemplate(
 register_template(QuestionTemplate(
     id="dyn-stat-etendue",
     levels=["2nde", "1ere"],
-    subject="automatismes",
+    subject="maths",
+    domain="automatismes",
     theme="statistiques",
     title="Étendue d'une série statistique",
     preview_pattern="Calculer max - min d'une série (avec ou sans négatifs)",

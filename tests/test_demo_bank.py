@@ -30,7 +30,7 @@ CSV_DEMO = DEMO / "data" / "classe-demo.csv"
 THEMES = (
     ("2nde/snt", "snt-web"),
     ("1ere/nsi", "nsi-listes"),
-    ("2nde/maths", "maths-automatismes"),
+    ("2nde/maths/automatismes", "maths-automatismes"),  # domaine « automatismes » des maths
 )
 TEX_FILES = [BANQUE / lvl_subj / f"{theme}.tex" for lvl_subj, theme in THEMES]
 REQUIRED_STY = ("tkz-tab.sty", "qrcode.sty", "zref-savepos.sty", "eso-pic.sty", "listings.sty", "csvsimple.sty")
