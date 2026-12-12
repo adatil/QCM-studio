@@ -843,171 +843,6 @@ def test_api_tirage_respects_count_and_source(client, fake_dynamic):
     assert _draw(client, level="..").status_code == 400
 
 
-# --------------------------------------------------------------------------- générateur IA
-
-AI_OUTPUT = r"""```latex
-\element{nsi-listes}{
-  \begin{question}{nsi-listes-01}
-    Que renvoie \texttt{len([4, 5])} ?
-    \begin{choices}
-      \correctchoice{2}
-      \wrongchoice{1}
-      \wrongchoice{9}
-      \wrongchoice{0}
-    \end{choices}
-  \end{question}}
-
-\element{nsi-listes}{
-  \begin{question}{nsi-listes-99}
-    Quel est l'indice du premier élément d'une liste ?
-    \begin{choices}
-      \correctchoice{0}
-      \wrongchoice{1}
-      \wrongchoice{-1}
-      \wrongchoice{2}
-    \end{choices}
-  \end{question}}
-```"""
-
-
-@pytest.fixture
-def fake_ai(monkeypatch):
-    from core import ai_service
-
-    calls: list[dict] = []
-
-    def fake(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
-        calls.append({"prompt": prompt, "engine": engine})
-        return AI_OUTPUT.replace("```latex", "").replace("```", ""), f"Faux moteur {engine}"
-
-    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake)
-    return calls
-
-
-AI_REQUEST = {
-    "topic": "longueur d'une liste",
-    "level": "1ere",
-    "subject": "nsi",
-    "theme": "nsi-listes",
-    "count": 2,
-    "engine": "claude",
-}
-
-
-def _run_job(client, app, payload) -> dict:
-    resp = client.post("/api/conception/ia/generer", json=payload)
-    assert resp.status_code == 202, resp.text
-    jid = resp.json()["job_id"]
-    assert app.state.job_manager.get(jid).wait(20)
-    events = _parse_sse(client.get(f"/api/jobs/{jid}/events").text)
-    assert events[-1]["event"] == "done", events[-1]
-    return events[-1]["data"]["result"]
-
-
-def test_api_ai_generate_cards(app, client, bank, fake_ai):
-    before = _snapshot(bank)
-    result = _run_job(client, app, AI_REQUEST)
-    assert result["ok"] is True
-    cards = result["cards"]
-    assert len(cards) == 2
-    ids = [c["id"] for c in cards]
-    assert "nsi-listes-01" not in ids, "un identifiant déjà présent dans la banque doit être renuméroté"
-    assert len(set(ids)) == 2
-    for card in cards:
-        assert card["latex"].startswith("\\element{nsi-listes}{")
-        assert card["valid"] is True and card["error"] is None
-        assert card["preview"]
-    assert fake_ai[0]["engine"] == "claude" and "longueur d'une liste" in fake_ai[0]["prompt"]
-    journal = app.state.privacy_state.journal()
-    assert journal and journal[-1]["fournisseur"] == "claude"
-    assert _snapshot(bank) == before, "la génération ne doit rien écrire dans la banque"
-
-
-def test_api_ai_generate_respects_local_only(app, client, fake_ai, monkeypatch):
-    app.state.privacy_state.lock_local_only()
-    for engine in ("claude", "agy", "albert", "auto"):
-        resp = client.post("/api/conception/ia/generer", json={**AI_REQUEST, "engine": engine})
-        assert resp.status_code == 403, engine
-        assert "local" in resp.json()["detail"].lower()
-    assert not fake_ai, "aucun appel distant ne doit partir en mode local verrouillé"
-
-    with pytest.raises(ConceptionError):
-        svc.generate_ai_questions_job(
-            FakeReporter(), app.state.base_dir, app.state.privacy_state, **{**AI_REQUEST, "engine": "claude"}
-        )
-
-    monkeypatch.setattr(svc, "_run_ollama_generation", lambda prompt, timeout=0: AI_OUTPUT)
-    result = _run_job(client, app, {**AI_REQUEST, "engine": "ollama"})
-    assert result["ok"] is True and len(result["cards"]) == 2
-    assert not fake_ai
-    assert app.state.privacy_state.journal() == []
-
-
-def test_api_ai_generate_validation(client):
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "count": 51}).status_code == 422
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "engine": "gpt"}).status_code == 422
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "topic": ""}).status_code == 422
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "theme": "../x"}).status_code == 400
-    assert client.post("/api/conception/ia/generer", json={**AI_REQUEST, "level": ".."}).status_code == 400
-
-
-def test_api_ai_generate_batches_large_count(client, app, monkeypatch):
-    calls = []
-
-    def fake_ollama(prompt, timeout=0):
-        idx = len(calls)
-        calls.append(prompt)
-        return "\n".join(
-            f"\\element{{nsi-listes}}{{\\begin{{question}}{{nsi-listes-gen-{idx}-{i}}} Q{idx}-{i} ? "
-            "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}}"
-            for i in range(6)
-        )
-
-    monkeypatch.setattr(svc, "_run_ollama_generation", fake_ollama)
-    result = _run_job(client, app, {**AI_REQUEST, "count": 15, "engine": "ollama", "validate_latex": False})
-    assert result["ok"] is True
-    assert len(result["cards"]) == 15
-    assert len(calls) == 3
-
-
-def test_api_ai_generate_normalizes_theme_label(client, app, monkeypatch):
-    monkeypatch.setattr(svc, "_run_ollama_generation", lambda prompt, timeout=0: (
-        "\\element{calcul-litteral}{\\begin{question}{calc-lit-1} Développer $(x+1)^2$.\n"
-        "\\begin{choices}\\correctchoice{$x^2+2x+1$}\\wrongchoice{$x^2+1$}\\end{choices}\\end{question}}"
-    ))
-    result = _run_job(
-        client,
-        app,
-        {**AI_REQUEST, "theme": "Calcul littéral", "count": 1, "engine": "ollama", "validate_latex": False},
-    )
-    assert result["ok"] is True
-    assert result["cards"][0]["theme"] == "calcul-litteral"
-
-
-def test_api_ai_generate_passes_existing_and_previous_batches(client, app, monkeypatch):
-    prompts = []
-
-    def fake_ollama(prompt, timeout=0):
-        idx = len(prompts)
-        prompts.append(prompt)
-        return "\n".join(
-            f"\\element{{nsi-listes}}{{\\begin{{question}}{{nsi-listes-lot-{idx}-{i}}} Question lot {idx} num {i} ? "
-            "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}}"
-            for i in range(6)
-        )
-
-    monkeypatch.setattr(svc, "_run_ollama_generation", fake_ollama)
-    result = _run_job(client, app, {**AI_REQUEST, "count": 12, "engine": "ollama", "validate_latex": False})
-    assert result["ok"] is True
-    assert len(result["cards"]) == 12
-    assert len(prompts) == 2
-    # Le lot 1 voit déjà les questions de nsi-listes.tex dans la bibliothèque
-    assert "QUESTIONS DÉJÀ PRÉSENTES" in prompts[0]
-    assert "nsi-listes-01" in prompts[0]
-    # Le lot 2 voit en plus les questions générées au lot 1
-    assert "Question lot 0 num 0" in prompts[1]
-
-
 def test_resolve_generated_pdf_uses_pdf_key_fallback(tmp_path: Path, monkeypatch):
     eval_dir = tmp_path / "evaluations" / "seconde7" / "2026-12-08_auto"
     eval_dir.mkdir(parents=True)
@@ -1145,70 +980,15 @@ def test_anonymous_copies_uses_class_size_plus_two(tmp_path, monkeypatch):
     assert "\\providecommand{\\anonymouscopies}{37}" in captured_tex[0]
 
 
-NEW_BLOCK = (
-    "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
-    "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"
-    "  \\end{question}\n}"
-)
-
-
-def test_api_ai_save_appends_to_bank(client, bank):
-    nsi = bank / "src" / "questions" / "1ere" / "nsi"
-    secret_before = (bank / "src" / "secret.tex").read_bytes()
-    payload = {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": NEW_BLOCK}
-    resp = client.post("/api/conception/ia/enregistrer", json=payload)
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == {"ok": True, "theme": "nsi-listes", "id": "nsi-listes-10", "created": False}
-    content = (nsi / "nsi-listes.tex").read_text(encoding="utf-8")
-    assert content.startswith(LISTES_TEX.rstrip()) and "nsi-listes-01" in content
-    assert content.rstrip().endswith("\\end{question}\n}")
-    ids = [q["id"] for q in svc.list_questions(bank, "1ere", "nsi", "nsi-listes")]
-    assert ids == ["nsi-listes-01", "nsi-listes-02", "nsi-listes-03", "nsi-listes-10"]
-
-    # Doublon d'identifiant refusé.
-    assert client.post("/api/conception/ia/enregistrer", json=payload).status_code == 400
-
-    # Nouveau thème : fichier créé.
-    new_block = NEW_BLOCK.replace("nsi-listes", "nsi-tuples").replace("-10", "-01")
-    created = client.post(
-        "/api/conception/ia/enregistrer", json={**payload, "theme": "nsi-tuples", "latex": new_block}
-    )
-    assert created.status_code == 200 and created.json()["created"] is True
-    assert (nsi / "nsi-tuples.tex").is_file()
-    assert not list(nsi.glob(".*.tmp"))
-    assert (bank / "src" / "secret.tex").read_bytes() == secret_before
-
-
-@pytest.mark.parametrize(
-    ("override", "block"),
-    [
-        ({"theme": "../../secret"}, NEW_BLOCK),
-        ({"theme": "..\\secret"}, NEW_BLOCK),
-        ({"subject": "snippets"}, NEW_BLOCK),
-        ({"level": "../.."}, NEW_BLOCK),
-        ({}, NEW_BLOCK.replace("\\element{nsi-listes}", "\\element{nsi-web}")),
-        ({}, NEW_BLOCK.replace("nsi-listes-10", "nsi_listes_10")),
-        ({}, NEW_BLOCK.replace("nsi-listes-10", "dyn-pirate")),
-        ({}, NEW_BLOCK.replace("Que vaut", "\\input{/etc/passwd} Que vaut")),
-        ({}, NEW_BLOCK.replace("Que vaut", "\\immediate\\write18{rm -rf x} Que vaut")),
-        ({}, NEW_BLOCK[:-1]),
-        ({}, NEW_BLOCK + "\n" + NEW_BLOCK.replace("-10", "-11")),
-        ({}, "\\begin{question}{nsi-listes-12} Sans element \\end{question}"),
-    ],
-)
-def test_api_ai_save_rejects_invalid(client, bank, override, block):
-    before = _snapshot(bank)
-    payload = {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": block, **override}
-    resp = client.post("/api/conception/ia/enregistrer", json=payload)
-    assert resp.status_code == 400, resp.text
-    assert _snapshot(bank) == before
-
-
-def test_conception_page_has_draw_and_ai_controls(client):
+def test_conception_page_has_draw_controls_and_links_to_bank(client):
     html = client.get("/conception").text
     assert "🎲 Tirer au sort" in html and 'x-ref="drawSource"' in html and 'x-ref="drawCount"' in html
     assert "Dynamiques 🎲" in html and "Statiques" in html
-    assert "✨ Générer IA" in html and 'x-ref="aiEngine"' in html
+    # La création / génération IA de questions vit dans /banque : simple lien sobre ici.
+    assert '<a class="btn btn--sm btn--ghost" href="/banque"' in html and "Gérer / créer des questions" in html
+    assert 'x-ref="aiEngine"' not in html and "openAi" not in html and "ai-modal__body" not in html
+    # Le corrigé détaillé (IA) reste dans /conception, avec le sélecteur de moteur partagé.
+    assert 'x-ref="detEngine"' in html
     for engine in ("auto", "ollama", "albert", "claude", "agy"):
         assert f'<option value="{engine}"' in html
     assert "theme-item__draw" in html
@@ -1283,3 +1063,15 @@ def test_api_update_question_levels(client, bank):
         },
     )
     assert r_bad.status_code == 422
+
+
+def test_conception_no_longer_exposes_question_generation(client, bank):
+    """Les APIs de génération / enregistrement IA de questions sont servies par /banque uniquement."""
+    before = _snapshot(bank)
+    payload = {"topic": "listes", "level": "1ere", "subject": "nsi", "theme": "nsi-listes", "engine": "ollama"}
+    assert client.post("/api/conception/ia/generer", json=payload).status_code in (404, 405)
+    save = {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": "\\element{nsi-listes}{}"}
+    assert client.post("/api/conception/ia/enregistrer", json=save).status_code in (404, 405)
+    assert _snapshot(bank) == before
+    js = client.get("/static/js/app.js").text
+    assert "/api/conception/ia/" not in js and "generateAi" not in js

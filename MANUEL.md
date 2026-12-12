@@ -116,7 +116,7 @@ Le format filtre la liste : en *Réponses courtes*, seules les questions compati
 - **Cocher** une question (ou **double-cliquer** sa ligne) l'ajoute au panier ; un clic simple affiche son **code LaTeX**.
 - **🎲 Tirer au sort** : tire *Nb / thème* questions (1 à 50) dans les thèmes cochés (ou, à défaut, le thème affiché), selon la *Source*.
 - **Panier** : réordonnez (↑ ↓), retirez (✕) ou **Videz**.
-- **✨ Générer IA** : voir § 3.5.
+- **✨ Gérer / créer des questions →** : ouvre l'écran **Banque** (`/banque`), où se font la création, l'édition et la génération IA de questions (§ 3.5). `/conception` est réservé à l'assemblage des évaluations.
 
 ### 3.3 Aperçu PDF et loupe
 
@@ -142,11 +142,13 @@ Dans **Générer l'évaluation (PDF & archivage)** :
 
 Imprimez le sujet **à 100 %** (sans « ajuster à la page ») : les mires et QR codes servent au recalage lors du scan.
 
-### 3.5 Générer des questions par IA
+### 3.5 Générer des questions par IA (écran Banque)
 
-**✨ Générer IA** ouvre une fenêtre : *Sujet / notion*, *Thème cible* (nom du fichier `.tex`, ex. `nsi-listes`), *Nombre* (1 à 50), *Format* et *Moteur* (moteur actif de `/parametres`, Ollama local, Albert, ou CLI Claude/agy).
+La génération IA se trouve dans **`/banque`** (bouton **✨ Générer IA** en haut de l'explorateur) : *Moteur IA* (moteur actif de `/parametres`, Ollama local, Albert, ou CLI Claude/agy), *Format*, *Niveau*, *Discipline*, *Thème cible* (nom du fichier `.tex`, ex. `nsi-listes`, créé s'il n'existe pas), *Nombre de questions* (1 à 50), *Sujet / notion de cours* et, en option, la **validation LaTeX** de chaque question dans un bac à sable `pdflatex`. La progression s'affiche en temps réel.
 
-Chaque proposition est vérifiée (structure, accolades, identifiant unique) puis affichée avec son LaTeX. **+ Ajouter à la banque** l'ajoute au fichier `<thème>.tex` (créé s'il n'existe pas). Relisez toujours les questions avant de les utiliser. Seul le sujet saisi est envoyé, aucune donnée d'élève.
+Chaque proposition est vérifiée (structure, accolades, identifiant unique, compilation) puis affichée en carte **à relire** : rien n'est écrit tant que vous n'avez pas cliqué sur **Enregistrer dans la banque** (ou **Enregistrer toutes les questions valides**). L'enregistrement passe par les mêmes contrôles que l'éditeur (linter, identifiant unique, écriture atomique), rafraîchit l'index `studio.db` et ouvre la question dans l'éditeur. **✎ Retoucher dans l'éditeur** charge une carte dans l'éditeur visuel sans l'écrire, pour la corriger d'abord.
+
+🔒 Seul le sujet saisi est envoyé, aucune donnée d'élève. Quand le verrou « local uniquement » est actif, les moteurs distants sont grisés dans la liste et refusés par le serveur.
 
 ### 3.6 Corrigé détaillé Pronote (IA)
 

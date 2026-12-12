@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Écran Conception : navigation dans la banque de questions et aperçu PDF (WebP)."""
+"""Écran Conception : assemblage d'évaluations (banque → panier → tirage → A/B → PDF & corrigé détaillé).
+
+La création et la génération IA de questions relèvent de ``/banque`` (``web/routers/bank.py``).
+"""
 
 from __future__ import annotations
 
@@ -19,7 +22,6 @@ router = APIRouter(tags=["conception"])
 
 COMPILE_LABEL = "Aperçu PDF"
 LOUPE_LABEL = "Loupe question"
-AI_LABEL = "Génération IA"
 DETAILED_LABEL = "Corrigé détaillé (IA)"
 DETAILED_RECOMPILE_LABEL = "Recompilation du corrigé détaillé"
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
@@ -85,20 +87,6 @@ class QuestionLevelsRequest(BaseModel):
     levels: list[str] = Field(min_length=1, max_length=12)
 
 
-class AIGenerateRequest(BaseModel):
-    topic: str = Field(min_length=1, max_length=svc.AI_TOPIC_MAX)
-    level: str = Field(min_length=1, max_length=100)
-    subject: str = Field(min_length=1, max_length=100)
-    theme: str = Field(min_length=1, max_length=100)
-    count: int = Field(default=3, ge=1, le=svc.AI_MAX_COUNT)
-    answer_format: Literal["qcm", "short"] = "qcm"
-    # Profils OpenAI-compatibles (core.llm_openai_compat) + CLI avancés (claude / agy)
-    engine: Literal[
-        "auto", "ollama", "lmstudio", "albert", "mistral", "openai", "custom", "claude", "agy"
-    ] = "auto"
-    validate_latex: bool = True
-
-
 class DetailedSolutionRequest(BaseModel):
     engine: Literal[
         "auto", "ollama", "lmstudio", "albert", "mistral", "openai", "custom", "claude", "agy"
@@ -111,13 +99,6 @@ class DetailedSolutionRequest(BaseModel):
 
 class DetailedRecompileRequest(BaseModel):
     tex: str = Field(min_length=1, max_length=svc.DETAILED_TEX_MAX)
-
-
-class AISaveRequest(BaseModel):
-    level: str = Field(min_length=1, max_length=100)
-    subject: str = Field(min_length=1, max_length=100)
-    theme: str = Field(min_length=1, max_length=100)
-    latex: str = Field(min_length=1, max_length=svc.AI_BLOCK_MAX)
 
 
 def _base_dir(request: Request) -> Path:
@@ -444,57 +425,6 @@ async def api_update_question_levels(request: Request, payload: QuestionLevelsRe
     except ConceptionError as exc:
         raise _bad_request(exc) from exc
     return JSONResponse(res)
-
-
-@router.post("/api/conception/ia/generer", status_code=202)
-async def api_ai_generate(request: Request, payload: AIGenerateRequest) -> JSONResponse:
-    """Génération IA de questions (tâche suivie en SSE) ; respecte le verrou « local uniquement »."""
-    base = _base_dir(request)
-    privacy_state = request.app.state.privacy_state
-    options = {
-        "topic": payload.topic,
-        "level": payload.level,
-        "subject": payload.subject,
-        "theme": payload.theme,
-        "count": payload.count,
-        "answer_format": payload.answer_format,
-        "engine": payload.engine,
-    }
-    try:
-        svc.check_ai_request(base, privacy_state, **options)
-    except svc.AIRemoteBlockedError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except ConceptionError as exc:
-        raise _bad_request(exc) from exc
-    job_id = request.app.state.job_manager.submit(
-        svc.generate_ai_questions_job,
-        base,
-        privacy_state,
-        label=AI_LABEL,
-        validate=payload.validate_latex,
-        **options,
-    )
-    headers = {}
-    if _is_htmx(request):
-        headers["HX-Trigger"] = json.dumps({"amc:job": {"id": job_id, "label": AI_LABEL}})
-    return JSONResponse({"job_id": job_id}, status_code=202, headers=headers)
-
-
-@router.post("/api/conception/ia/enregistrer")
-async def api_ai_save(request: Request, payload: AISaveRequest) -> JSONResponse:
-    """Ajoute une question générée (relue) à la banque active ``<banque>/<niveau>/<matière>/<thème>.tex``."""
-    try:
-        result = await run_in_threadpool(
-            svc.save_generated_question,
-            _base_dir(request),
-            payload.level,
-            payload.subject,
-            payload.theme,
-            payload.latex,
-        )
-    except ConceptionError as exc:
-        raise _bad_request(exc) from exc
-    return JSONResponse(result)
 
 
 @router.get("/api/conception/evaluations/{eval_id}/pdf/{kind}")

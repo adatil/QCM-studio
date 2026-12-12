@@ -2266,25 +2266,6 @@ th[aria-sort="descending"] .th-sort {
   font-variant-numeric: tabular-nums;
 }
 
-.ai-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  padding: var(--space-4);
-  overflow-y: auto;
-}
-
-.ai-modal__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-3);
-}
-
-.ai-modal__wide {
-  grid-column: 1 / -1;
-}
-
 .ai-modal__hint {
   margin: 0;
   font-size: var(--fs-xs);
@@ -2445,6 +2426,7 @@ th[aria-sort="descending"] .th-sort {
   }
 }
 
+.bank-page__main,
 .bank-page__explorer,
 .bank-page__editor {
   display: flex;
@@ -2609,4 +2591,23 @@ th[aria-sort="descending"] .th-sort {
 .bank-loupe .preview-canvas img {
   max-width: 100%;
   height: auto;
+}
+
+/* Générateur IA de la banque (/banque) */
+.bank-ai__lock,
+.bank-ai__warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-ai__lock {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.bank-ai__warn {
+  background: var(--ko-soft);
+  color: var(--ko);
 }

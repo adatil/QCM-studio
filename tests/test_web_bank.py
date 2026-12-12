@@ -6,6 +6,7 @@ Tout se passe dans ``tmp_path`` : jamais la banque réelle, ``data/``, ``evaluat
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ from web.app import NAV_ITEMS, create_app
 from web.routers import privacy as privacy_module
 from web.services import bank_service as svc
 from web.services import conception_service as conception_svc
+from web.services import question_ai_service as ai_svc
 
 TOKEN = "jeton-de-test-banque-0123456789"
 
@@ -536,3 +538,289 @@ def test_raw_mode_rejects_bad_snippet_names(client: TestClient, base: Path, name
     resp = client.post("/api/banque/question", json=body)
     assert resp.status_code in (400, 422)
     assert not list(base.rglob("evil*")) and not list(base.rglob("a_b*"))
+
+
+# --------------------------------------------------------------------------- générateur IA (/banque)
+
+LISTES_TEX = r"""
+\element{nsi-listes}{
+  \begin{question}{nsi-listes-01}
+    Que vaut \texttt{len([1, 2, 3])} ?
+    \begin{choices}
+      \correctchoice{3}
+      \wrongchoice{2}
+    \end{choices}
+  \end{question}}
+"""
+
+AI_OUTPUT = r"""
+\element{nsi-listes}{
+  \begin{question}{nsi-listes-01}
+    Que renvoie \texttt{len([4, 5])} ?
+    \begin{choices}
+      \correctchoice{2}
+      \wrongchoice{1}
+      \wrongchoice{9}
+    \end{choices}
+  \end{question}}
+
+\element{nsi-listes}{
+  \begin{question}{nsi-listes-99}
+    Quel est l'indice du premier élément d'une liste ?
+    \begin{choices}
+      \correctchoice{0}
+      \wrongchoice{1}
+      \wrongchoice{-1}
+    \end{choices}
+  \end{question}}
+"""
+
+AI_REQUEST = {
+    "topic": "longueur d'une liste",
+    "level": "1ere",
+    "subject": "nsi",
+    "theme": "nsi-listes",
+    "count": 2,
+    "engine": "claude",
+    "validate_latex": False,
+}
+
+NEW_BLOCK = (
+    "\\element{nsi-listes}{\n  \\begin{question}{nsi-listes-10}\n    Que vaut \\texttt{len([])} ?\n"
+    "    \\begin{choices}\n      \\correctchoice{0}\n      \\wrongchoice{1}\n    \\end{choices}\n"
+    "  \\end{question}}"
+)
+
+
+def _job_kwargs(**overrides) -> dict:
+    """Arguments de ``generate_ai_questions_job`` (``validate_latex`` est un champ de l'API seulement)."""
+    kwargs = {k: v for k, v in AI_REQUEST.items() if k != "validate_latex"}
+    kwargs.update(overrides)
+    return kwargs
+
+
+class _Reporter:
+    def update(self, *_a, **_k) -> None:
+        pass
+
+    def log(self, *_a, **_k) -> None:
+        pass
+
+    def cancelled(self) -> bool:
+        return False
+
+
+def _parse_sse(body: str) -> list[dict]:
+    events = []
+    for block in body.split("\n\n"):
+        fields: dict[str, str] = {}
+        for line in block.splitlines():
+            if line and not line.startswith(":"):
+                key, _, value = line.partition(":")
+                fields[key] = value.lstrip(" ")
+        if "event" in fields:
+            events.append({"event": fields["event"], "data": json.loads(fields["data"])})
+    return events
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+@pytest.fixture
+def nsi(base: Path) -> Path:
+    folder = base / "banque" / "1ere" / "nsi"
+    (folder / "nsi-listes.tex").write_text(LISTES_TEX, encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def fake_ai(monkeypatch) -> list[dict]:
+    from core import ai_service
+
+    calls: list[dict] = []
+
+    def fake(prompt, engine="auto", agy_model=None, timeout_seconds=120, on_status_callback=None):
+        calls.append({"prompt": prompt, "engine": engine})
+        return AI_OUTPUT, f"Faux moteur {engine}"
+
+    monkeypatch.setattr(ai_service, "run_unified_ai_generation", fake)
+    return calls
+
+
+def _run_ai_job(client: TestClient, payload: dict) -> dict:
+    resp = client.post("/api/banque/ia/generer", json=payload)
+    assert resp.status_code == 202, resp.text
+    assert resp.headers["cache-control"] == "no-store"
+    jid = resp.json()["job_id"]
+    assert client.app.state.job_manager.get(jid).wait(20)
+    events = _parse_sse(client.get(f"/api/jobs/{jid}/events").text)
+    assert events[-1]["event"] == "done", events[-1]
+    return events[-1]["data"]["result"]
+
+
+def test_bank_page_has_ai_generator_with_engine_guard(client: TestClient) -> None:
+    html = client.get("/banque").text
+    assert "✨ Générer IA" in html and 'x-ref="aiEngine"' in html and 'x-ref="aiTopic"' in html
+    for engine in ("auto", "ollama", "albert", "claude", "agy"):
+        assert f'<option value="{engine}"' in html
+    # Moteurs distants marqués pour le verrou « local uniquement » ; Ollama jamais marqué distant.
+    assert re.search(r'<option value="claude" data-remote="1"', html)
+    assert not re.search(r'<option value="ollama"[^>]*data-remote', html)
+    assert 'max="50"' in html and 'maxlength="300"' in html
+    assert "Aucune donnée d'élève" in html
+    js = client.get("/static/js/bank.js").text
+    assert "/api/banque/ia/generer" in js and "/api/banque/ia/enregistrer" in js
+    assert "/api/confidentialite/etat" in js and "/api/conception/ia/" not in js
+
+
+def test_ai_generate_cards_writes_nothing(client: TestClient, base: Path, nsi: Path, fake_ai: list) -> None:
+    before = _snapshot(base / "banque")
+    result = _run_ai_job(client, AI_REQUEST)
+    assert result["ok"] is True
+    ids = [c["id"] for c in result["cards"]]
+    assert len(ids) == 2 and len(set(ids)) == 2
+    assert "nsi-listes-01" not in ids, "un identifiant déjà présent dans la banque doit être renuméroté"
+    for card in result["cards"]:
+        assert card["latex"].startswith("\\element{nsi-listes}{") and card["valid"] is True and card["preview"]
+    assert fake_ai[0]["engine"] == "claude" and "longueur d'une liste" in fake_ai[0]["prompt"]
+    journal = client.app.state.privacy_state.journal()
+    assert journal and journal[-1]["fournisseur"] == "claude"
+    assert _snapshot(base / "banque") == before, "la génération ne doit rien écrire dans la banque"
+
+
+def test_ai_generate_respects_local_only(client: TestClient, nsi: Path, fake_ai: list, monkeypatch) -> None:
+    state = client.app.state.privacy_state
+    state.lock_local_only()
+    for engine in ("claude", "agy", "albert", "auto", "mistral", "openai"):
+        resp = client.post("/api/banque/ia/generer", json={**AI_REQUEST, "engine": engine})
+        assert resp.status_code in (400, 403), engine
+        if engine in ("claude", "agy", "albert", "auto"):
+            assert resp.status_code == 403 and "local" in resp.json()["detail"].lower()
+    assert not fake_ai, "aucun appel distant ne doit partir en mode local verrouillé"
+    with pytest.raises(conception_svc.AIRemoteBlockedError):
+        ai_svc.generate_ai_questions_job(_Reporter(), client.app.state.base_dir, state, **_job_kwargs(engine="claude"))
+    monkeypatch.setattr(ai_svc, "_run_ollama_generation", lambda prompt, timeout=0: AI_OUTPUT)
+    result = _run_ai_job(client, {**AI_REQUEST, "engine": "ollama"})
+    assert result["ok"] is True and len(result["cards"]) == 2
+    assert not fake_ai and state.journal() == []
+
+
+def test_ai_generate_validation(client: TestClient, nsi: Path) -> None:
+    post = client.post
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "count": 51}).status_code == 422
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "engine": "gpt"}).status_code == 422
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "topic": ""}).status_code == 422
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "topic": "x" * 301}).status_code == 422
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "pirate": 1}).status_code == 422
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "theme": "../x"}).status_code == 400
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "level": ".."}).status_code == 400
+    assert post("/api/banque/ia/generer", json={**AI_REQUEST, "subject": "inconnue"}).status_code == 400
+
+
+def test_ai_generate_batches_and_normalizes_theme(client: TestClient, nsi: Path, monkeypatch) -> None:
+    prompts: list[str] = []
+
+    def fake_ollama(prompt, timeout=0):
+        idx = len(prompts)
+        prompts.append(prompt)
+        return "\n".join(
+            f"\\element{{calcul-litteral}}{{\\begin{{question}}{{calc-lit-{idx}-{i}}} Question lot {idx} num {i} ? "
+            "\\begin{choices}\\correctchoice{A}\\wrongchoice{B}\\end{choices}\\end{question}}"
+            for i in range(6)
+        )
+
+    monkeypatch.setattr(ai_svc, "_run_ollama_generation", fake_ollama)
+    payload = {**AI_REQUEST, "theme": "Calcul littéral", "count": 12, "engine": "ollama"}
+    result = _run_ai_job(client, payload)
+    assert result["ok"] is True and len(result["cards"]) == 12 and len(prompts) == 2
+    assert {c["theme"] for c in result["cards"]} == {"calcul-litteral"}
+    assert "Question lot 0 num 0" in prompts[1], "le lot 2 doit connaître les questions du lot 1"
+
+
+def test_ai_generate_sandbox_validation_flags_invalid_cards(client: TestClient, nsi: Path, fake_ai, monkeypatch) -> None:
+    from core import ai_service, compiler
+
+    seen: list[str] = []
+
+    def fake_sandbox(base_dir, latex, theme, short_answer_mode=False):
+        seen.append(latex)
+        ok = "indice" not in latex
+        return ok, None if ok else "! Undefined control sequence."
+
+    monkeypatch.setattr(compiler, "find_pdflatex", lambda: "/usr/bin/pdflatex")
+    monkeypatch.setattr(ai_service, "validate_questions_sandbox", fake_sandbox)
+    result = ai_svc.generate_ai_questions_job(
+        _Reporter(), client.app.state.base_dir, None, validate=True, **_job_kwargs(engine="claude")
+    )
+    assert len(seen) == 2
+    assert [c["valid"] for c in result["cards"]] == [True, False]
+    assert result["cards"][0]["error"] is None and "Undefined control sequence" in result["cards"][1]["error"]
+
+
+def test_ai_save_goes_through_editor_validation_and_index(client: TestClient, base: Path, nsi: Path) -> None:
+    payload = {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": NEW_BLOCK}
+    resp = client.post("/api/banque/ia/enregistrer", json=payload)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["ok"] is True and data["qid"] == "nsi-listes-10" and data["relpath"] == "1ere/nsi/nsi-listes.tex"
+    assert data["created"] is True and data["created_file"] is False
+    assert data["preview"] == {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "id": "nsi-listes-10"}
+    content = (nsi / "nsi-listes.tex").read_text(encoding="utf-8")
+    assert "nsi-listes-01" in content and content.rstrip().endswith("\\end{question}}")
+    # studio.db rafraîchi : la question est immédiatement trouvable dans l'explorateur
+    found = client.get("/api/banque/questions", params={"q": "nsi-listes-10"}).json()["questions"]
+    assert [q["qid"] for q in found] == ["nsi-listes-10"]
+    # puis ré-ouvrable dans l'éditeur
+    opened = client.get("/api/banque/question", params={"relpath": data["relpath"], "qid": data["qid"]})
+    assert opened.status_code == 200
+    # doublon d'identifiant refusé
+    assert client.post("/api/banque/ia/enregistrer", json=payload).status_code == 400
+
+    # Thème absent : fichier créé dans la banque active
+    block = NEW_BLOCK.replace("nsi-listes", "nsi-tuples").replace("-10", "-01")
+    created = client.post("/api/banque/ia/enregistrer", json={**payload, "theme": "nsi-tuples", "latex": block})
+    assert created.status_code == 200, created.text
+    assert created.json()["created_file"] is True and (nsi / "nsi-tuples.tex").is_file()
+    assert not list(nsi.glob(".*.tmp"))
+
+
+def test_ai_save_runs_linter_rule8(client: TestClient, base: Path, nsi: Path) -> None:
+    before = _snapshot(base / "banque")
+    block = NEW_BLOCK.replace("Que vaut \\texttt{len([])} ?", "Que renvoie \\texttt{d.get('a')} ?")
+    resp = client.post(
+        "/api/banque/ia/enregistrer", json={"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": block}
+    )
+    assert resp.status_code == 400
+    assert _snapshot(base / "banque") == before
+
+
+@pytest.mark.parametrize(
+    ("override", "block"),
+    [
+        ({"theme": "../../secret"}, NEW_BLOCK),
+        ({"theme": "..\\secret"}, NEW_BLOCK),
+        ({"subject": "snippets"}, NEW_BLOCK),
+        ({"level": "../.."}, NEW_BLOCK),
+        ({}, NEW_BLOCK.replace("\\element{nsi-listes}", "\\element{nsi-web}")),
+        ({}, NEW_BLOCK.replace("nsi-listes-10", "nsi_listes_10")),
+        ({}, NEW_BLOCK.replace("nsi-listes-10", "dyn-pirate")),
+        ({}, NEW_BLOCK.replace("Que vaut", "\\input{/etc/passwd} Que vaut")),
+        ({}, NEW_BLOCK.replace("Que vaut", "\\immediate\\write18{rm -rf x} Que vaut")),
+        ({}, NEW_BLOCK[:-1]),
+        ({}, NEW_BLOCK + "\n" + NEW_BLOCK.replace("-10", "-11")),
+        ({}, "\\begin{question}{nsi-listes-12} Sans element \\end{question}"),
+    ],
+)
+def test_ai_save_rejects_invalid(client: TestClient, base: Path, nsi: Path, override: dict, block: str) -> None:
+    before = _snapshot(base / "banque")
+    payload = {"level": "1ere", "subject": "nsi", "theme": "nsi-listes", "latex": block, **override}
+    resp = client.post("/api/banque/ia/enregistrer", json=payload)
+    assert resp.status_code in (400, 422), resp.text
+    assert _snapshot(base / "banque") == before
+
+
+def test_ai_endpoints_require_token(base: Path, tmp_path: Path) -> None:
+    anon = TestClient(create_app(base_dir=base, session_token=TOKEN, allow_testserver=True, preview_dir=tmp_path / "p"))
+    assert anon.post("/api/banque/ia/generer", json=AI_REQUEST).status_code == 403
+    assert anon.post("/api/banque/ia/enregistrer", json={}).status_code == 403

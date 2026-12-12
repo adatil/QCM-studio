@@ -350,6 +350,7 @@ def test_correction_engine_checks() -> None:
 def test_conception_generation_job_via_active_lmstudio(mock_llm, tmp_path) -> None:
     from web.routers.privacy import PrivacyState
     from web.services import conception_service as svc
+    from web.services import question_ai_service as ai_svc
 
     base = tmp_path / "projet"
     (base / "src" / "questions" / "1ere" / "nsi").mkdir(parents=True)
@@ -363,7 +364,7 @@ def test_conception_generation_job_via_active_lmstudio(mock_llm, tmp_path) -> No
 
     state = PrivacyState()
     with pytest.raises(svc.ConceptionError, match="Paramètres"):
-        svc.check_ai_request(base, state, engine="lmstudio", **request)
+        ai_svc.check_ai_request(base, state, engine="lmstudio", **request)
 
     _activate("lmstudio", model="qwen-local")
     assert svc.active_llm_profile()["id"] == "lmstudio"
@@ -379,7 +380,7 @@ def test_conception_generation_job_via_active_lmstudio(mock_llm, tmp_path) -> No
         def cancelled(self):
             return False
 
-    result = svc.generate_ai_questions_job(
+    result = ai_svc.generate_ai_questions_job(
         Reporter(), base, state, engine="lmstudio", validate=False, **request
     )
     assert result["cards"] and result["cards"][0]["valid"] is True

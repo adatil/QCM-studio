@@ -435,7 +435,7 @@ Le dépôt applicatif (`AMC-QCM-Clone/`) ne contient **que** `demo/banque/` : n'
 4. Vérifiez : `make lint BANQUE_DIR=/media/adatil/Stockage_2/QCM-Studio/banque`.
 5. Dans `/conception`, rechargez le thème : la question apparaît (index rafraîchi automatiquement) ; contrôlez-la avec **🔎 Loupe**.
 
-Alternative : **✨ Générer IA** → **+ Ajouter à la banque** écrit directement dans `<thème>.tex`.
+Alternatives : l'éditeur de **`/banque`** (« + Nouvelle question »), ou **`/banque` → ✨ Générer IA** → **Enregistrer dans la banque** : écriture validée par le linter dans `<thème>.tex` (créé si absent) et rafraîchissement immédiat de `studio.db` (`POST /api/banque/ia/enregistrer`).
 
 ### D.3 Modifier ou tagger une question existante
 

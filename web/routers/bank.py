@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Écran Banque (``/banque``) : explorateur multi-critères et éditeur visuel ``Question ↔ LaTeX``."""
+"""Écran Banque (``/banque``) : gestion et création de questions.
+
+Explorateur multi-critères (``studio.db``), éditeur visuel ``Question ↔ LaTeX`` et générateur IA
+(tâche SSE, garde RGPD « local uniquement », enregistrement validé par le linter).
+"""
 
 from __future__ import annotations
 
@@ -13,11 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from web.services import bank_service as svc
+from web.services import conception_service, question_ai_service
 from web.services.bank_service import BankError
+from web.services.conception_service import AIRemoteBlockedError, ConceptionError
 
 router = APIRouter(tags=["banque"])
 
 NO_STORE = {"Cache-Control": "no-store"}
+AI_LABEL = "Génération IA"
 T = TypeVar("T")
 
 
@@ -81,6 +88,31 @@ class AnalyseRequest(BaseModel):
     snippets: dict[str, str] | None = Field(default=None, max_length=svc.MAX_PENDING_SNIPPETS)
 
 
+class AIGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    topic: str = Field(min_length=1, max_length=question_ai_service.AI_TOPIC_MAX)
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    count: int = Field(default=3, ge=1, le=question_ai_service.AI_MAX_COUNT)
+    answer_format: Literal["qcm", "short"] = "qcm"
+    # Profils OpenAI-compatibles (core.llm_openai_compat) + CLI avancés (claude / agy)
+    engine: Literal[
+        "auto", "ollama", "lmstudio", "albert", "mistral", "openai", "custom", "claude", "agy"
+    ] = "auto"
+    validate_latex: bool = True
+
+
+class AISaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -99,7 +131,15 @@ async def bank_page(request: Request) -> HTMLResponse:
     return request.app.state.templates.TemplateResponse(
         request,
         "pages/bank.html",
-        {"nav_items": NAV_ITEMS, "active": "banque", "page_title": "Banque"},
+        {
+            "nav_items": NAV_ITEMS,
+            "active": "banque",
+            "page_title": "Banque",
+            # Profil OpenAI-compatible actif (Paramètres) pour le sélecteur de moteur du générateur IA
+            "llm_profile": await run_in_threadpool(conception_service.active_llm_profile),
+            "ai_max_count": question_ai_service.AI_MAX_COUNT,
+            "ai_topic_max": question_ai_service.AI_TOPIC_MAX,
+        },
     )
 
 
@@ -189,5 +229,45 @@ async def api_save_question(request: Request, payload: SaveRequest) -> JSONRespo
         latex=payload.latex,
         meta=payload.meta.model_dump() if payload.meta else None,
         snippets=payload.snippets,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+# --------------------------------------------------------------------------- génération IA
+
+
+@router.post("/api/banque/ia/generer", status_code=202)
+async def api_ai_generate(request: Request, payload: AIGenerateRequest) -> JSONResponse:
+    """Génération IA de questions à relire (tâche suivie en SSE) ; respecte le verrou « local uniquement »."""
+    base = _base_dir(request)
+    privacy_state = request.app.state.privacy_state
+    options = payload.model_dump(exclude={"validate_latex"})
+    try:
+        question_ai_service.check_ai_request(base, privacy_state, **options)
+    except AIRemoteBlockedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    job_id = request.app.state.job_manager.submit(
+        question_ai_service.generate_ai_questions_job,
+        base,
+        privacy_state,
+        label=AI_LABEL,
+        validate=payload.validate_latex,
+        **options,
+    )
+    return JSONResponse({"job_id": job_id, "label": AI_LABEL}, status_code=202, headers=NO_STORE)
+
+
+@router.post("/api/banque/ia/enregistrer")
+async def api_ai_save(request: Request, payload: AISaveRequest) -> JSONResponse:
+    """Enregistre une question générée (relue) dans la banque active, via la validation de l'éditeur."""
+    data = await _call(
+        question_ai_service.save_ai_question,
+        _base_dir(request),
+        payload.level,
+        payload.subject,
+        payload.theme,
+        payload.latex,
     )
     return JSONResponse(data, headers=NO_STORE)

@@ -47,7 +47,7 @@
       </fieldset>
     </form>
 
-    <!-- Tirage aléatoire par thèmes & générateur IA -->
+    <!-- Tirage aléatoire par thèmes (la création de questions, y compris par IA, se fait dans /banque) -->
     <div class="draw-panel">
       <div class="draw-panel__row">
         <label class="field">
@@ -69,7 +69,8 @@
                 title="Tire au sort dans les thèmes cochés (☑ à droite de chaque thème) ou, à défaut, le thème affiché">
           🎲 Tirer au sort
         </button>
-        <button type="button" class="btn btn--sm" @click="openAi">✨ Générer IA</button>
+        <a class="btn btn--sm btn--ghost" href="/banque"
+           title="Créer, modifier ou générer par IA des questions dans la Banque">✨ Gérer / créer des questions →</a>
       </div>
       <label class="check" x-show="hasAskedInfo" x-cloak
              title="Masque les questions déjà posées à la classe sélectionnée et les exclut du tirage aléatoire">
@@ -202,14 +203,7 @@
         <label class="field">
           <span class="field__label">Moteur IA</span>
           <select class="input input--sm" x-ref="detEngine">
-            {% if llm_profile and llm_profile.id not in ("ollama", "albert") %}
-            <option value="{{ llm_profile.id }}" selected title="{{ llm_profile.warning }}">{{ llm_profile.badge }} {{ llm_profile.name }} ({{ llm_profile.tier_label }} · moteur actif)</option>
-            {% endif %}
-            <option value="auto"{% if not llm_profile %} selected{% endif %}>Auto (Claude → agy)</option>
-            <option value="ollama"{% if llm_profile and llm_profile.id == "ollama" %} selected{% endif %}>Ollama (100 % local){% if llm_profile and llm_profile.id == "ollama" %} · moteur actif{% endif %}</option>
-            <option value="albert"{% if llm_profile and llm_profile.id == "albert" %} selected{% endif %}>Albert (État){% if llm_profile and llm_profile.id == "albert" %} · moteur actif{% endif %}</option>
-            <option value="claude">Claude (cloud)</option>
-            <option value="agy">agy (cloud)</option>
+            {% include "partials/ai_engine_options.html" %}
           </select>
         </label>
         <label class="field">
@@ -318,79 +312,5 @@
     </p>
   </section>
 
-  <!-- Modale : générateur IA de questions -->
-  <div class="backdrop" x-show="aiOpen" x-cloak @click="closeAi"></div>
-  <div class="zoom-modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-title"
-       x-show="aiOpen" x-cloak @keydown.escape="closeAi">
-    <div class="zoom-modal__head">
-      <h2 id="ai-title" class="conception__heading">✨ Générer des questions par IA</h2>
-      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer" @click="closeAi">✕</button>
-    </div>
-    <div class="ai-modal__body">
-      <div class="ai-modal__grid">
-        <label class="field ai-modal__wide">
-          <span class="field__label">Sujet / notion</span>
-          <input type="text" class="input" maxlength="300" x-ref="aiTopic"
-                 placeholder="ex. parcours d'une liste avec une boucle for">
-        </label>
-        <label class="field">
-          <span class="field__label">Thème cible (fichier .tex)</span>
-          <input type="text" class="input" maxlength="100" x-ref="aiTheme" placeholder="ex. nsi-listes">
-        </label>
-        <label class="field">
-          <span class="field__label">Nombre</span>
-          <input type="number" class="input" min="1" max="50" value="3" x-ref="aiCount">
-        </label>
-        <label class="field">
-          <span class="field__label">Format</span>
-          <select class="input" x-ref="aiFormat">
-            <option value="qcm" selected>QCM</option>
-            <option value="short">Réponses courtes</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="field__label">Moteur</span>
-          <select class="input" x-ref="aiEngine">
-            {% if llm_profile and llm_profile.id not in ("ollama", "albert") %}
-            <option value="{{ llm_profile.id }}" selected title="{{ llm_profile.warning }}">{{ llm_profile.badge }} {{ llm_profile.name }} ({{ llm_profile.tier_label }} · moteur actif)</option>
-            {% endif %}
-            <option value="auto"{% if not llm_profile %} selected{% endif %}>Auto (Claude → agy)</option>
-            <option value="ollama"{% if llm_profile and llm_profile.id == "ollama" %} selected{% endif %}>Ollama (100 % local){% if llm_profile and llm_profile.id == "ollama" %} · moteur actif{% endif %}</option>
-            <option value="albert"{% if llm_profile and llm_profile.id == "albert" %} selected{% endif %}>Albert (État){% if llm_profile and llm_profile.id == "albert" %} · moteur actif{% endif %}</option>
-            <option value="claude">Claude (cloud)</option>
-            <option value="agy">agy (cloud)</option>
-          </select>
-        </label>
-      </div>
-      <p class="muted ai-modal__hint">
-        Aucune donnée élève n'est transmise : seul le sujet saisi part vers le moteur choisi.
-        Les moteurs distants sont refusés si le verrou « local uniquement » est actif.
-      </p>
-      <div class="cluster">
-        <button type="button" class="btn btn--primary btn--sm" @click="generateAi" :disabled="aiBusy"
-                x-text="aiLabel">Générer</button>
-      </div>
-      <progress class="preview-progress" max="100" :value="aiPct" x-show="aiBusy"></progress>
-      <p class="muted preview-status" x-show="aiMessage" x-text="aiMessage"></p>
-
-      <ul class="ai-cards">
-        <template x-for="card in aiCardList" :key="card.key">
-          <li :class="card.cls">
-            <div class="ai-card__head">
-              <span class="question-item__id" x-text="card.id"></span>
-              <span :class="card.badgeCls" x-text="card.status"></span>
-            </div>
-            <p class="ai-card__preview" x-text="card.preview"></p>
-            <pre class="code-block ai-card__latex" x-text="card.latex"></pre>
-            <pre class="code-block code-block--error" x-show="card.hasError" x-text="card.error"></pre>
-            <div class="cluster">
-              <button type="button" class="btn btn--sm" :data-key="card.key" @click="saveAiCard"
-                      :disabled="card.saveDisabled" x-text="card.saveLabel">+ Ajouter à la banque</button>
-            </div>
-          </li>
-        </template>
-      </ul>
-    </div>
-  </div>
 </div>
 {% endblock %}

@@ -214,7 +214,7 @@ Dans l'interface, la **🔎 loupe** compile une question seule : c'est le moyen 
 
 ## 9. Générer des questions avec une IA
 
-**Dans QCM Studio** : *Conception → ✨ Générer IA* produit des questions validées (structure, identifiant unique) que vous ajoutez à la banque après relecture (voir [`MANUEL.md`](MANUEL.md), § 3.5).
+**Dans QCM Studio** : *Banque (`/banque`) → ✨ Générer IA* produit des questions validées (structure, identifiant unique) que vous ajoutez à la banque après relecture (voir [`MANUEL.md`](MANUEL.md), § 3.5).
 
 **Avec une IA externe**, copiez-collez ce prompt :
 

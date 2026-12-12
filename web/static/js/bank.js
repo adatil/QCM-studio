@@ -1,5 +1,6 @@
 /*
- * QCM Studio — Gestionnaire de banque (/banque) : explorateur studio.db + éditeur Question ↔ LaTeX.
+ * QCM Studio — Gestionnaire de banque (/banque) : explorateur studio.db + éditeur Question ↔ LaTeX
+ * + générateur IA (tâche SSE, garde RGPD « local uniquement », enregistrement validé par le linter).
  * Compatible @alpinejs/csp : aucune expression inline ni évaluation dynamique de code, DOM jamais injecté en HTML brut.
  */
 (function () {
@@ -69,6 +70,29 @@
       });
   }
 
+  /* Libellé de thème saisi à la main (« Calcul littéral ») → nom de fichier (le serveur revalide). */
+  function slugTheme(raw) {
+    var text = String(raw || "").trim();
+    if (!text || text.indexOf("..") !== -1 || text.indexOf("/") !== -1 || text.indexOf("\\") !== -1) {
+      return text;
+    }
+    return text
+      .replace(/\.tex$/i, "")
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  function parseEvent(event) {
+    try {
+      return JSON.parse((event && event.data) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
   function rows(list, prefix) {
     return (list || []).map(function (text, idx) {
       return { key: prefix + idx, text: text };
@@ -78,6 +102,7 @@
   document.addEventListener("alpine:init", function () {
     var Alpine = window.Alpine;
     var loupeSource = null; /* flux SSE hors de l'état réactif */
+    var aiSource = null;
 
     Alpine.data("bankManager", function () {
       return {
@@ -134,6 +159,22 @@
         loupeRev: "",
         loupePages: 0,
         loupeErrors: [],
+
+        aiOpen: false,
+        aiBusy: false,
+        aiJobId: "",
+        aiPct: 0,
+        aiMessage: "",
+        aiCards: [],
+        aiTopic: "",
+        aiLevel: "",
+        aiSubject: "",
+        aiTheme: "",
+        aiFormat: "qcm",
+        aiValidate: true,
+        aiLocalOnly: false,
+        aiRemoteSelected: false,
+        aiTarget: null, /* {level, subject} de la dernière génération (destination des cartes) */
 
         init: function () {
           this.loadFacets();
@@ -761,7 +802,331 @@
             });
         },
 
+        /* ------------------------------------------------ générateur IA */
+        toggleAi: function () {
+          if (this.aiOpen) {
+            this.closeAi();
+          } else {
+            this.openAi();
+          }
+        },
+        openAi: function () {
+          var self = this;
+          this.aiOpen = true;
+          if (!this.aiLevel && this.fLevel) {
+            this.aiLevel = this.fLevel;
+          }
+          if (!this.aiSubject && this.fSubject) {
+            this.aiSubject = this.fSubject;
+          }
+          if (!this.aiTheme && this.fTheme) {
+            this.aiTheme = this.fTheme;
+          }
+          this.refreshAiPrivacy();
+          this.$nextTick(function () {
+            if (self.$refs.aiTopic) {
+              self.$refs.aiTopic.focus();
+            }
+          });
+        },
+        closeAi: function () {
+          this.aiOpen = false;
+        },
+        /* Verrou « local uniquement » : moteurs distants désactivés (le serveur les refuse aussi en 403). */
+        refreshAiPrivacy: function () {
+          var self = this;
+          return fetchJson("/api/confidentialite/etat")
+            .then(function (data) {
+              self.aiLocalOnly = Boolean(data && data.local_uniquement);
+            })
+            .catch(function () {
+              self.aiLocalOnly = false;
+            })
+            .then(function () {
+              self._applyEngineGuard();
+            });
+        },
+        _applyEngineGuard: function () {
+          var select = this.$refs.aiEngine;
+          if (!select) {
+            return;
+          }
+          var locked = this.aiLocalOnly;
+          var firstAllowed = -1;
+          Array.prototype.forEach.call(select.options, function (opt, idx) {
+            opt.disabled = locked && opt.getAttribute("data-remote") === "1";
+            if (!opt.disabled && firstAllowed < 0) {
+              firstAllowed = idx;
+            }
+          });
+          var current = select.options[select.selectedIndex];
+          if (current && current.disabled && firstAllowed >= 0) {
+            select.selectedIndex = firstAllowed;
+          }
+          this.onAiEngineChange();
+        },
+        onAiEngineChange: function () {
+          var select = this.$refs.aiEngine;
+          var opt = select ? select.options[select.selectedIndex] : null;
+          this.aiRemoteSelected = Boolean(opt && opt.getAttribute("data-remote") === "1");
+        },
+        _closeAiSource: function () {
+          if (aiSource) {
+            aiSource.close();
+            aiSource = null;
+          }
+        },
+        generateAi: function () {
+          var self = this;
+          if (this.aiBusy) {
+            return;
+          }
+          var countRef = this.$refs.aiCount;
+          var maxCount = parseInt((countRef && countRef.getAttribute("max")) || "50", 10);
+          var count = parseInt((countRef && countRef.value) || "3", 10);
+          this.aiTheme = slugTheme(this.aiTheme);
+          var payload = {
+            topic: String(this.aiTopic || "").trim(),
+            level: String(this.aiLevel || "").trim(),
+            subject: String(this.aiSubject || "").trim(),
+            theme: this.aiTheme,
+            count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), maxCount),
+            answer_format: this.aiFormat === "short" ? "short" : "qcm",
+            engine: (this.$refs.aiEngine && this.$refs.aiEngine.value) || "auto",
+            validate_latex: Boolean(this.aiValidate),
+          };
+          if (!payload.topic || !payload.level || !payload.subject || !payload.theme) {
+            this.aiMessage = "Renseignez le niveau, la discipline, le thème cible et le sujet / notion.";
+            return;
+          }
+          this._closeAiSource();
+          this.aiTarget = { level: payload.level, subject: payload.subject };
+          this.aiBusy = true;
+          this.aiPct = 5;
+          this.aiCards = [];
+          this.aiMessage = "Envoi de la demande…";
+          postJson("/api/banque/ia/generer", payload)
+            .then(function (res) {
+              self.aiJobId = res.job_id;
+              document.dispatchEvent(
+                new window.CustomEvent("amc:job", { detail: { id: res.job_id, label: res.label || "Génération IA" } })
+              );
+              self._listenAi(res.job_id);
+            })
+            .catch(function (err) {
+              self.aiBusy = false;
+              self.aiMessage = (err && err.message) || "Échec de la génération IA.";
+            });
+        },
+        _listenAi: function (jobId) {
+          var self = this;
+          var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+          aiSource = source;
+          function stop(message) {
+            source.close();
+            if (aiSource === source) {
+              aiSource = null;
+            }
+            self.aiBusy = false;
+            self.aiJobId = "";
+            self.aiMessage = message;
+          }
+          source.addEventListener("progress", function (event) {
+            var data = parseEvent(event);
+            self.aiPct = data.pct || self.aiPct;
+            if (data.message) {
+              self.aiMessage = data.message;
+            }
+          });
+          source.addEventListener("done", function (event) {
+            var result = parseEvent(event).result || {};
+            self.aiPct = 100;
+            self.aiCards = (result.cards || []).map(function (card, i) {
+              return {
+                key: i + "::" + card.id,
+                id: card.id,
+                theme: card.theme,
+                latex: card.latex,
+                preview: card.preview,
+                valid: card.valid,
+                error: card.error || "",
+                saved: false,
+                saving: false,
+                relpath: "",
+              };
+            });
+            stop(
+              result.ok
+                ? self.aiCards.length + " question(s) générée(s) (" + (result.engine || "IA") + ") : relisez avant enregistrement."
+                : (result.errors && result.errors[0]) || "Aucune question générée."
+            );
+          });
+          source.addEventListener("error", function (event) {
+            if (event.data) {
+              stop(parseEvent(event).error || "Erreur de génération IA.");
+            }
+          });
+          source.addEventListener("cancelled", function () {
+            stop("Génération annulée.");
+          });
+        },
+        cancelAi: function () {
+          if (this.aiJobId) {
+            fetchJson("/api/jobs/" + encodeURIComponent(this.aiJobId), { method: "DELETE" }).catch(function () {});
+          }
+        },
+        _aiCard: function (event) {
+          var el = event && event.currentTarget;
+          var key = el ? el.getAttribute("data-key") : "";
+          for (var i = 0; i < this.aiCards.length; i += 1) {
+            if (this.aiCards[i].key === key) {
+              return this.aiCards[i];
+            }
+          }
+          return null;
+        },
+        _saveCard: function (card) {
+          if (!card || !this.aiTarget || card.saved || card.saving || card.valid === false) {
+            return Promise.resolve(null);
+          }
+          card.saving = true;
+          return postJson("/api/banque/ia/enregistrer", {
+            level: this.aiTarget.level,
+            subject: this.aiTarget.subject,
+            theme: card.theme,
+            latex: card.latex,
+          })
+            .then(function (res) {
+              card.saved = true;
+              card.error = "";
+              card.relpath = res.relpath;
+              card.id = res.qid;
+              return res;
+            })
+            .catch(function (err) {
+              var details = err && err.errors && err.errors.length ? err.errors.join("\n") : "";
+              card.error = ((err && err.message) || "Échec de l'enregistrement.") + (details ? "\n" + details : "");
+              return null;
+            })
+            .then(function (res) {
+              card.saving = false;
+              return res;
+            });
+        },
+        _afterAiSave: function (res, label) {
+          this.aiMessage = label;
+          this.loadFacets();
+          this.search();
+          this.openQuestion(res.relpath, res.qid);
+        },
+        saveAiCard: function (event) {
+          var self = this;
+          this._saveCard(this._aiCard(event)).then(function (res) {
+            if (res) {
+              self._afterAiSave(res, "✓ Question " + res.qid + " enregistrée dans " + res.relpath + " (ouverte dans l'éditeur).");
+            }
+          });
+        },
+        saveAllAiCards: function () {
+          var self = this;
+          var pending = this.aiCards.filter(function (c) {
+            return !c.saved && !c.saving && c.valid !== false;
+          });
+          var saved = 0;
+          var last = null;
+          pending
+            .reduce(function (chain, card) {
+              return chain.then(function () {
+                return self._saveCard(card).then(function (res) {
+                  if (res) {
+                    saved += 1;
+                    last = res;
+                  }
+                });
+              });
+            }, Promise.resolve())
+            .then(function () {
+              if (last) {
+                self._afterAiSave(last, "✓ " + saved + " question(s) enregistrée(s) dans " + last.relpath + ".");
+              } else {
+                self.aiMessage = "Aucune question enregistrée : consultez les erreurs sur les cartes.";
+              }
+            });
+        },
+        /* Ouvre la carte dans l'éditeur (nouvelle question, LaTeX brut puis visuel si possible) sans l'écrire. */
+        editAiCard: function (event) {
+          var card = this._aiCard(event);
+          if (!card || !this.aiTarget || card.saved) {
+            return;
+          }
+          var target = this.aiTarget;
+          var relpath = target.level + "/" + target.subject + "/" + card.theme + ".tex";
+          var known = this.fileOptions.some(function (f) {
+            return f.relpath === relpath;
+          });
+          this._resetEditor();
+          this.editorOpen = true;
+          this.isNewQuestion = true;
+          if (known) {
+            this.targetRelpath = relpath;
+          } else {
+            this.targetRelpath = NEW_FILE;
+            this.newLevel = target.level;
+            this.newSubject = target.subject;
+            this.newTheme = card.theme;
+          }
+          this.qId = card.id;
+          this.mode = "raw";
+          this.rawLatex = card.latex;
+          this.latexPreview = card.latex;
+          this.saveMessage = "Question générée par IA : relisez-la puis « Enregistrer dans la banque ».";
+          this.toVisual();
+        },
+        openAiCard: function (event) {
+          var card = this._aiCard(event);
+          if (card && card.saved && card.relpath) {
+            this.openQuestion(card.relpath, card.id);
+          }
+        },
+
         /* ------------------------------------------------ getters (CSP : aucune expression inline) */
+        get aiExpanded() {
+          return this.aiOpen ? "true" : "false";
+        },
+        get aiLabel() {
+          return this.aiBusy ? "Génération…" : "Générer";
+        },
+        get aiGenerateDisabled() {
+          return this.aiBusy;
+        },
+        get aiCanSaveAll() {
+          return (
+            !this.aiBusy &&
+            this.aiCards.filter(function (c) {
+              return !c.saved && c.valid !== false;
+            }).length > 1
+          );
+        },
+        get aiCardList() {
+          return this.aiCards.map(function (card) {
+            var status = card.saved ? "✓ Dans la banque" : card.valid === false ? "Invalide" : "À relire";
+            return {
+              key: card.key,
+              id: card.id,
+              preview: card.preview,
+              latex: card.latex,
+              error: card.error || "",
+              hasError: Boolean(card.error),
+              status: status,
+              saved: card.saved,
+              badgeCls: card.saved ? "badge badge--ok" : card.valid === false ? "badge badge--ko" : "badge",
+              cls: card.valid === false ? "ai-card ai-card--invalid" : "ai-card",
+              saveDisabled: card.saved || card.saving || card.valid === false,
+              editDisabled: card.saved || card.saving,
+              saveLabel: card.saved ? "✓ Enregistrée" : card.saving ? "Enregistrement…" : "Enregistrer dans la banque",
+            };
+          });
+        },
         get facetLevels() {
           return this.facets.levels || [];
         },

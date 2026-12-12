@@ -12,7 +12,11 @@
   <aside class="bank-page__explorer card" aria-label="Explorateur de la banque">
     <div class="conception__bar">
       <h2 class="conception__heading">Banque <span class="badge num" x-text="resultCountLabel">0</span></h2>
-      <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
+      <span class="cluster">
+        <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
+                title="Générer des questions par IA à partir d'un sujet ou d'un extrait de cours">✨ Générer IA</button>
+        <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
+      </span>
     </div>
 
     <form class="bank-filters" @submit.prevent="search" @change="search" @input.debounce.300ms="search">
@@ -109,6 +113,97 @@
       <button type="button" class="btn btn--sm btn--ghost" @click="loadMore" :disabled="searching">Afficher plus de questions</button>
     </div>
   </aside>
+
+  <div class="bank-page__main">
+  <!-- Générateur IA : cartes à relire, enregistrées dans la banque active (linter + studio.db) -->
+  <section class="bank-ai card stack" aria-labelledby="bank-ai-title" x-show="aiOpen" x-cloak @keydown.escape="closeAi">
+    <div class="conception__bar">
+      <h2 id="bank-ai-title" class="conception__heading">✨ Générer des questions par IA</h2>
+      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer le générateur IA" @click="closeAi">✕</button>
+    </div>
+    <div class="bank-grid">
+      <label class="field">
+        <span class="field__label">Moteur IA</span>
+        <select class="input input--sm" x-ref="aiEngine" @change="onAiEngineChange">
+          {% include "partials/ai_engine_options.html" %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Format</span>
+        <select class="input input--sm" x-model="aiFormat">
+          <option value="qcm">QCM</option>
+          <option value="short">Réponses courtes</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Niveau</span>
+        <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 1ere" list="bank-level-list" x-model="aiLevel">
+      </label>
+      <label class="field">
+        <span class="field__label">Discipline</span>
+        <input type="text" class="input input--sm" maxlength="60" placeholder="ex. nsi" list="bank-subject-list" x-model="aiSubject">
+      </label>
+      <label class="field">
+        <span class="field__label">Thème cible (fichier .tex, créé si absent)</span>
+        <input type="text" class="input input--sm" maxlength="100" placeholder="ex. nsi-listes" list="bank-theme-list" x-model="aiTheme">
+      </label>
+      <label class="field">
+        <span class="field__label">Nombre de questions</span>
+        <input type="number" class="input input--sm" min="1" max="{{ ai_max_count }}" x-ref="aiCount" value="3">
+      </label>
+      <label class="field bank-grid__wide">
+        <span class="field__label">Sujet / notion de cours</span>
+        <textarea class="input input--sm" rows="3" maxlength="{{ ai_topic_max }}" x-ref="aiTopic" x-model="aiTopic"
+                  placeholder="ex. parcours d'une liste avec une boucle for (indices et valeurs)"></textarea>
+      </label>
+      <label class="check bank-grid__wide" title="Compile chaque question dans un bac à sable pdflatex isolé avant de la proposer">
+        <input type="checkbox" x-model="aiValidate">
+        <span>Valider le LaTeX de chaque question (bac à sable pdflatex)</span>
+      </label>
+    </div>
+    <p class="muted ai-modal__hint">
+      🔒 Aucune donnée d'élève n'est transmise : seuls le sujet saisi et les identifiants du thème partent vers le moteur choisi.
+      Les moteurs distants sont refusés si le verrou « local uniquement » est actif.
+    </p>
+    <p class="bank-ai__lock" role="status" x-show="aiLocalOnly" x-cloak>
+      🟢 Verrou « local uniquement » actif : seuls les moteurs locaux (Ollama, LM Studio) sont utilisables.
+    </p>
+    <p class="bank-ai__warn" role="status" x-show="aiRemoteSelected" x-cloak>
+      ⚠️ Moteur distant : le sujet saisi quittera cet ordinateur. Ne collez aucune donnée personnelle.
+    </p>
+    <div class="cluster">
+      <button type="button" class="btn btn--primary btn--sm" @click="generateAi" :disabled="aiGenerateDisabled" x-text="aiLabel">Générer</button>
+      <button type="button" class="btn btn--sm btn--ghost" @click="cancelAi" x-show="aiBusy" x-cloak>Annuler</button>
+      <button type="button" class="btn btn--sm" @click="saveAllAiCards" x-show="aiCanSaveAll" x-cloak>Enregistrer toutes les questions valides</button>
+    </div>
+    <progress class="preview-progress" max="100" :value="aiPct" x-show="aiBusy"></progress>
+    <p class="muted preview-status" x-show="aiMessage" x-text="aiMessage" role="status"></p>
+
+    <ul class="ai-cards" aria-label="Questions générées à relire">
+      <template x-for="card in aiCardList" :key="card.key">
+        <li :class="card.cls">
+          <div class="ai-card__head">
+            <span class="question-item__id" x-text="card.id"></span>
+            <span :class="card.badgeCls" x-text="card.status"></span>
+          </div>
+          <p class="ai-card__preview" x-text="card.preview"></p>
+          <details>
+            <summary>LaTeX généré</summary>
+            <pre class="code-block ai-card__latex" x-text="card.latex"></pre>
+          </details>
+          <pre class="code-block code-block--error" x-show="card.hasError" x-text="card.error"></pre>
+          <div class="cluster">
+            <button type="button" class="btn btn--sm btn--primary" :data-key="card.key" @click="saveAiCard"
+                    :disabled="card.saveDisabled" x-text="card.saveLabel">Enregistrer dans la banque</button>
+            <button type="button" class="btn btn--sm btn--ghost" :data-key="card.key" @click="editAiCard"
+                    :disabled="card.editDisabled" title="Corriger la question dans l'éditeur avant de l'enregistrer">✎ Retoucher dans l'éditeur</button>
+            <button type="button" class="btn btn--sm btn--ghost" :data-key="card.key" @click="openAiCard"
+                    x-show="card.saved" x-cloak>Ouvrir dans l'éditeur</button>
+          </div>
+        </li>
+      </template>
+    </ul>
+  </section>
 
   <!-- Colonne droite : éditeur (métadonnées + formulaire visuel / LaTeX brut) -->
   <section class="bank-page__editor card" aria-label="Éditeur de question">
@@ -302,6 +397,7 @@
       </div>
     </div>
   </section>
+  </div>
 
   <datalist id="bank-skill-list">
     <template x-for="sk in facetSkills" :key="sk.label">
@@ -311,6 +407,11 @@
   <datalist id="bank-level-list">
     <template x-for="lv in facetLevels" :key="lv">
       <option :value="lv"></option>
+    </template>
+  </datalist>
+  <datalist id="bank-theme-list">
+    <template x-for="th in facetThemes" :key="th.key">
+      <option :value="th.theme"></option>
     </template>
   </datalist>
   <datalist id="bank-subject-list">

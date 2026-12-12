@@ -1,0 +1,11 @@
+{# Options du sélecteur de moteur IA (générateur de la Banque, corrigé détaillé de Conception).
+   data-remote="1" : moteur distant, désactivé côté client quand le verrou « local uniquement » est actif
+   (le serveur refuse de toute façon ces moteurs en 403). #}
+{% if llm_profile and llm_profile.id not in ("ollama", "albert") %}
+<option value="{{ llm_profile.id }}" selected title="{{ llm_profile.warning }}"{% if not llm_profile.local %} data-remote="1"{% endif %}>{{ llm_profile.badge }} {{ llm_profile.name }} ({{ llm_profile.tier_label }} · moteur actif)</option>
+{% endif %}
+<option value="auto" data-remote="1"{% if not llm_profile %} selected{% endif %}>Auto (Claude → agy)</option>
+<option value="ollama"{% if llm_profile and llm_profile.id == "ollama" %} selected{% endif %}>🟢 Ollama (100 % local){% if llm_profile and llm_profile.id == "ollama" %} · moteur actif{% endif %}</option>
+<option value="albert" data-remote="1"{% if llm_profile and llm_profile.id == "albert" %} selected{% endif %}>Albert (État){% if llm_profile and llm_profile.id == "albert" %} · moteur actif{% endif %}</option>
+<option value="claude" data-remote="1">Claude (cloud)</option>
+<option value="agy" data-remote="1">agy (cloud)</option>
