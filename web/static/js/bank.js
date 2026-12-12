@@ -107,6 +107,7 @@
     Alpine.data("bankManager", function () {
       return {
         facets: { levels: [], subjects: [], themes: [], files: [], skills: [] },
+        allFacets: { levels: [], subjects: [], themes: [], files: [], skills: [] },
         _lastFacetKey: "",
         fLevel: "",
         fSubject: "",
@@ -167,9 +168,12 @@
         aiMessage: "",
         aiCards: [],
         aiTopic: "",
-        aiLevel: "",
-        aiSubject: "",
-        aiTheme: "",
+        aiLevelChoice: "",
+        aiLevelCustom: "",
+        aiSubjectChoice: "",
+        aiSubjectCustom: "",
+        aiThemeChoice: "",
+        aiThemeCustom: "",
         aiFormat: "qcm",
         aiValidate: true,
         aiLocalOnly: false,
@@ -177,8 +181,19 @@
         aiTarget: null, /* {level, subject} de la dernière génération (destination des cartes) */
 
         init: function () {
+          this.loadAllFacets();
           this.loadFacets();
           this.search();
+        },
+        loadAllFacets: function () {
+          var self = this;
+          return fetchJson("/api/banque/facettes")
+            .then(function (data) {
+              if (data) {
+                self.allFacets = data;
+              }
+            })
+            .catch(function () {});
         },
 
         /* ------------------------------------------------ explorateur */
@@ -813,21 +828,52 @@
         openAi: function () {
           var self = this;
           this.aiOpen = true;
-          if (!this.aiLevel && this.fLevel) {
-            this.aiLevel = this.fLevel;
+          if (!this.aiLevelChoice && this.fLevel) {
+            this.aiLevelChoice = this.fLevel;
           }
-          if (!this.aiSubject && this.fSubject) {
-            this.aiSubject = this.fSubject;
+          if (!this.aiSubjectChoice && this.fSubject) {
+            this.aiSubjectChoice = this.fSubject;
           }
-          if (!this.aiTheme && this.fTheme) {
-            this.aiTheme = this.fTheme;
+          if (!this.aiThemeChoice && this.fTheme) {
+            this.aiThemeChoice = this.fTheme;
           }
           this.refreshAiPrivacy();
           this.$nextTick(function () {
+            if (self.$refs.aiLevelSelect) {
+              self.$refs.aiLevelSelect.value = self.aiLevelChoice;
+            }
+            if (self.$refs.aiSubjectSelect) {
+              self.$refs.aiSubjectSelect.value = self.aiSubjectChoice;
+            }
+            if (self.$refs.aiThemeSelect) {
+              self.$refs.aiThemeSelect.value = self.aiThemeChoice;
+            }
             if (self.$refs.aiTopic) {
               self.$refs.aiTopic.focus();
             }
           });
+        },
+        onAiTargetChange: function () {
+          var self = this;
+          if (this.$refs.aiLevelSelect) {
+            this.aiLevelChoice = this.$refs.aiLevelSelect.value || "";
+          }
+          if (this.$refs.aiSubjectSelect) {
+            this.aiSubjectChoice = this.$refs.aiSubjectSelect.value || "";
+          }
+          if (this.$refs.aiThemeSelect) {
+            this.aiThemeChoice = this.$refs.aiThemeSelect.value || "";
+          }
+          if (
+            this.aiThemeChoice &&
+            this.aiThemeChoice !== "__new__" &&
+            !this.aiThemes.some(function (t) { return t.theme === self.aiThemeChoice; })
+          ) {
+            this.aiThemeChoice = "";
+            if (this.$refs.aiThemeSelect) {
+              this.$refs.aiThemeSelect.value = "";
+            }
+          }
         },
         closeAi: function () {
           this.aiOpen = false;
@@ -884,12 +930,16 @@
           var countRef = this.$refs.aiCount;
           var maxCount = parseInt((countRef && countRef.getAttribute("max")) || "50", 10);
           var count = parseInt((countRef && countRef.value) || "3", 10);
-          this.aiTheme = slugTheme(this.aiTheme);
+          var rawTheme = this.aiThemeChoice === "__new__" ? this.aiThemeCustom : this.aiThemeChoice;
+          var cleanTheme = slugTheme(rawTheme);
+          if (this.aiThemeChoice === "__new__") {
+            this.aiThemeCustom = cleanTheme;
+          }
           var payload = {
             topic: String(this.aiTopic || "").trim(),
-            level: String(this.aiLevel || "").trim(),
-            subject: String(this.aiSubject || "").trim(),
-            theme: this.aiTheme,
+            level: String(this.aiLevelChoice === "__new__" ? this.aiLevelCustom : this.aiLevelChoice || "").trim(),
+            subject: String(this.aiSubjectChoice === "__new__" ? this.aiSubjectCustom : this.aiSubjectChoice || "").trim(),
+            theme: cleanTheme,
             count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), maxCount),
             answer_format: this.aiFormat === "short" ? "short" : "qcm",
             engine: (this.$refs.aiEngine && this.$refs.aiEngine.value) || "auto",
@@ -1090,6 +1140,39 @@
         },
 
         /* ------------------------------------------------ getters (CSP : aucune expression inline) */
+        get aiLevels() {
+          return this.allFacets.levels || [];
+        },
+        get aiSubjects() {
+          return this.allFacets.subjects || [];
+        },
+        get aiThemes() {
+          var subject = this.aiSubjectChoice && this.aiSubjectChoice !== "__new__" ? this.aiSubjectChoice : "";
+          var seen = {};
+          return (this.allFacets.themes || [])
+            .filter(function (t) {
+              return !subject || t.subject === subject;
+            })
+            .filter(function (t) {
+              if (seen[t.theme]) {
+                return false;
+              }
+              seen[t.theme] = true;
+              return true;
+            })
+            .map(function (t) {
+              return { key: t.subject + "/" + t.theme, theme: t.theme, label: subject ? t.theme : t.theme + " (" + t.subject + ")" };
+            });
+        },
+        get aiLevelIsNew() {
+          return this.aiLevelChoice === "__new__";
+        },
+        get aiSubjectIsNew() {
+          return this.aiSubjectChoice === "__new__";
+        },
+        get aiThemeIsNew() {
+          return this.aiThemeChoice === "__new__";
+        },
         get aiExpanded() {
           return this.aiOpen ? "true" : "false";
         },

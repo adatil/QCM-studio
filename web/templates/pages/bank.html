@@ -137,15 +137,39 @@
       </label>
       <label class="field">
         <span class="field__label">Niveau</span>
-        <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 1ere" list="bank-level-list" x-model="aiLevel">
+        <select class="input input--sm" x-ref="aiLevelSelect" x-model="aiLevelChoice" @change="onAiTargetChange">
+          <option value="">Choisir…</option>
+          <template x-for="lv in aiLevels" :key="lv">
+            <option :value="lv" x-text="lv"></option>
+          </template>
+          <option value="__new__">+ Nouveau niveau…</option>
+        </select>
+        <input type="text" class="input input--sm" maxlength="40" placeholder="ex. Terminale"
+               x-show="aiLevelIsNew" x-model="aiLevelCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Discipline</span>
-        <input type="text" class="input input--sm" maxlength="60" placeholder="ex. nsi" list="bank-subject-list" x-model="aiSubject">
+        <select class="input input--sm" x-ref="aiSubjectSelect" x-model="aiSubjectChoice" @change="onAiTargetChange">
+          <option value="">Choisir…</option>
+          <template x-for="sb in aiSubjects" :key="sb">
+            <option :value="sb" x-text="sb"></option>
+          </template>
+          <option value="__new__">+ Nouvelle discipline…</option>
+        </select>
+        <input type="text" class="input input--sm" maxlength="60" placeholder="ex. nsi"
+               x-show="aiSubjectIsNew" x-model="aiSubjectCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Thème cible (fichier .tex, créé si absent)</span>
-        <input type="text" class="input input--sm" maxlength="100" placeholder="ex. nsi-listes" list="bank-theme-list" x-model="aiTheme">
+        <select class="input input--sm" x-ref="aiThemeSelect" x-model="aiThemeChoice" @change="onAiTargetChange">
+          <option value="">Choisir…</option>
+          <template x-for="th in aiThemes" :key="th.key">
+            <option :value="th.theme" x-text="th.label"></option>
+          </template>
+          <option value="__new__">+ Nouveau thème…</option>
+        </select>
+        <input type="text" class="input input--sm" maxlength="100" placeholder="ex. nsi-listes"
+               x-show="aiThemeIsNew" x-model="aiThemeCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Nombre de questions</span>
