@@ -896,23 +896,44 @@ class StudioDB:
             for r in rows
         ]
 
-    def bank_facets(self) -> dict[str, Any]:
+    def bank_facets(
+        self,
+        *,
+        level: str | None = None,
+        subject: str | None = None,
+        theme: str | None = None,
+    ) -> dict[str, Any]:
         """Valeurs disponibles pour les filtres du gestionnaire de banque (questions statiques).
 
-        ``levels`` (formes écrites, dédoublonnées par forme canonique), ``subjects``, ``themes``
-        (``{subject, theme}``), ``files`` (``{relpath, layout, level_home, subject, domain, theme}``),
-        ``skills`` (libellés ``% skill:`` explicites avec leur nombre de questions) et ``diffs``.
+        Les facettes sont contextuelles : ``subject`` filtre ``levels``, ``themes``, ``skills`` et
+        ``diffs`` ; ``level`` filtre ``subjects``, ``themes``, ``skills`` et ``diffs`` ; ``theme``
+        filtre ``skills`` et ``diffs``.
         """
         static = "q.dynamic = 0 AND q.qid IS NOT NULL"
+        lvl_clause, lvl_params = self._question_where(subject=subject or None)
+        subj_clause, subj_params = self._question_where(level=level or None)
+        th_clause, th_params = self._question_where(level=level or None, subject=subject or None)
+        sk_clause, sk_params = self._question_where(level=level or None, subject=subject or None, theme=theme or None)
+
         with self.connect() as conn:
             level_rows = conn.execute(
                 "SELECT l.level, l.level_canon FROM question_levels l JOIN questions q ON q.id = l.question_id"
-                f" WHERE {static} ORDER BY l.level_canon, l.level"
+                f" WHERE {static} AND ({lvl_clause}) ORDER BY l.level_canon, l.level",
+                lvl_params,
             ).fetchall()
-            subjects = [r[0] for r in conn.execute(f"SELECT DISTINCT subject FROM questions q WHERE {static} ORDER BY 1")]
+            subjects = [
+                r[0]
+                for r in conn.execute(
+                    f"SELECT DISTINCT subject FROM questions q WHERE {static} AND ({subj_clause}) ORDER BY 1",
+                    subj_params,
+                )
+            ]
             themes = [
                 {"subject": r[0], "theme": r[1]}
-                for r in conn.execute(f"SELECT DISTINCT subject, theme FROM questions q WHERE {static} ORDER BY 1, 2")
+                for r in conn.execute(
+                    f"SELECT DISTINCT subject, theme FROM questions q WHERE {static} AND ({th_clause}) ORDER BY 1, 2",
+                    th_params,
+                )
             ]
             files = [
                 {k: r[k] for k in ("relpath", "layout", "level_home", "subject", "domain", "theme")}
@@ -924,10 +945,17 @@ class StudioDB:
                 {"label": r[0], "count": r[1]}
                 for r in conn.execute(
                     f"SELECT skill_label, COUNT(*) FROM questions q WHERE {static} AND skill_explicit = 1"
-                    " GROUP BY lower(skill_label) ORDER BY lower(skill_label)"
+                    f" AND ({sk_clause}) GROUP BY lower(skill_label) ORDER BY lower(skill_label)",
+                    sk_params,
                 )
             ]
-            diffs = [r[0] for r in conn.execute(f"SELECT DISTINCT diff FROM questions q WHERE {static} AND diff != '' ORDER BY 1")]
+            diffs = [
+                r[0]
+                for r in conn.execute(
+                    f"SELECT DISTINCT diff FROM questions q WHERE {static} AND diff != '' AND ({sk_clause}) ORDER BY 1",
+                    sk_params,
+                )
+            ]
         levels: dict[str, str] = {}
         for row in level_rows:
             levels.setdefault(row["level_canon"], row["level"])

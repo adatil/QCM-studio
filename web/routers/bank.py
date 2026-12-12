@@ -104,8 +104,19 @@ async def bank_page(request: Request) -> HTMLResponse:
 
 
 @router.get("/api/banque/facettes")
-async def api_facets(request: Request) -> JSONResponse:
-    data = await _call(svc.facets, _base_dir(request))
+async def api_facets(
+    request: Request,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+) -> JSONResponse:
+    data = await _call(
+        svc.facets,
+        _base_dir(request),
+        level=level or None,
+        subject=subject or None,
+        theme=theme or None,
+    )
     return JSONResponse(data, headers=NO_STORE)
 
 

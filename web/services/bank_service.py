@@ -326,9 +326,22 @@ def _block_meta(block: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- lecture
 
 
-def facets(base_dir: Path) -> dict[str, Any]:
+def facets(
+    base_dir: Path,
+    *,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+) -> dict[str, Any]:
     """Valeurs des filtres (niveaux, matières, thèmes, fichiers, compétences, difficultés)."""
-    data = _require_index(base_dir).bank_facets()
+    for value, label in ((level, "Niveau"), (subject, "Matière"), (theme, "Thème")):
+        if value:
+            _validate_part(value, label)
+    data = _require_index(base_dir).bank_facets(
+        level=level or None,
+        subject=subject or None,
+        theme=theme or None,
+    )
     data["diff_range"] = list(range(DIFF_MIN, DIFF_MAX + 1))
     return data
 

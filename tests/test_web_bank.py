@@ -188,6 +188,17 @@ def test_facets_and_multi_criteria_search(client: TestClient) -> None:
     assert row["relpath"] == "2nde/hg/hg-rome.tex" and row["skill"] == ""
 
 
+def test_facets_cascade_by_subject_and_level(client: TestClient) -> None:
+    f_hg = client.get("/api/banque/facettes", params={"subject": "hg"}).json()
+    assert f_hg["levels"] == ["2nde"]
+    assert [t["theme"] for t in f_hg["themes"]] == ["hg-rome"]
+    assert [s["label"] for s in f_hg["skills"]] == ["Situer un événement"]
+
+    f_1ere = client.get("/api/banque/facettes", params={"level": "1ere"}).json()
+    assert f_1ere["subjects"] == ["automatismes"]
+    assert f_1ere["skills"] == [{"label": "Fractions", "count": 1}]
+
+
 @pytest.mark.parametrize(
     "params",
     [{"subject": "../x"}, {"theme": "a/b"}, {"limit": 0}, {"qformat": "pdf"}, {"skill": "x" * 300}],

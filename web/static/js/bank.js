@@ -82,6 +82,7 @@
     Alpine.data("bankManager", function () {
       return {
         facets: { levels: [], subjects: [], themes: [], files: [], skills: [] },
+        _lastFacetKey: "",
         fLevel: "",
         fSubject: "",
         fTheme: "",
@@ -142,9 +143,29 @@
         /* ------------------------------------------------ explorateur */
         loadFacets: function () {
           var self = this;
-          return fetchJson("/api/banque/facettes")
+          var fp = new window.URLSearchParams();
+          if (this.fLevel) {
+            fp.set("level", this.fLevel);
+          }
+          if (this.fSubject) {
+            fp.set("subject", this.fSubject);
+          }
+          if (this.fTheme) {
+            fp.set("theme", this.fTheme);
+          }
+          var qs = fp.toString();
+          return fetchJson("/api/banque/facettes" + (qs ? "?" + qs : ""))
             .then(function (data) {
               self.facets = data || self.facets;
+              if (self.fTheme && !self.facetThemes.some(function (t) { return t.theme === self.fTheme; })) {
+                self.fTheme = "";
+              }
+              if (self.fSkill && !self.facetSkills.some(function (s) { return s.label === self.fSkill; })) {
+                self.fSkill = "";
+                if (self.$refs.fSkillSelect) {
+                  self.$refs.fSkillSelect.value = "";
+                }
+              }
             })
             .catch(function (err) {
               self.searchError = err.message || "Index de la banque indisponible.";
@@ -155,9 +176,18 @@
           if (keepLimit !== true) {
             this.searchLimit = 200;
           }
-          if (this.fTheme && !this.facetThemes.some(function (t) { return t.theme === self.fTheme; })) {
-            this.fTheme = "";
+          var facetKey = this.fLevel + "|" + this.fSubject + "|" + this.fTheme;
+          if (facetKey !== this._lastFacetKey) {
+            this._lastFacetKey = facetKey;
+            return this.loadFacets().then(function () {
+              self._lastFacetKey = self.fLevel + "|" + self.fSubject + "|" + self.fTheme;
+              return self._runSearch();
+            });
           }
+          return this._runSearch();
+        },
+        _runSearch: function () {
+          var self = this;
           var skillVal = (this.$refs.fSkillSelect ? this.$refs.fSkillSelect.value : this.fSkill) || "";
           var textVal = (this.$refs.fTextInput ? this.$refs.fTextInput.value : this.fText) || "";
           this.fSkill = skillVal;
