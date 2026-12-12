@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from core import bank_levels
+from core import bank_levels, studio_db
 from core import llm_openai_compat as llm
 from core.compiler import PDFLATEX_TIMEOUT_S, extract_latex_errors, run_latex_compilation
 from core.generation import GenerationError, generate_evaluation, link_project_dirs
@@ -45,6 +45,7 @@ __all__ = [
     "active_llm_profile",
     "BANK_SOURCES",
     "AIRemoteBlockedError",
+    "asked_qids",
     "ConceptionError",
     "check_ai_request",
     "check_detailed_solution_request",
@@ -65,6 +66,7 @@ __all__ = [
     "read_preview_meta",
     "resolve_selection",
     "save_generated_question",
+    "search_questions",
 ]
 
 ANSWER_FORMATS = frozenset({"qcm", "short"})
@@ -91,8 +93,9 @@ META_FILE = "meta.json"
 MAX_QUESTIONS = 300
 MAX_ERRORS = 20
 LOG_TAIL_CHARS = 6000
-PREVIEW_TEXT_MAX = 220
+PREVIEW_TEXT_MAX = studio_db.PREVIEW_TEXT_MAX
 LOUPE_COLUMNS = 1
+SEARCH_MAX = 1000
 
 _NAME_RE = re.compile(r"^\w[\w.-]{0,99}$")
 _QID_RE = re.compile(r"^[\w.:+-]{1,120}$")
@@ -140,10 +143,28 @@ def _safe_child(parent: Path, name: str, label: str) -> Path:
 
 
 def _level_dir(base_dir: Path, level: str) -> Path:
-    path = _safe_child(_questions_root(base_dir), level, "Niveau")
-    if not path.is_dir():
-        raise ConceptionError("Niveau inconnu.")
-    return path
+    """Dossier du niveau (peut ne pas exister si le niveau n'est alimenté que par des questions
+    rangées par matière, via leur tag ``% niveaux:``)."""
+    root = _questions_root(base_dir)
+    path = _safe_child(root, level, "Niveau")
+    if path.is_dir() and not bank_levels.is_subject_root(path):
+        return path
+    if not path.exists() and level in bank_levels.subject_first_levels(root):
+        return path
+    raise ConceptionError("Niveau inconnu.")
+
+
+def _bank_index(base_dir: Path) -> studio_db.StudioDB | None:
+    """Index ``studio.db`` de la banque, rafraîchi (incrémental), ou ``None`` (lecture directe)."""
+    db = studio_db.open_db(base_dir)
+    if db is None:
+        return None
+    try:
+        db.refresh_bank(_questions_root(base_dir))
+    except Exception as exc:  # index indisponible : repli sûr sur la lecture des fichiers
+        studio_db.logger.warning("[studio.db] index de la banque indisponible : %s", exc)
+        return None
+    return db
 
 
 def _subject_dir(base_dir: Path, level: str, subject: str) -> Path:
@@ -201,15 +222,34 @@ def _sorted_dirs(parent: Path, exclude: frozenset[str] = frozenset()) -> list[st
 
 
 def list_levels(base_dir: Path) -> list[str]:
-    """Niveaux disponibles (sous-dossiers de la banque active), triés."""
-    return _sorted_dirs(_questions_root(base_dir))
+    """Niveaux disponibles, triés : dossiers de niveau de la banque active (racines « par matière »
+    exclues) + niveaux cités par les tags ``% niveaux:`` des questions rangées par matière."""
+    root = _questions_root(base_dir)
+    roots = {p.name for p in bank_levels.subject_roots(root)}
+    dirs = [name for name in _sorted_dirs(root) if name not in roots]
+    known = {bank_levels.canon_level(name) for name in dirs}
+    extra = [
+        name
+        for name in bank_levels.subject_first_levels(root)
+        if _NAME_RE.fullmatch(name) and bank_levels.canon_level(name) not in known
+    ]
+    return sorted({*dirs, *extra})
 
 
 def list_subjects(base_dir: Path, level: str) -> list[str]:
     """Matières d'un niveau, triées (``snippets`` exclu), y compris celles alimentées uniquement
-    par des questions partagées d'autres niveaux (tag ``% niveaux:``)."""
+    par des questions partagées d'autres niveaux ou rangées par matière (tag ``% niveaux:``)."""
     own = _sorted_dirs(_level_dir(base_dir, level), exclude=frozenset({SNIPPETS_DIRNAME}))
-    shared = bank_levels.shared_subjects(_questions_root(base_dir), level)
+    root = _questions_root(base_dir)
+    db = _bank_index(base_dir)
+    shared: list[str] | None = None
+    if db is not None:
+        try:
+            shared = db.shared_subjects(root, level)
+        except Exception as exc:
+            studio_db.logger.warning("[studio.db] repli sur la lecture des fichiers : %s", exc)
+    if shared is None:
+        shared = bank_levels.shared_subjects(root, level)
     return sorted({*own, *(name for name in shared if _NAME_RE.fullmatch(name))})
 
 
@@ -255,11 +295,21 @@ def list_themes(base_dir: Path, level: str, subject: str) -> list[dict[str, Any]
     """
     root = _bank_subject(base_dir, level, subject)
     counts: dict[str, int] = {}
-    for theme in bank_levels.theme_names(root, level, subject):
-        if not _NAME_RE.fullmatch(theme):
-            continue
-        items = bank_levels.theme_blocks(root, level, subject, theme)
-        counts[theme] = sum(1 for block, _home in items if _QUESTION_HEAD_RE.search(block))
+    db = _bank_index(base_dir)
+    indexed: dict[str, int] | None = None
+    if db is not None:
+        try:
+            indexed = db.theme_counts(level, subject)
+        except Exception as exc:
+            studio_db.logger.warning("[studio.db] repli sur la lecture des fichiers : %s", exc)
+    if indexed is not None:
+        counts.update((theme, n) for theme, n in indexed.items() if _NAME_RE.fullmatch(theme))
+    else:
+        for theme in bank_levels.theme_names(root, level, subject):
+            if not _NAME_RE.fullmatch(theme):
+                continue
+            items = bank_levels.theme_blocks(root, level, subject, theme)
+            counts[theme] = sum(1 for block, _home in items if _QUESTION_HEAD_RE.search(block))
     for template in _dynamic_templates(level, subject):
         counts[template.theme] = counts.get(template.theme, 0) + 1
     return [
@@ -269,37 +319,18 @@ def list_themes(base_dir: Path, level: str, subject: str) -> list[dict[str, Any]
 
 
 def _preview_text(block: str, head_end: int, fmt: str) -> str:
-    statement = _STATEMENT_END_RE.split(block[head_end:], maxsplit=1)[0]
-    return _truncate(latex_to_plain_display(resolve_qcmoucourt(statement, answer_format=fmt)))
+    return studio_db.preview_text(block, head_end, fmt)
 
 
-
-def list_questions(
-    base_dir: Path,
-    level: str,
-    subject: str,
-    theme: str,
-    answer_format: str = "qcm",
-) -> list[dict[str, Any]]:
-    """Questions d'un thème (statiques puis dynamiques 🎲) : id, aperçu, source LaTeX, compatibilité."""
-    fmt = _normalize_format(answer_format)
-    items = _theme_items(base_dir, level, subject, theme)
-    subject_dir = _questions_root(base_dir) / level / subject
-    path = subject_dir / f"{theme}.tex"
-    has_file = bool(items) or (path.resolve().is_relative_to(subject_dir.resolve()) and path.is_file())
-    templates = _dynamic_templates(level, subject, theme, fmt)
-    if not has_file and not templates and not _dynamic_templates(level, subject, theme):
-        raise ConceptionError("Thème inconnu.")
+def _static_questions_from_files(base_dir: Path, level: str, subject: str, theme: str, fmt: str) -> list[dict[str, Any]]:
+    root = _bank_subject(base_dir, level, subject)
+    _validate_name(theme, "Thème")
     questions = []
-    hdr_cache: dict[str, list[str] | None] = {}
-    qroot = _questions_root(base_dir)
-    for block, home in items:
+    for entry in bank_levels.theme_entries(root, level, subject, theme):
+        block, home = entry.block, entry.home
         match = _QUESTION_HEAD_RE.search(block)
         if not match:
             continue
-        if home not in hdr_cache:
-            hdr_cache[home] = bank_levels.file_header_levels(qroot, home, subject, theme)
-        eff_levels = bank_levels.block_levels(block) or hdr_cache[home] or []
         questions.append(
             {
                 "id": match.group(2).strip(),
@@ -311,9 +342,80 @@ def list_questions(
                 "dynamic": False,
                 # Niveau d'origine si la question est partagée depuis un autre niveau (sinon None)
                 "shared_from": home if home != level else None,
-                "levels": eff_levels,
+                "levels": bank_levels.block_levels(block) or entry.header or [],
             }
         )
+    return questions
+
+
+def _static_questions_from_index(
+    db: studio_db.StudioDB, level: str, subject: str, theme: str, fmt: str
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": entry.qid,
+            "theme": theme,
+            "preview_text": entry.preview(fmt),
+            "latex": entry.block.strip("\n"),
+            "compatible": entry.compatible(fmt),
+            "multiple": entry.multiple,
+            "dynamic": False,
+            "shared_from": entry.home if entry.home != level else None,
+            "levels": entry.levels,
+        }
+        for entry in db.theme_entries(level, subject, theme)
+        if entry.qid is not None
+    ]
+
+
+def _theme_has_source(base_dir: Path, level: str, subject: str, theme: str, db: studio_db.StudioDB | None) -> bool:
+    subject_dir = _questions_root(base_dir) / level / subject
+    path = subject_dir / f"{theme}.tex"
+    if path.resolve().is_relative_to(subject_dir.resolve()) and path.is_file():
+        return True
+    if db is not None:
+        try:
+            return bool(db.theme_entries(level, subject, theme))
+        except Exception:
+            pass
+    return bool(_theme_items(base_dir, level, subject, theme))
+
+
+def list_questions(
+    base_dir: Path,
+    level: str,
+    subject: str,
+    theme: str,
+    answer_format: str = "qcm",
+    *,
+    _db: studio_db.StudioDB | None | bool = True,
+) -> list[dict[str, Any]]:
+    """Questions d'un thème (statiques puis dynamiques 🎲) : id, aperçu, source LaTeX, compatibilité.
+
+    Les questions statiques viennent de l'index ``studio.db`` (rafraîchi si la banque a changé),
+    avec repli sur la lecture directe des fichiers. ``_db`` (interne) : index déjà rafraîchi.
+    """
+    fmt = _normalize_format(answer_format)
+    _bank_subject(base_dir, level, subject)
+    _validate_name(theme, "Thème")
+    db = _bank_index(base_dir) if _db is True else (_db or None)
+    questions: list[dict[str, Any]] | None = None
+    if db is not None:
+        try:
+            questions = _static_questions_from_index(db, level, subject, theme, fmt)
+        except Exception as exc:
+            studio_db.logger.warning("[studio.db] repli sur la lecture des fichiers : %s", exc)
+            db = None
+    if questions is None:
+        questions = _static_questions_from_files(base_dir, level, subject, theme, fmt)
+    templates = _dynamic_templates(level, subject, theme, fmt)
+    if (
+        not questions
+        and not templates
+        and not _dynamic_templates(level, subject, theme)
+        and not _theme_has_source(base_dir, level, subject, theme, db)
+    ):
+        raise ConceptionError("Thème inconnu.")
     questions.extend(_dynamic_question(template, theme) for template in templates)
     return questions
 
@@ -853,11 +955,14 @@ def pick_random_questions(
     bank_source: str = "all",
     seed: int | None = None,
     exclude_qids: set[str] | list[str] | None = None,
+    exclude_class: str | None = None,
 ) -> list[dict[str, Any]]:
     """Tire ``N`` questions compatibles (sans doublon) par thème demandé.
 
     ``bank_source`` : ``all`` (statiques + dynamiques), ``static`` ou ``dynamic``. Les questions
     tirées conservent l'ordre de la banque au sein de chaque thème, thèmes dans l'ordre demandé.
+    ``exclude_class`` : écarte aussi les questions déjà posées à cette classe (index ``studio.db``,
+    repli sur le suivi par fichiers).
     """
     fmt = _normalize_format(answer_format)
     if bank_source not in BANK_SOURCES:
@@ -868,6 +973,9 @@ def pick_random_questions(
         raise ConceptionError("Trop de thèmes demandés.")
     excluded = {str(q).strip() for q in (exclude_qids or []) if str(q).strip()}
     requests = [(_validate_name(theme, "Thème"), _draw_count(n)) for theme, n in theme_counts.items()]
+    if exclude_class:
+        excluded |= asked_qids(base_dir, _validate_name(exclude_class, "Classe"))
+    db = _bank_index(base_dir)  # un seul rafraîchissement de l'index pour tout le tirage
     rng = random.Random(seed)
     picked: list[dict[str, Any]] = []
     for theme, count in requests:
@@ -875,7 +983,7 @@ def pick_random_questions(
             continue
         pool = [
             q
-            for q in list_questions(base_dir, level, subject, theme, fmt)
+            for q in list_questions(base_dir, level, subject, theme, fmt, _db=db or False)
             if q["compatible"]
             and (bank_source == "all" or q["dynamic"] == (bank_source == "dynamic"))
             and q["id"] not in excluded
@@ -894,6 +1002,72 @@ def pick_random_questions(
     if len(picked) > MAX_QUESTIONS:
         raise ConceptionError(f"Tirage trop volumineux (maximum {MAX_QUESTIONS} questions).")
     return picked
+
+
+def asked_qids(base_dir: Path, classe: str) -> set[str]:
+    """Identifiants (bruts et normalisés A/B) déjà posés à ``classe`` (« Déjà posée »)."""
+    db = studio_db.open_db(base_dir)
+    if db is not None:
+        try:
+            db.sync_evaluations(base_dir)
+            return db.asked_qids(classe)
+        except Exception as exc:
+            studio_db.logger.warning("[studio.db] repli sur le suivi par fichiers : %s", exc)
+    from core.student_tracker import collect_class_questions_tracking
+
+    data = collect_class_questions_tracking(str(base_dir), classe)
+    return {v for q in data.get("questions", []) for v in (q["qid"], *q.get("variants", []))}
+
+
+def search_questions(
+    base_dir: Path,
+    *,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    answer_format: str | None = None,
+    text: str | None = None,
+    exclude_class: str | None = None,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Recherche multi-critères dans toute la banque (index ``studio.db``).
+
+    Critères facultatifs : niveau (origine ou tag ``% niveaux:``), matière, thème, compétence
+    (``% skill:``), difficulté (``% diff:``), format compatible, texte libre, et exclusion des
+    questions déjà posées à une classe. Lève ``ConceptionError`` si l'index est indisponible.
+    """
+    for value, label in ((level, "Niveau"), (subject, "Matière"), (theme, "Thème"), (exclude_class, "Classe")):
+        if value is not None:
+            _validate_name(value, label)
+    fmt = _normalize_format(answer_format) if answer_format else None
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= SEARCH_MAX:
+        raise ConceptionError(f"Limite invalide (1 à {SEARCH_MAX}).")
+    for value, label in ((skill, "Compétence"), (diff, "Difficulté"), (text, "Texte")):
+        if value is not None and (not isinstance(value, str) or len(value) > 200):
+            raise ConceptionError(f"{label} invalide.")
+    db = _bank_index(base_dir)
+    if db is None:
+        raise ConceptionError("Index de la banque (studio.db) indisponible.")
+    try:
+        if exclude_class:
+            db.sync_evaluations(base_dir)
+        return db.query_questions(
+            level=level,
+            subject=subject,
+            theme=theme,
+            skill=skill or None,
+            diff=diff or None,
+            answer_format=fmt,
+            text=text or None,
+            exclude_class=exclude_class,
+            limit=limit,
+        )
+    except ConceptionError:
+        raise
+    except Exception as exc:
+        raise ConceptionError(f"Recherche impossible : {exc}") from exc
 
 
 # --------------------------------------------------------------------------- générateur IA de questions

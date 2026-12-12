@@ -74,6 +74,7 @@ class TirageRequest(BaseModel):
     bank_source: Literal["all", "static", "dynamic"] = "all"
     seed: int | None = None
     exclude_qids: list[str] = Field(default_factory=list, max_length=2000)
+    exclude_class: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class AIGenerateRequest(BaseModel):
@@ -236,6 +237,39 @@ async def api_questions(
     return JSONResponse({"theme": theme, "answer_format": answer_format, "questions": questions})
 
 
+@router.get("/api/conception/recherche")
+async def api_search_questions(
+    request: Request,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    answer_format: Literal["qcm", "short"] | None = None,
+    q: str | None = None,
+    exclude_class: str | None = None,
+    limit: int = 200,
+) -> JSONResponse:
+    """Recherche multi-critères dans toute la banque (index ``studio.db``)."""
+    try:
+        questions = await run_in_threadpool(
+            svc.search_questions,
+            _base_dir(request),
+            level=level or None,
+            subject=subject or None,
+            theme=theme or None,
+            skill=skill or None,
+            diff=diff or None,
+            answer_format=answer_format,
+            text=q or None,
+            exclude_class=exclude_class or None,
+            limit=limit,
+        )
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+    return JSONResponse({"count": len(questions), "questions": questions})
+
+
 # --------------------------------------------------------------------------- aperçu PDF
 
 
@@ -378,6 +412,7 @@ async def api_random_draw(request: Request, payload: TirageRequest) -> JSONRespo
             bank_source=payload.bank_source,
             seed=payload.seed,
             exclude_qids=payload.exclude_qids,
+            exclude_class=payload.exclude_class,
         )
     except ConceptionError as exc:
         raise _bad_request(exc) from exc

@@ -10,6 +10,11 @@ scans/
 /config.json
 # Journaux de l'application
 logs/
+# Index SQLite dérivé (core/studio_db.py) : reconstructible, jamais versionné
+studio.db
+studio.db-journal
+studio.db-wal
+studio.db-shm
 # Banque de questions réelle : source unique dans l'espace de travail (<workspace>/banque,
 # dépôt Git privé). Le dépôt applicatif ne livre que demo/banque et les fixtures de tests.
 /src/questions/

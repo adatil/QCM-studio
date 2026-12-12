@@ -58,6 +58,8 @@ __all__ = [
     "portable_root",
     "questions_dir",
     "resolve_paths",
+    "STUDIO_DB_FILENAME",
+    "studio_db_path",
     "templates",
     "user_cache_dir",
     "user_config_dir",
@@ -71,6 +73,8 @@ PORTABLE_MARKER = "PORTABLE"
 # Alias historiques (AMC Studio), consultés après QCM_STUDIO_HOME.
 WORKSPACE_ENV_VARS: tuple[str, ...] = ("AMC_WORKSPACE", "AMC_STUDIO_HOME")
 CONFIG_FILENAME = "config.json"
+# Index SQLite de la banque + base d'activité (core/studio_db.py), toujours reconstructible.
+STUDIO_DB_FILENAME = "studio.db"
 
 _CODE_ROOT = Path(__file__).resolve().parent.parent
 _JOB_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -192,6 +196,11 @@ class StudioPaths:
     @property
     def config_file(self) -> Path:
         return self.config_dir / CONFIG_FILENAME
+
+    @property
+    def studio_db(self) -> Path:
+        """Index SQLite ``studio.db`` (voir :func:`studio_db_path`)."""
+        return studio_db_path(self.workspace)
 
     def build_dir(self, job: str) -> Path:
         """Dossier de compilation ``<cache_dir>/build/<job>`` (créé à la demande).
@@ -417,6 +426,22 @@ def data_dir(workspace: str | os.PathLike[str] | None = None) -> Path:
 def evaluations_dir(workspace: str | os.PathLike[str] | None = None) -> Path:
     """Dossier ``evaluations/`` (archives des évaluations) de l'espace de travail."""
     return workspace_root(workspace) / "evaluations"
+
+
+def studio_db_path(workspace: str | os.PathLike[str] | None = None) -> Path:
+    """Base SQLite ``studio.db`` (index de la banque + suivi) de l'espace de travail.
+
+    ``<workspace>/studio.db`` en règle générale. Si l'espace de travail est le dépôt applicatif
+    (mode historique), la base va dans le cache utilisateur (``<cache>/studio-<hash>.db``) afin de
+    ne jamais rien écrire dans le code. La base est un index dérivé : la supprimer est sans risque.
+    """
+    ws = workspace_root(workspace)
+    if ws == code_root():
+        import hashlib
+
+        digest = hashlib.sha1(os.fspath(ws).encode("utf-8")).hexdigest()[:12]
+        return user_cache_dir() / f"studio-{digest}.db"
+    return ws / STUDIO_DB_FILENAME
 
 
 def templates(base_dir: str | os.PathLike[str] | None = None) -> tuple[Path, Path]:

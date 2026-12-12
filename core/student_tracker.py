@@ -5,9 +5,14 @@ Moteur de suivi longitudinal des élèves par classe à travers toutes les éval
 Lit en priorité scores.json (léger, écrit par core/session_store.py), puis
 notes_pronote.csv, et n'ouvre la session complète (session.json, ou l'ancien
 correction_session.pkl en lecture seule) qu'en dernier recours.
+
+Les données passent par l'index SQLite ``studio.db`` (core/studio_db.py), synchronisé de façon
+incrémentale depuis evaluations/ : seuls les dossiers modifiés sont relus. Si l'index est
+indisponible, repli transparent sur la lecture directe des fichiers (mêmes résultats).
 """
 
 import csv
+import json
 import logging
 import os
 
@@ -141,10 +146,108 @@ def _read_eval_scores_from_session(eval_dir, students_csv):
     return records
 
 
+def _eval_records(ev):
+    """Notes par élève d'une évaluation : 1) scores.json  2) notes_pronote.csv  3) session complète."""
+    paths = ev["paths"]
+    pronote_new = paths.get("pronote_csv", "")
+    pronote_legacy = os.path.join(ev["dir"], "notes_pronote.csv")
+    csv_src = pronote_new if os.path.exists(pronote_new) else (pronote_legacy if os.path.exists(pronote_legacy) else None)
+
+    records = {}
+    if os.path.exists(scores_json_path(ev["dir"])):
+        records = _read_eval_scores_from_session(ev["dir"], paths.get("students"))
+    if not records and csv_src:
+        records = _read_eval_scores_from_pronote_csv(csv_src)
+    if not records:
+        records = _read_eval_scores_from_session(ev["dir"], paths.get("students"))
+    return records
+
+
+def _read_answer_key(ev):
+    """Contenu brut de answer_key.json (``{}`` si absent ou illisible)."""
+    ak_path = (ev.get("paths") or {}).get("answer_key", "")
+    if ak_path and os.path.exists(ak_path):
+        try:
+            with open(ak_path, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+
+class _FileSource:
+    """Lecture directe des fichiers d'evaluations/ (comportement historique, repli)."""
+
+    kind = "files"
+
+    def __init__(self, base_dir):
+        self.base_dir = base_dir
+
+    def evaluations(self):
+        return list_evaluations(self.base_dir)
+
+    def records(self, ev):
+        return _eval_records(ev)
+
+    def store(self, ev):
+        return load_scores(ev["dir"])
+
+    def answer_key(self, ev):
+        return _read_answer_key(ev)
+
+
+class _DbSource:
+    """Mêmes données servies par l'index studio.db (synchronisé à la construction)."""
+
+    kind = "studio_db"
+
+    def __init__(self, db, base_dir):
+        db.sync_evaluations(base_dir)
+        self.db = db
+
+    def evaluations(self):
+        return self.db.evaluations()
+
+    def records(self, ev):
+        return self.db.eval_records(ev["id"])
+
+    def store(self, ev):
+        return self.db.eval_store(ev["id"])
+
+    def answer_key(self, ev):
+        return self.db.eval_answer_key(ev["id"])
+
+
+def _source(base_dir):
+    """Source d'activité : index studio.db si disponible, sinon fichiers (repli sûr)."""
+    from core import studio_db
+
+    db = studio_db.open_db(base_dir)
+    if db is not None:
+        try:
+            return _DbSource(db, base_dir)
+        except Exception as exc:
+            logger.warning("[Suivi] Index studio.db indisponible, lecture directe des fichiers : %s", exc)
+    return _FileSource(base_dir)
+
+
+def _with_source(base_dir, compute):
+    """Exécute ``compute(source)`` via l'index, puis via les fichiers si l'index échoue."""
+    src = _source(base_dir)
+    if src.kind == "files":
+        return compute(src)
+    try:
+        return compute(src)
+    except Exception as exc:
+        logger.warning("[Suivi] Lecture via studio.db en échec, repli sur les fichiers : %s", exc)
+        return compute(_FileSource(base_dir))
+
+
 def list_tracked_classes(base_dir):
     """Retourne la liste triée des classes ayant au moins une évaluation."""
-    evals = list_evaluations(base_dir)
-    return sorted({e["classe"] for e in evals if e.get("classe")})
+    return _with_source(
+        base_dir, lambda src: sorted({e["classe"] for e in src.evaluations() if e.get("classe")})
+    )
 
 
 def collect_class_tracking(base_dir, classe, subject_filter=None):
@@ -158,7 +261,11 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
       - students: list[dict] (fiches élèves avec historique, moyenne /20, tendance, absences)
       - class_mean_20: float | None
     """
-    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
+    return _with_source(base_dir, lambda src: _collect_class_tracking(src, base_dir, classe, subject_filter))
+
+
+def _collect_class_tracking(src, base_dir, classe, subject_filter):
+    all_evals = [e for e in src.evaluations() if e.get("classe") == classe]
     subjects = sorted({e.get("subject", "") for e in all_evals if e.get("subject")})
 
     if subject_filter and subject_filter != "Toutes":
@@ -180,19 +287,8 @@ def collect_class_tracking(base_dir, classe, subject_filter=None):
     eval_scores_by_id = {}  # eval_id -> {sid: rec}
 
     for ev in target_evals:
-        paths = ev["paths"]
-        pronote_new = paths.get("pronote_csv", "")
-        pronote_legacy = os.path.join(ev["dir"], "notes_pronote.csv")
-        csv_src = pronote_new if os.path.exists(pronote_new) else (pronote_legacy if os.path.exists(pronote_legacy) else None)
-
-        records = {}
         # 1) scores.json (léger)  2) notes_pronote.csv  3) session complète / ancien .pkl
-        if os.path.exists(scores_json_path(ev["dir"])):
-            records = _read_eval_scores_from_session(ev["dir"], paths.get("students"))
-        if not records and csv_src:
-            records = _read_eval_scores_from_pronote_csv(csv_src)
-        if not records:
-            records = _read_eval_scores_from_session(ev["dir"], paths.get("students"))
+        records = src.records(ev)
 
         if not records:
             continue
@@ -340,13 +436,17 @@ def list_scored_evaluations(base_dir, classe, subject_filter=None):
     Retourne une liste de couples ``(evaluation, store)`` où ``store`` est le résultat de
     :func:`core.session_store.load_scores` (``all_scores`` non vide).
     """
-    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
+    return _with_source(base_dir, lambda src: _list_scored_evaluations(src, classe, subject_filter))
+
+
+def _list_scored_evaluations(src, classe, subject_filter=None):
+    all_evals = [e for e in src.evaluations() if e.get("classe") == classe]
     if subject_filter and subject_filter != "Toutes":
         all_evals = [e for e in all_evals if e.get("subject") == subject_filter]
     all_evals.sort(key=_chrono_key)
     out = []
     for ev in all_evals:
-        store = load_scores(ev["dir"])
+        store = src.store(ev)
         if store and isinstance(store.get("all_scores"), dict) and store["all_scores"]:
             out.append((ev, store))
     return out
@@ -360,11 +460,15 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None, eval_na
     ``eval_name`` : ``None`` / ``"all"`` → cumul de toutes les évaluations (historique),
     ``"latest"`` → dernière évaluation corrigée, sinon nom de dossier d'une évaluation précise.
     """
-    import json
+    return _with_source(
+        base_dir, lambda src: _collect_class_skills_tracking(src, base_dir, classe, subject_filter, eval_name)
+    )
 
+
+def _collect_class_skills_tracking(src, base_dir, classe, subject_filter, eval_name):
     from core.short_mosaic_helpers import normalize_skill_id
 
-    scored = list_scored_evaluations(base_dir, classe, subject_filter=subject_filter)
+    scored = _list_scored_evaluations(src, classe, subject_filter=subject_filter)
     available = [
         {
             "name": ev["name"],
@@ -407,14 +511,7 @@ def collect_class_skills_tracking(base_dir, classe, subject_filter=None, eval_na
         if ev_level:
             level = ev_level
 
-        ak = {}
-        ak_path = paths.get("answer_key", "")
-        if ak_path and os.path.exists(ak_path):
-            try:
-                with open(ak_path, encoding="utf-8") as f:
-                    ak = json.load(f)
-            except Exception:
-                ak = {}
+        ak = src.answer_key(ev)
 
         if paths.get("students") and os.path.exists(paths["students"]):
             for st in _load_students(paths["students"]):
@@ -536,12 +633,16 @@ def collect_class_questions_tracking(base_dir, classe, subject_filter=None):
     Inclut les évaluations générées (``answer_key.json``) et/ou corrigées (``scores.json``),
     regroupées par identifiant normalisé (variantes A/B réunies).
     """
-    import json
+    return _with_source(
+        base_dir, lambda src: _collect_class_questions_tracking(src, base_dir, classe, subject_filter)
+    )
 
+
+def _collect_class_questions_tracking(src, base_dir, classe, subject_filter):
     from core.short_mosaic_helpers import normalize_skill_id
     from core.skills import build_skill_resolver
 
-    all_evals = [e for e in list_evaluations(base_dir) if e.get("classe") == classe]
+    all_evals = [e for e in src.evaluations() if e.get("classe") == classe]
     if subject_filter and subject_filter != "Toutes":
         all_evals = [e for e in all_evals if e.get("subject") == subject_filter]
     all_evals.sort(key=_chrono_key)
@@ -578,17 +679,9 @@ def collect_class_questions_tracking(base_dir, classe, subject_filter=None):
         return entry
 
     for ev in all_evals:
-        paths = ev.get("paths") or {}
-        ak = {}
-        ak_path = paths.get("answer_key", "")
-        if ak_path and os.path.exists(ak_path):
-            try:
-                with open(ak_path, encoding="utf-8") as f:
-                    ak = json.load(f) or {}
-            except Exception:
-                ak = {}
+        ak = src.answer_key(ev) or {}
 
-        store = load_scores(ev["dir"])
+        store = src.store(ev)
         all_scores = (store or {}).get("all_scores") or {}
         has_scores = bool(all_scores)
 
