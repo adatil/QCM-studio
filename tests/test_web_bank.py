@@ -661,7 +661,7 @@ def _run_ai_job(client: TestClient, payload: dict) -> dict:
 
 def test_bank_page_has_ai_generator_with_engine_guard(client: TestClient) -> None:
     html = client.get("/banque").text
-    assert "✨ Générer IA" in html and 'x-ref="aiEngine"' in html and 'x-ref="aiTopic"' in html
+    assert "✨ Générer IA" in html and 'x-ref="aiEngine"' in html and 'x-ref="aiTopicInput"' in html
     for engine in ("auto", "ollama", "albert", "claude", "agy"):
         assert f'<option value="{engine}"' in html
     # Moteurs distants marqués pour le verrou « local uniquement » ; Ollama jamais marqué distant.

@@ -85,6 +85,68 @@
       .replace(/^-+|-+$/g, "");
   }
 
+  /*
+   * Liaison formulaire ↔ état sous @alpinejs/csp.
+   * La build CSP d'Alpine (3.14) n'évalue pas l'affectation que x-model génère (« champ = __placeholder ») :
+   * x-model y est donc à sens unique (état → DOM) et l'état ne suit jamais la saisie. Les contrôles portent
+   * à la place data-model="champ" + :value / :checked (état → DOM) ; le sens DOM → état passe par
+   * syncField (évènements input/change délégués) et par une relecture explicite du DOM (_pullFields)
+   * dans chaque point d'entrée déclenché par l'utilisateur (Rechercher, Générer, Enregistrer…).
+   * Règle : ne jamais relire le DOM juste après une modification programmatique de l'état (le DOM n'est
+   * mis à jour qu'au prochain cycle Alpine) — les appels internes utilisent les variantes « _ » sans relecture.
+   */
+  var MODEL_FIELDS = [
+    "fLevel", "fSubject", "fTheme", "fSkill", "fDiff", "fFormat", "fText", "fNoSkill",
+    "aiFormat", "aiLevelChoice", "aiLevelCustom", "aiSubjectChoice", "aiSubjectCustom",
+    "aiThemeChoice", "aiThemeCustom", "aiTopic", "aiValidate",
+    "targetRelpath", "newLevel", "newSubject", "newTheme", "qId", "metaSkill", "metaLevels", "metaDiff",
+    "qType", "stem", "rawLatex",
+  ];
+  var AI_TARGET_FIELDS = ["aiLevelChoice", "aiSubjectChoice", "aiThemeChoice"];
+
+  function modelName(el) {
+    var name = el && typeof el.getAttribute === "function" ? el.getAttribute("data-model") : null;
+    return name && MODEL_FIELDS.indexOf(name) !== -1 ? name : "";
+  }
+
+  function readControl(el) {
+    if (el.type === "checkbox") {
+      return Boolean(el.checked);
+    }
+    return el.value === undefined || el.value === null ? "" : String(el.value);
+  }
+
+  /* Options de <select> générées par x-for : « selected » calculé pour que le choix survive au re-rendu. */
+  function optionRows(values, current) {
+    return (values || []).map(function (v) {
+      return { value: v, label: v, selected: v === current };
+    });
+  }
+
+  function themeRows(themes, subject, current) {
+    var seen = {};
+    return (themes || [])
+      .filter(function (t) {
+        return !subject || t.subject === subject;
+      })
+      .filter(function (t) {
+        if (seen[t.theme]) {
+          return false;
+        }
+        seen[t.theme] = true;
+        return true;
+      })
+      .map(function (t) {
+        return {
+          key: t.subject + "/" + t.theme,
+          theme: t.theme,
+          subject: t.subject,
+          label: subject ? t.theme : t.theme + " (" + t.subject + ")",
+          selected: t.theme === current,
+        };
+      });
+  }
+
   function parseEvent(event) {
     try {
       return JSON.parse((event && event.data) || "{}");
@@ -182,8 +244,7 @@
 
         init: function () {
           this.loadAllFacets();
-          this.loadFacets();
-          this.search();
+          this._search(false);
         },
         loadAllFacets: function () {
           var self = this;
@@ -196,32 +257,39 @@
             .catch(function () {});
         },
 
+        /* ------------------------------------------------ liaison DOM → état (voir MODEL_FIELDS) */
+        _pullField: function (el) {
+          var name = modelName(el);
+          if (name) {
+            var value = readControl(el);
+            if (this[name] !== value) {
+              this[name] = value;
+            }
+          }
+          return name;
+        },
+        _pullFields: function (root) {
+          var self = this;
+          if (root && typeof root.querySelectorAll === "function") {
+            Array.prototype.forEach.call(root.querySelectorAll("[data-model]"), function (el) {
+              self._pullField(el);
+            });
+          }
+        },
+        syncField: function (event) {
+          return this._pullField(event && event.target);
+        },
+
         /* ------------------------------------------------ explorateur */
-        _syncFiltersFromDom: function () {
-          if (this.$refs.fLevelSelect) {
-            this.fLevel = this.$refs.fLevelSelect.value || "";
+        onFilterChange: function (event) {
+          /* Le champ texte a son propre @input (temporisé) : son « change » au blur ne relance rien. */
+          if (event && event.target && event.target === this.$refs.fTextInput) {
+            return;
           }
-          if (this.$refs.fSubjectSelect) {
-            this.fSubject = this.$refs.fSubjectSelect.value || "";
-          }
-          if (this.$refs.fThemeSelect) {
-            this.fTheme = this.$refs.fThemeSelect.value || "";
-          }
-          if (this.$refs.fSkillSelect) {
-            this.fSkill = this.$refs.fSkillSelect.value || "";
-          }
-          if (this.$refs.fDiffSelect) {
-            this.fDiff = this.$refs.fDiffSelect.value || "";
-          }
-          if (this.$refs.fFormatSelect) {
-            this.fFormat = this.$refs.fFormatSelect.value || "";
-          }
-          if (this.$refs.fTextInput) {
-            this.fText = this.$refs.fTextInput.value || "";
-          }
-          if (this.$refs.fNoSkillCheck) {
-            this.fNoSkill = Boolean(this.$refs.fNoSkillCheck.checked);
-          }
+          this.search();
+        },
+        onFilterInput: function () {
+          this.search();
         },
         loadFacets: function () {
           var self = this;
@@ -245,28 +313,19 @@
               if (self.fSkill && !self.facetSkills.some(function (s) { return s.label === self.fSkill; })) {
                 self.fSkill = "";
               }
-              self.$nextTick(function () {
-                if (self.$refs.fLevelSelect) {
-                  self.$refs.fLevelSelect.value = self.fLevel;
-                }
-                if (self.$refs.fSubjectSelect) {
-                  self.$refs.fSubjectSelect.value = self.fSubject;
-                }
-                if (self.$refs.fThemeSelect) {
-                  self.$refs.fThemeSelect.value = self.fTheme;
-                }
-                if (self.$refs.fSkillSelect) {
-                  self.$refs.fSkillSelect.value = self.fSkill;
-                }
-              });
+              /* Le DOM suit seul : :value sur les <select> + :selected sur les options x-for. */
             })
             .catch(function (err) {
               self.searchError = err.message || "Index de la banque indisponible.";
             });
         },
-        search: function (keepLimit) {
+        /* Point d'entrée utilisateur (Rechercher, changement de filtre) : relit le formulaire. */
+        search: function () {
+          this._pullFields(this.$refs.filters);
+          return this._search(false);
+        },
+        _search: function (keepLimit) {
           var self = this;
-          this._syncFiltersFromDom();
           if (keepLimit !== true) {
             this.searchLimit = 200;
           }
@@ -322,7 +381,7 @@
         },
         loadMore: function () {
           this.searchLimit = Math.min(1000, this.searchLimit + 200);
-          return this.search(true);
+          return this._search(true);
         },
         resetFilters: function () {
           this.fLevel = "";
@@ -333,7 +392,7 @@
           this.fFormat = "";
           this.fText = "";
           this.fNoSkill = false;
-          this.search();
+          this._search(false); /* sans relecture : le DOM n'a pas encore reçu la remise à zéro */
         },
         openFromList: function (event) {
           var el = event && event.currentTarget;
@@ -469,7 +528,12 @@
             origin: this.isNewQuestion ? "editeur" : this.qOrigin,
           };
         },
+        /* Saisie dans l'éditeur (évènement utilisateur) : relit le formulaire puis rafraîchit l'aperçu LaTeX. */
         onFormInput: function () {
+          this._pullFields(this.$refs.editorForm);
+          this._refreshPreview();
+        },
+        _refreshPreview: function () {
           if (this.mode !== "visual" || !this.editorOpen) {
             return;
           }
@@ -495,6 +559,7 @@
           if (this.mode === "raw") {
             return;
           }
+          this._pullFields(this.$refs.editorForm);
           postJson("/api/banque/convertir", this._questionPayload(true))
             .then(function (res) {
               if (res.ok) {
@@ -509,10 +574,14 @@
             });
         },
         toVisual: function () {
-          var self = this;
           if (this.mode === "visual") {
             return;
           }
+          this._pullFields(this.$refs.editorForm);
+          this._toVisual();
+        },
+        _toVisual: function () {
+          var self = this;
           if (!this.rawLatex.trim()) {
             this.mode = "visual";
             return;
@@ -529,7 +598,7 @@
                 self._fillVisual(res.visual);
                 self.rawReason = "";
                 self.mode = "visual";
-                self.onFormInput();
+                self._refreshPreview();
               } else {
                 self.rawReason = res.raw_reason || "Question complexe.";
               }
@@ -555,7 +624,7 @@
               self.$refs.stem.focus();
               self.$refs.stem.setSelectionRange(caret, caret);
             }
-            self.onFormInput();
+            self._refreshPreview();
           });
         },
         onStemKeydown: function (event) {
@@ -616,7 +685,7 @@
           var idx = indexOf(event);
           if (idx >= 0 && idx < this.choices.length) {
             this.choices.splice(idx, 1);
-            this.onFormInput();
+            this._refreshPreview();
           }
         },
         onAnswerText: function (event) {
@@ -634,7 +703,7 @@
           var idx = indexOf(event);
           if (idx >= 0 && idx < this.answers.length && this.answers.length > 1) {
             this.answers.splice(idx, 1);
-            this.onFormInput();
+            this._refreshPreview();
           }
         },
 
@@ -644,6 +713,7 @@
           if (this.busy) {
             return;
           }
+          this._pullFields(this.$refs.editorForm);
           var body = { mode: this.mode };
           if (this.isNewQuestion) {
             if (this.targetRelpath === NEW_FILE) {
@@ -686,8 +756,8 @@
               self.previewTarget = res.preview || null;
               self.warnings = res.warnings || [];
               self.saveMessage = (res.created ? "✓ Question créée dans " : "✓ Question enregistrée dans ") + res.relpath + ".";
-              self.loadFacets();
-              self.search();
+              self._lastFacetKey = "";
+              self._search(false);
             })
             .catch(function (err) {
               self.busy = false;
@@ -837,42 +907,50 @@
           if (!this.aiThemeChoice && this.fTheme) {
             this.aiThemeChoice = this.fTheme;
           }
+          this._normalizeAiTarget("");
           this.refreshAiPrivacy();
+          /* Le DOM suit seul (:value + :selected) ; on ne fait que placer le focus. */
           this.$nextTick(function () {
-            if (self.$refs.aiLevelSelect) {
-              self.$refs.aiLevelSelect.value = self.aiLevelChoice;
-            }
-            if (self.$refs.aiSubjectSelect) {
-              self.$refs.aiSubjectSelect.value = self.aiSubjectChoice;
-            }
-            if (self.$refs.aiThemeSelect) {
-              self.$refs.aiThemeSelect.value = self.aiThemeChoice;
-            }
-            if (self.$refs.aiTopic) {
-              self.$refs.aiTopic.focus();
+            if (self.$refs.aiTopicInput) {
+              self.$refs.aiTopicInput.focus();
             }
           });
         },
-        onAiTargetChange: function () {
+        /* Tout changement dans le panneau IA : synchronise le champ, puis la cohérence niveau / discipline / thème. */
+        onAiFieldChange: function (event) {
           var self = this;
-          if (this.$refs.aiLevelSelect) {
-            this.aiLevelChoice = this.$refs.aiLevelSelect.value || "";
+          var name = this.syncField(event);
+          if (AI_TARGET_FIELDS.indexOf(name) === -1) {
+            return;
           }
-          if (this.$refs.aiSubjectSelect) {
-            this.aiSubjectChoice = this.$refs.aiSubjectSelect.value || "";
+          this._normalizeAiTarget(name);
+          var customRef = { aiLevelChoice: "aiLevelCustom", aiSubjectChoice: "aiSubjectCustom", aiThemeChoice: "aiThemeCustom" }[name];
+          if (this[name] === NEW_FILE) {
+            this.$nextTick(function () {
+              var input = self.$refs[customRef];
+              if (input) {
+                input.focus();
+              }
+            });
           }
-          if (this.$refs.aiThemeSelect) {
-            this.aiThemeChoice = this.$refs.aiThemeSelect.value || "";
-          }
-          if (
-            this.aiThemeChoice &&
-            this.aiThemeChoice !== "__new__" &&
-            !this.aiThemes.some(function (t) { return t.theme === self.aiThemeChoice; })
-          ) {
-            this.aiThemeChoice = "";
-            if (this.$refs.aiThemeSelect) {
-              this.$refs.aiThemeSelect.value = "";
+        },
+        /* Thème choisi sans discipline → discipline déduite ; thème absent de la discipline choisie → remis à zéro. */
+        _normalizeAiTarget: function (changed) {
+          var self = this;
+          var theme = this.aiThemeChoice;
+          if (changed === "aiThemeChoice" && theme && theme !== NEW_FILE && !this.aiSubjectChoice) {
+            var owners = [];
+            (this.allFacets.themes || []).forEach(function (t) {
+              if (t.theme === theme && owners.indexOf(t.subject) === -1) {
+                owners.push(t.subject);
+              }
+            });
+            if (owners.length === 1) {
+              this.aiSubjectChoice = owners[0];
             }
+          }
+          if (theme && theme !== NEW_FILE && !this.aiThemes.some(function (t) { return t.theme === self.aiThemeChoice; })) {
+            this.aiThemeChoice = "";
           }
         },
         closeAi: function () {
@@ -927,26 +1005,41 @@
           if (this.aiBusy) {
             return;
           }
+          /* Source de vérité = ce que l'utilisateur voit : relecture de tout le panneau avant l'envoi. */
+          this._pullFields(this.$refs.aiPanel);
           var countRef = this.$refs.aiCount;
           var maxCount = parseInt((countRef && countRef.getAttribute("max")) || "50", 10);
           var count = parseInt((countRef && countRef.value) || "3", 10);
-          var rawTheme = this.aiThemeChoice === "__new__" ? this.aiThemeCustom : this.aiThemeChoice;
+          var rawTheme = this.aiThemeChoice === NEW_FILE ? this.aiThemeCustom : this.aiThemeChoice;
           var cleanTheme = slugTheme(rawTheme);
-          if (this.aiThemeChoice === "__new__") {
+          if (this.aiThemeChoice === NEW_FILE) {
             this.aiThemeCustom = cleanTheme;
           }
           var payload = {
             topic: String(this.aiTopic || "").trim(),
-            level: String(this.aiLevelChoice === "__new__" ? this.aiLevelCustom : this.aiLevelChoice || "").trim(),
-            subject: String(this.aiSubjectChoice === "__new__" ? this.aiSubjectCustom : this.aiSubjectChoice || "").trim(),
+            level: String((this.aiLevelChoice === NEW_FILE ? this.aiLevelCustom : this.aiLevelChoice) || "").trim(),
+            subject: String((this.aiSubjectChoice === NEW_FILE ? this.aiSubjectCustom : this.aiSubjectChoice) || "").trim(),
             theme: cleanTheme,
             count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), maxCount),
             answer_format: this.aiFormat === "short" ? "short" : "qcm",
             engine: (this.$refs.aiEngine && this.$refs.aiEngine.value) || "auto",
             validate_latex: Boolean(this.aiValidate),
           };
-          if (!payload.topic || !payload.level || !payload.subject || !payload.theme) {
-            this.aiMessage = "Renseignez le niveau, la discipline, le thème cible et le sujet / notion.";
+          var missing = [];
+          if (!payload.level) {
+            missing.push("le niveau");
+          }
+          if (!payload.subject) {
+            missing.push("la discipline");
+          }
+          if (!payload.theme) {
+            missing.push("le thème cible");
+          }
+          if (!payload.topic) {
+            missing.push("le sujet / notion");
+          }
+          if (missing.length) {
+            this.aiMessage = "Renseignez " + missing.join(", ") + ".";
             return;
           }
           this._closeAiSource();
@@ -1065,8 +1158,8 @@
         },
         _afterAiSave: function (res, label) {
           this.aiMessage = label;
-          this.loadFacets();
-          this.search();
+          this._lastFacetKey = "";
+          this._search(false);
           this.openQuestion(res.relpath, res.qid);
         },
         saveAiCard: function (event) {
@@ -1130,7 +1223,7 @@
           this.rawLatex = card.latex;
           this.latexPreview = card.latex;
           this.saveMessage = "Question générée par IA : relisez-la puis « Enregistrer dans la banque ».";
-          this.toVisual();
+          this._toVisual(); /* état fraîchement posé : pas de relecture du DOM */
         },
         openAiCard: function (event) {
           var card = this._aiCard(event);
@@ -1146,32 +1239,27 @@
         get aiSubjects() {
           return this.allFacets.subjects || [];
         },
+        get aiLevelOptions() {
+          return optionRows(this.aiLevels, this.aiLevelChoice);
+        },
+        get aiSubjectOptions() {
+          return optionRows(this.aiSubjects, this.aiSubjectChoice);
+        },
+        /* Nouvelle discipline : aucun thème existant à proposer (seulement « + Nouveau thème… »). */
         get aiThemes() {
-          var subject = this.aiSubjectChoice && this.aiSubjectChoice !== "__new__" ? this.aiSubjectChoice : "";
-          var seen = {};
-          return (this.allFacets.themes || [])
-            .filter(function (t) {
-              return !subject || t.subject === subject;
-            })
-            .filter(function (t) {
-              if (seen[t.theme]) {
-                return false;
-              }
-              seen[t.theme] = true;
-              return true;
-            })
-            .map(function (t) {
-              return { key: t.subject + "/" + t.theme, theme: t.theme, label: subject ? t.theme : t.theme + " (" + t.subject + ")" };
-            });
+          if (this.aiSubjectChoice === NEW_FILE) {
+            return [];
+          }
+          return themeRows(this.allFacets.themes, this.aiSubjectChoice, this.aiThemeChoice);
         },
         get aiLevelIsNew() {
-          return this.aiLevelChoice === "__new__";
+          return this.aiLevelChoice === NEW_FILE;
         },
         get aiSubjectIsNew() {
-          return this.aiSubjectChoice === "__new__";
+          return this.aiSubjectChoice === NEW_FILE;
         },
         get aiThemeIsNew() {
-          return this.aiThemeChoice === "__new__";
+          return this.aiThemeChoice === NEW_FILE;
         },
         get aiExpanded() {
           return this.aiOpen ? "true" : "false";
@@ -1216,23 +1304,17 @@
         get facetSubjects() {
           return this.facets.subjects || [];
         },
+        get facetLevelOptions() {
+          return optionRows(this.facetLevels, this.fLevel);
+        },
+        get facetSubjectOptions() {
+          return optionRows(this.facetSubjects, this.fSubject);
+        },
         get facetThemes() {
-          var subject = this.fSubject;
-          var seen = {};
-          return (this.facets.themes || [])
-            .filter(function (t) {
-              return !subject || t.subject === subject;
-            })
-            .filter(function (t) {
-              if (seen[t.theme]) {
-                return false;
-              }
-              seen[t.theme] = true;
-              return true;
-            })
-            .map(function (t) {
-              return { key: t.subject + "/" + t.theme, theme: t.theme, label: subject ? t.theme : t.theme + " (" + t.subject + ")" };
-            });
+          return themeRows(this.facets.themes, this.fSubject, "");
+        },
+        get facetThemeOptions() {
+          return themeRows(this.facets.themes, this.fSubject, this.fTheme);
         },
         get facetSkills() {
           return (this.facets.skills || []).map(function (s) {
@@ -1243,8 +1325,20 @@
             };
           });
         },
+        get facetSkillOptions() {
+          var current = this.fSkill;
+          return this.facetSkills.map(function (s) {
+            return { label: s.label, selectLabel: s.selectLabel, selected: s.label === current };
+          });
+        },
         get fileOptions() {
           return this.facets.files || [];
+        },
+        get fileOptionRows() {
+          var current = this.targetRelpath;
+          return this.fileOptions.map(function (f) {
+            return { relpath: f.relpath, selected: f.relpath === current };
+          });
         },
         get resultCountLabel() {
           if (this.totalResults > this.results.length) {

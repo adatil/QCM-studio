@@ -19,46 +19,46 @@
       </span>
     </div>
 
-    <form class="bank-filters" @submit.prevent="search" @change="search" @input.debounce.300ms="search">
+    <form class="bank-filters" x-ref="filters" @submit.prevent="search" @change="onFilterChange">
       <label class="field">
         <span class="field__label">Niveau</span>
-        <select class="input input--sm" x-ref="fLevelSelect" x-model="fLevel">
+        <select class="input input--sm" x-ref="fLevelSelect" data-model="fLevel" :value="fLevel">
           <option value="">Tous</option>
-          <template x-for="lv in facetLevels" :key="lv">
-            <option :value="lv" x-text="lv"></option>
+          <template x-for="op in facetLevelOptions" :key="op.value">
+            <option :value="op.value" :selected="op.selected" x-text="op.label"></option>
           </template>
         </select>
       </label>
       <label class="field">
         <span class="field__label">Discipline</span>
-        <select class="input input--sm" x-ref="fSubjectSelect" x-model="fSubject">
+        <select class="input input--sm" x-ref="fSubjectSelect" data-model="fSubject" :value="fSubject">
           <option value="">Toutes</option>
-          <template x-for="sb in facetSubjects" :key="sb">
-            <option :value="sb" x-text="sb"></option>
+          <template x-for="op in facetSubjectOptions" :key="op.value">
+            <option :value="op.value" :selected="op.selected" x-text="op.label"></option>
           </template>
         </select>
       </label>
       <label class="field">
         <span class="field__label">Thème</span>
-        <select class="input input--sm" x-ref="fThemeSelect" x-model="fTheme">
+        <select class="input input--sm" x-ref="fThemeSelect" data-model="fTheme" :value="fTheme">
           <option value="">Tous</option>
-          <template x-for="th in facetThemes" :key="th.key">
-            <option :value="th.theme" x-text="th.label"></option>
+          <template x-for="th in facetThemeOptions" :key="th.key">
+            <option :value="th.theme" :selected="th.selected" x-text="th.label"></option>
           </template>
         </select>
       </label>
       <label class="field">
         <span class="field__label">Compétence</span>
-        <select class="input input--sm" x-ref="fSkillSelect" x-model="fSkill" :disabled="fNoSkill">
+        <select class="input input--sm" x-ref="fSkillSelect" data-model="fSkill" :value="fSkill" :disabled="fNoSkill">
           <option value="">Toutes</option>
-          <template x-for="sk in facetSkills" :key="sk.label">
-            <option :value="sk.label" x-text="sk.selectLabel"></option>
+          <template x-for="sk in facetSkillOptions" :key="sk.label">
+            <option :value="sk.label" :selected="sk.selected" x-text="sk.selectLabel"></option>
           </template>
         </select>
       </label>
       <label class="field">
         <span class="field__label">Difficulté</span>
-        <select class="input input--sm" x-ref="fDiffSelect" x-model="fDiff">
+        <select class="input input--sm" x-ref="fDiffSelect" data-model="fDiff" :value="fDiff">
           <option value="">Toutes</option>
           <option value="1">1 — très facile</option>
           <option value="2">2</option>
@@ -69,7 +69,7 @@
       </label>
       <label class="field">
         <span class="field__label">Format</span>
-        <select class="input input--sm" x-ref="fFormatSelect" x-model="fFormat">
+        <select class="input input--sm" x-ref="fFormatSelect" data-model="fFormat" :value="fFormat">
           <option value="">Tous</option>
           <option value="qcm">QCM à réponse unique</option>
           <option value="questionmult">QCM à réponses multiples</option>
@@ -79,10 +79,10 @@
       <label class="field bank-filters__wide">
         <span class="field__label">Texte libre</span>
         <input type="search" class="input input--sm" maxlength="200" placeholder="mot de l'énoncé ou identifiant"
-               x-ref="fTextInput" x-model="fText">
+               x-ref="fTextInput" data-model="fText" :value="fText" @input.debounce.300ms="onFilterInput">
       </label>
       <label class="check bank-filters__wide">
-        <input type="checkbox" x-ref="fNoSkillCheck" x-model="fNoSkill">
+        <input type="checkbox" x-ref="fNoSkillCheck" data-model="fNoSkill" :checked="fNoSkill">
         <span>Sans compétence (questions à tagger)</span>
       </label>
       <div class="cluster bank-filters__wide">
@@ -116,7 +116,8 @@
 
   <div class="bank-page__main">
   <!-- Générateur IA : cartes à relire, enregistrées dans la banque active (linter + studio.db) -->
-  <section class="bank-ai card stack" aria-labelledby="bank-ai-title" x-show="aiOpen" x-cloak @keydown.escape="closeAi">
+  <section class="bank-ai card stack" aria-labelledby="bank-ai-title" x-ref="aiPanel" x-show="aiOpen" x-cloak
+           @input="syncField" @change="onAiFieldChange" @keydown.escape="closeAi">
     <div class="conception__bar">
       <h2 id="bank-ai-title" class="conception__heading">✨ Générer des questions par IA</h2>
       <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer le générateur IA" @click="closeAi">✕</button>
@@ -130,46 +131,46 @@
       </label>
       <label class="field">
         <span class="field__label">Format</span>
-        <select class="input input--sm" x-model="aiFormat">
+        <select class="input input--sm" data-model="aiFormat" :value="aiFormat">
           <option value="qcm">QCM</option>
           <option value="short">Réponses courtes</option>
         </select>
       </label>
       <label class="field">
         <span class="field__label">Niveau</span>
-        <select class="input input--sm" x-ref="aiLevelSelect" x-model="aiLevelChoice" @change="onAiTargetChange">
+        <select class="input input--sm" x-ref="aiLevelSelect" data-model="aiLevelChoice" :value="aiLevelChoice">
           <option value="">Choisir…</option>
-          <template x-for="lv in aiLevels" :key="lv">
-            <option :value="lv" x-text="lv"></option>
+          <template x-for="op in aiLevelOptions" :key="op.value">
+            <option :value="op.value" :selected="op.selected" x-text="op.label"></option>
           </template>
-          <option value="__new__">+ Nouveau niveau…</option>
+          <option value="__new__" :selected="aiLevelIsNew">+ Nouveau niveau…</option>
         </select>
         <input type="text" class="input input--sm" maxlength="40" placeholder="ex. Terminale"
-               x-show="aiLevelIsNew" x-model="aiLevelCustom" x-cloak>
+               x-ref="aiLevelCustom" x-show="aiLevelIsNew" data-model="aiLevelCustom" :value="aiLevelCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Discipline</span>
-        <select class="input input--sm" x-ref="aiSubjectSelect" x-model="aiSubjectChoice" @change="onAiTargetChange">
+        <select class="input input--sm" x-ref="aiSubjectSelect" data-model="aiSubjectChoice" :value="aiSubjectChoice">
           <option value="">Choisir…</option>
-          <template x-for="sb in aiSubjects" :key="sb">
-            <option :value="sb" x-text="sb"></option>
+          <template x-for="op in aiSubjectOptions" :key="op.value">
+            <option :value="op.value" :selected="op.selected" x-text="op.label"></option>
           </template>
-          <option value="__new__">+ Nouvelle discipline…</option>
+          <option value="__new__" :selected="aiSubjectIsNew">+ Nouvelle discipline…</option>
         </select>
         <input type="text" class="input input--sm" maxlength="60" placeholder="ex. nsi"
-               x-show="aiSubjectIsNew" x-model="aiSubjectCustom" x-cloak>
+               x-ref="aiSubjectCustom" x-show="aiSubjectIsNew" data-model="aiSubjectCustom" :value="aiSubjectCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Thème cible (fichier .tex, créé si absent)</span>
-        <select class="input input--sm" x-ref="aiThemeSelect" x-model="aiThemeChoice" @change="onAiTargetChange">
+        <select class="input input--sm" x-ref="aiThemeSelect" data-model="aiThemeChoice" :value="aiThemeChoice">
           <option value="">Choisir…</option>
           <template x-for="th in aiThemes" :key="th.key">
-            <option :value="th.theme" x-text="th.label"></option>
+            <option :value="th.theme" :selected="th.selected" x-text="th.label"></option>
           </template>
-          <option value="__new__">+ Nouveau thème…</option>
+          <option value="__new__" :selected="aiThemeIsNew">+ Nouveau thème…</option>
         </select>
         <input type="text" class="input input--sm" maxlength="100" placeholder="ex. nsi-listes"
-               x-show="aiThemeIsNew" x-model="aiThemeCustom" x-cloak>
+               x-ref="aiThemeCustom" x-show="aiThemeIsNew" data-model="aiThemeCustom" :value="aiThemeCustom" x-cloak>
       </label>
       <label class="field">
         <span class="field__label">Nombre de questions</span>
@@ -177,11 +178,11 @@
       </label>
       <label class="field bank-grid__wide">
         <span class="field__label">Sujet / notion de cours</span>
-        <textarea class="input input--sm" rows="3" maxlength="{{ ai_topic_max }}" x-ref="aiTopic" x-model="aiTopic"
+        <textarea class="input input--sm" rows="3" maxlength="{{ ai_topic_max }}" x-ref="aiTopicInput" data-model="aiTopic" :value="aiTopic"
                   placeholder="ex. parcours d'une liste avec une boucle for (indices et valeurs)"></textarea>
       </label>
       <label class="check bank-grid__wide" title="Compile chaque question dans un bac à sable pdflatex isolé avant de la proposer">
-        <input type="checkbox" x-model="aiValidate">
+        <input type="checkbox" data-model="aiValidate" :checked="aiValidate">
         <span>Valider le LaTeX de chaque question (bac à sable pdflatex)</span>
       </label>
     </div>
@@ -230,14 +231,14 @@
   </section>
 
   <!-- Colonne droite : éditeur (métadonnées + formulaire visuel / LaTeX brut) -->
-  <section class="bank-page__editor card" aria-label="Éditeur de question">
+  <section class="bank-page__editor card" aria-label="Éditeur de question" @input="syncField" @change="syncField">
     <p class="empty-state" x-show="noEditor">
       Sélectionnez une question à gauche ou cliquez sur « + Nouvelle question ». Aucune connaissance
       de LaTeX n'est nécessaire : <strong>**gras**</strong>, <em>*italique*</em>, <code>`code`</code>,
       les formules entre <code>$…$</code> et les blocs de code entre <code>```python</code> et <code>```</code> suffisent.
     </p>
 
-    <form class="stack" x-show="hasEditor" x-cloak @submit.prevent="save" @input.debounce.400ms="onFormInput" @change="onFormInput">
+    <form class="stack" x-ref="editorForm" x-show="hasEditor" x-cloak @submit.prevent="save" @input.debounce.400ms="onFormInput" @change="onFormInput">
       <div class="conception__bar">
         <h2 class="conception__heading" x-text="editorTitle"></h2>
         <div class="seg" role="tablist" aria-label="Mode d'édition">
@@ -254,29 +255,29 @@
         <div class="bank-grid" x-show="isNew">
           <label class="field bank-grid__wide">
             <span class="field__label">Fichier (thème) de la banque</span>
-            <select class="input input--sm" x-model="targetRelpath">
+            <select class="input input--sm" data-model="targetRelpath" :value="targetRelpath">
               <option value="">— Choisir un fichier —</option>
-              <template x-for="fl in fileOptions" :key="fl.relpath">
-                <option :value="fl.relpath" x-text="fl.relpath"></option>
+              <template x-for="fl in fileOptionRows" :key="fl.relpath">
+                <option :value="fl.relpath" :selected="fl.selected" x-text="fl.relpath"></option>
               </template>
-              <option value="__new__">➕ Nouveau thème…</option>
+              <option value="__new__" :selected="isNewFile">➕ Nouveau thème…</option>
             </select>
           </label>
           <label class="field" x-show="isNewFile">
             <span class="field__label">Niveau</span>
-            <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list" x-model="newLevel">
+            <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list" data-model="newLevel" :value="newLevel">
           </label>
           <label class="field" x-show="isNewFile">
             <span class="field__label">Matière</span>
-            <input type="text" class="input input--sm" maxlength="60" placeholder="ex. histoire-geo" list="bank-subject-list" x-model="newSubject">
+            <input type="text" class="input input--sm" maxlength="60" placeholder="ex. histoire-geo" list="bank-subject-list" data-model="newSubject" :value="newSubject">
           </label>
           <label class="field" x-show="isNewFile">
             <span class="field__label">Thème (nom du fichier)</span>
-            <input type="text" class="input input--sm" maxlength="99" placeholder="ex. hg-rome" x-model="newTheme">
+            <input type="text" class="input input--sm" maxlength="99" placeholder="ex. hg-rome" data-model="newTheme" :value="newTheme">
           </label>
           <label class="field">
             <span class="field__label">Identifiant (facultatif)</span>
-            <input type="text" class="input input--sm" maxlength="120" placeholder="généré si vide (tirets, pas de _)" x-model="qId">
+            <input type="text" class="input input--sm" maxlength="120" placeholder="généré si vide (tirets, pas de _)" data-model="qId" :value="qId">
           </label>
         </div>
       </fieldset>
@@ -288,15 +289,15 @@
           <label class="field bank-grid__wide">
             <span class="field__label">Compétence (% skill:)</span>
             <input type="text" class="input input--sm" maxlength="120" list="bank-skill-list"
-                   placeholder="ex. Situer un événement dans le temps" x-model="metaSkill">
+                   placeholder="ex. Situer un événement dans le temps" data-model="metaSkill" :value="metaSkill">
           </label>
           <label class="field">
             <span class="field__label">Niveaux (% niveaux:)</span>
-            <input type="text" class="input input--sm" maxlength="200" placeholder="ex. 2nde, 1ere" x-model="metaLevels">
+            <input type="text" class="input input--sm" maxlength="200" placeholder="ex. 2nde, 1ere" data-model="metaLevels" :value="metaLevels">
           </label>
           <label class="field">
             <span class="field__label">Difficulté (% diff:)</span>
-            <select class="input input--sm" x-model="metaDiff">
+            <select class="input input--sm" data-model="metaDiff" :value="metaDiff">
               <option value="">—</option>
               <option value="1">1 — très facile</option>
               <option value="2">2</option>
@@ -313,7 +314,7 @@
         <legend>Question</legend>
         <label class="field">
           <span class="field__label">Format</span>
-          <select class="input input--sm" x-model="qType">
+          <select class="input input--sm" data-model="qType" :value="qType">
             <option value="qcm">QCM — une seule bonne réponse</option>
             <option value="questionmult">QCM — plusieurs bonnes réponses (♣ ajouté automatiquement)</option>
             <option value="short">Réponse courte</option>
@@ -321,7 +322,7 @@
         </label>
         <label class="field">
           <span class="field__label">Énoncé</span>
-          <textarea class="input bank-stem" rows="8" maxlength="4000" x-model="stem" x-ref="stem" spellcheck="false"
+          <textarea class="input bank-stem" rows="8" maxlength="4000" data-model="stem" :value="stem" x-ref="stem" spellcheck="false"
                     @keydown="onStemKeydown"
                     placeholder="Texte de la question. Ligne vide = nouveau paragraphe."></textarea>
         </label>
@@ -375,7 +376,7 @@
       <!-- Mode LaTeX brut -->
       <fieldset class="bank-fieldset" x-show="isRaw">
         <legend>Bloc LaTeX</legend>
-        <textarea class="input bank-raw" rows="16" spellcheck="false" maxlength="20000" x-model="rawLatex"
+        <textarea class="input bank-raw" rows="16" spellcheck="false" maxlength="20000" data-model="rawLatex" :value="rawLatex"
                   aria-label="Bloc LaTeX de la question"></textarea>
         <p class="muted">Les métadonnées ci-dessus remplacent les tags <code>% skill:</code>, <code>% niveaux:</code> et <code>% diff:</code> du bloc.</p>
         <div class="stack" x-show="hasSnippets">
