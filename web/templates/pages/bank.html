@@ -45,8 +45,12 @@
       </label>
       <label class="field">
         <span class="field__label">Compétence</span>
-        <input type="text" class="input input--sm" list="bank-skill-list" maxlength="120"
-               placeholder="ex. Résoudre une équation" x-ref="fSkillInput" x-model="fSkill" :disabled="fNoSkill">
+        <select class="input input--sm" x-ref="fSkillSelect" x-model="fSkill" :disabled="fNoSkill">
+          <option value="">Toutes</option>
+          <template x-for="sk in facetSkills" :key="sk.label">
+            <option :value="sk.label" x-text="sk.selectLabel"></option>
+          </template>
+        </select>
       </label>
       <label class="field">
         <span class="field__label">Difficulté</span>

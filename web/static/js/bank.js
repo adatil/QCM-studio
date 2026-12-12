@@ -154,7 +154,10 @@
           if (keepLimit !== true) {
             this.searchLimit = 200;
           }
-          var skillVal = (this.$refs.fSkillInput ? this.$refs.fSkillInput.value : this.fSkill) || "";
+          if (this.fTheme && !this.facetThemes.some(function (t) { return t.theme === self.fTheme; })) {
+            this.fTheme = "";
+          }
+          var skillVal = (this.$refs.fSkillSelect ? this.$refs.fSkillSelect.value : this.fSkill) || "";
           var textVal = (this.$refs.fTextInput ? this.$refs.fTextInput.value : this.fText) || "";
           this.fSkill = skillVal;
           this.fText = textVal;
@@ -654,7 +657,11 @@
         },
         get facetSkills() {
           return (this.facets.skills || []).map(function (s) {
-            return { label: s.label, countLabel: s.count + " question(s)" };
+            return {
+              label: s.label,
+              countLabel: s.count + " question(s)",
+              selectLabel: s.label + " (" + s.count + ")",
+            };
           });
         },
         get fileOptions() {
