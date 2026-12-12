@@ -114,8 +114,8 @@
   <section class="bank-page__editor card" aria-label="Éditeur de question">
     <p class="empty-state" x-show="noEditor">
       Sélectionnez une question à gauche ou cliquez sur « + Nouvelle question ». Aucune connaissance
-      de LaTeX n'est nécessaire : <strong>**gras**</strong>, <em>*italique*</em>, <code>`code`</code>
-      et les formules entre <code>$…$</code> suffisent.
+      de LaTeX n'est nécessaire : <strong>**gras**</strong>, <em>*italique*</em>, <code>`code`</code>,
+      les formules entre <code>$…$</code> et les blocs de code entre <code>```python</code> et <code>```</code> suffisent.
     </p>
 
     <form class="stack" x-show="hasEditor" x-cloak @submit.prevent="save" @input.debounce.400ms="onFormInput" @change="onFormInput">
@@ -202,9 +202,17 @@
         </label>
         <label class="field">
           <span class="field__label">Énoncé</span>
-          <textarea class="input bank-stem" rows="5" maxlength="4000" x-model="stem"
+          <textarea class="input bank-stem" rows="8" maxlength="4000" x-model="stem" x-ref="stem" spellcheck="false"
+                    @keydown="onStemKeydown"
                     placeholder="Texte de la question. Ligne vide = nouveau paragraphe."></textarea>
         </label>
+        <div class="cluster">
+          <button type="button" class="btn btn--sm btn--ghost" @click="insertCodeBlock">+ Bloc de code Python</button>
+          <span class="muted">
+            Code entre une ligne <code>```python</code> et une ligne <code>```</code> : indentation et retours
+            à la ligne conservés (Tab = 4 espaces dans le bloc).
+          </span>
+        </div>
 
         <div class="stack" x-show="isChoiceType">
           <span class="field__label">Choix (cochez la ou les bonnes réponses)</span>
@@ -236,6 +244,12 @@
         <details class="bank-latex-preview">
           <summary>LaTeX généré</summary>
           <pre class="code-block" x-text="latexPreview"></pre>
+          <template x-for="sn in snippetRows" :key="sn.key">
+            <div class="stack">
+              <span class="field__label" x-text="sn.title"></span>
+              <pre class="code-block bank-snippet" x-text="sn.code"></pre>
+            </div>
+          </template>
         </details>
       </fieldset>
 
@@ -245,6 +259,15 @@
         <textarea class="input bank-raw" rows="16" spellcheck="false" maxlength="20000" x-model="rawLatex"
                   aria-label="Bloc LaTeX de la question"></textarea>
         <p class="muted">Les métadonnées ci-dessus remplacent les tags <code>% skill:</code>, <code>% niveaux:</code> et <code>% diff:</code> du bloc.</p>
+        <div class="stack" x-show="hasSnippets">
+          <span class="field__label">Code Python appelé par <code>\codeSNT</code> (modifiable dans l'éditeur visuel)</span>
+          <template x-for="sn in snippetRows" :key="sn.key">
+            <div class="stack">
+              <span class="muted" x-text="sn.title"></span>
+              <pre class="code-block bank-snippet" x-text="sn.code"></pre>
+            </div>
+          </template>
+        </div>
       </fieldset>
 
       <ul class="bank-errors" role="alert" x-show="hasFormErrors">

@@ -420,3 +420,108 @@ def test_service_uses_active_bank_root_only(base: Path, tmp_path: Path) -> None:
     written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.tex"))
     assert written == ["secret.tex", "ws/banque/2nde/hg/hg-rome.tex", "ws/banque/automatismes/calcul/fractions.tex"]
     assert not list((base / "banque").rglob("*.tmp"))
+
+
+# --------------------------------------------------------------------------- code Python (```python ↔ \codeSNT)
+
+PY_CODE = "def tarif(n):\n    if n <= 10:\n        return 5 * n\n    else:\n        return 4 * n + 10\n"
+NSI_TARGET = {"level": "1ere", "subject": "nsi", "theme": "nsi-code"}
+
+
+def _code_question(**kw) -> dict:
+    stem = "On considère la fonction :\n```python\n" + PY_CODE + "```\nQue renvoie `tarif(12)` ?"
+    data = _visual(id="nsi-code-01", stem=stem, skill="", levels=[])
+    data["choices"] = [{"text": "$58$", "correct": True}, {"text": "$60$", "correct": False}]
+    data.update(kw)
+    return data
+
+
+def test_visual_code_block_writes_snippet_and_reopens_with_indentation(client: TestClient, base: Path) -> None:
+    snippets = base / "banque" / "1ere" / "nsi" / "snippets"
+    conv = client.post("/api/banque/convertir", json=_code_question()).json()
+    assert conv["ok"] and conv["snippets"] == {"nsi-code-01": PY_CODE}
+    assert not (snippets / "nsi-code-01.py").exists()  # l'aperçu n'écrit rien
+
+    resp = client.post("/api/banque/question", json={"mode": "visual", "new_file": NSI_TARGET, "question": _code_question()})
+    assert resp.status_code == 200, resp.text
+    assert (snippets / "nsi-code-01.py").read_text(encoding="utf-8") == PY_CODE
+    tex = (base / "banque" / "1ere" / "nsi" / "nsi-code.tex").read_text(encoding="utf-8")
+    assert "\\codeSNT{nsi-code-01}" in tex and "return" not in tex
+
+    params = {"relpath": "1ere/nsi/nsi-code.tex", "qid": "nsi-code-01"}
+    loaded = client.get("/api/banque/question", params=params).json()
+    assert loaded["visual"] is not None, loaded["raw_reason"]
+    assert "```python\n" + PY_CODE + "```" in loaded["visual"]["stem"]
+    assert loaded["snippets"] == {"nsi-code-01": PY_CODE}
+
+    # Édition : le code modifié remplace le snippet (indentation toujours exacte)
+    new_code = PY_CODE.replace("4 * n + 10", "4 * n + 12")
+    edited = dict(loaded["visual"], stem=loaded["visual"]["stem"].replace("4 * n + 10", "4 * n + 12"))
+    body = {"mode": "visual", "relpath": "1ere/nsi/nsi-code.tex", "original_qid": "nsi-code-01", "question": edited}
+    resp = client.post("/api/banque/question", json=body)
+    assert resp.status_code == 200, resp.text
+    assert (snippets / "nsi-code-01.py").read_text(encoding="utf-8") == new_code
+
+
+def test_shared_snippet_is_never_overwritten(client: TestClient, base: Path) -> None:
+    nsi = base / "banque" / "1ere" / "nsi"
+    (nsi / "snippets" / "nsi-commun.py").write_text("x = 1\n", encoding="utf-8")
+    (nsi / "nsi-autre.tex").write_text(
+        "\\element{nsi-autre}{\n  \\begin{question}{nsi-autre-01}\n    Valeur ?\n    \\codeSNT{nsi-commun}\n"
+        "    \\begin{choices}\n      \\correctchoice{1}\n      \\wrongchoice{2}\n    \\end{choices}\n"
+        "  \\end{question}}\n",
+        encoding="utf-8",
+    )
+    question = _code_question(stem="Valeur ?\n```python nsi-commun\nx = 2\n```")
+    resp = client.post("/api/banque/question", json={"mode": "visual", "new_file": NSI_TARGET, "question": question})
+    assert resp.status_code == 400
+    assert "nsi-autre.tex" in resp.json()["detail"]["message"]
+    assert (nsi / "snippets" / "nsi-commun.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert not (nsi / "nsi-code.tex").exists()
+    # Même code que le snippet partagé : réutilisation acceptée sans réécriture
+    same = _code_question(stem="Valeur ?\n```python nsi-commun\nx = 1\n```")
+    resp = client.post("/api/banque/question", json={"mode": "visual", "new_file": NSI_TARGET, "question": same})
+    assert resp.status_code == 200, resp.text
+
+
+def test_linter_rule8_checks_code_block_before_any_write(client: TestClient, base: Path) -> None:
+    question = _code_question(stem="Que vaut `s` ?\n```python\nL = [1, 2, 3]\ns = L[0:2]\n```")
+    resp = client.post("/api/banque/question", json={"mode": "visual", "new_file": NSI_TARGET, "question": question})
+    assert resp.status_code == 400
+    errors = " ".join(resp.json()["detail"]["errors"]).lower()
+    assert "slicing" in errors or "découpage" in errors
+    assert not (base / "banque" / "1ere" / "nsi" / "snippets" / "nsi-code-01.py").exists()
+    assert not (base / "banque" / "1ere" / "nsi" / "nsi-code.tex").exists()
+
+
+def test_raw_mode_codesnt_needs_code_and_round_trips(client: TestClient, base: Path) -> None:
+    latex = (
+        "\\element{nsi-code}{\n  \\begin{question}{nsi-code-02}\n    Que renvoie l'appel ?\n"
+        "    \\codeSNT{nsi-code-02}\n    \\begin{choices}\n      \\correctchoice{58}\n      \\wrongchoice{60}\n"
+        "    \\end{choices}\n  \\end{question}}"
+    )
+    missing = client.post("/api/banque/question", json={"mode": "raw", "new_file": NSI_TARGET, "latex": latex})
+    assert missing.status_code == 400 and "introuvable" in missing.json()["detail"]["message"]
+
+    # Retour vers l'éditeur visuel : le code « en attente » est relu avec son indentation
+    pending = {"latex": latex, "theme": "nsi-code", "snippets": {"nsi-code-02": PY_CODE}}
+    analysed = client.post("/api/banque/analyser", json=pending).json()
+    assert analysed["visual"] and "        return 5 * n" in analysed["visual"]["stem"]
+
+    extra = {"nsi-code-02": PY_CODE, "inutile": "x = 1"}
+    resp = client.post("/api/banque/question", json={"mode": "raw", "new_file": NSI_TARGET, "latex": latex, "snippets": extra})
+    assert resp.status_code == 200, resp.text
+    snippets = base / "banque" / "1ere" / "nsi" / "snippets"
+    assert (snippets / "nsi-code-02.py").read_text(encoding="utf-8") == PY_CODE
+    assert not (snippets / "inutile.py").exists()  # seuls les \codeSNT du bloc sont écrits
+    # Analyse depuis le fichier de la banque (sans code en attente)
+    from_disk = {"latex": latex, "theme": "nsi-code", "relpath": "1ere/nsi/nsi-code.tex"}
+    assert client.post("/api/banque/analyser", json=from_disk).json()["visual"] is not None
+
+
+@pytest.mark.parametrize("name", ["../evil", "a_b", "a/b", ".cache"])
+def test_raw_mode_rejects_bad_snippet_names(client: TestClient, base: Path, name: str) -> None:
+    body = {"mode": "raw", "relpath": "2nde/hg/hg-rome.tex", "latex": "\\element{hg-rome}{}", "snippets": {name: "x = 1"}}
+    resp = client.post("/api/banque/question", json=body)
+    assert resp.status_code in (400, 422)
+    assert not list(base.rglob("evil*")) and not list(base.rglob("a_b*"))

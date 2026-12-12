@@ -2568,6 +2568,19 @@ th[aria-sort="descending"] .th-sort {
   font-size: var(--fs-sm, 0.875rem);
 }
 
+/* Énoncé : police à chasse fixe pour que l'indentation des blocs ```python reste lisible. */
+.bank-stem {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-sm, 0.875rem);
+  tab-size: 4;
+}
+
+.bank-snippet {
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 4;
+}
+
 .bank-latex-preview pre {
   max-height: 30vh;
   overflow: auto;

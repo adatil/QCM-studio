@@ -649,7 +649,7 @@ RÈGLES DE FORMAT STRICTES (NON NÉGOCIABLES - CONVENTIONS DU PROJET) :
      "! Paragraph ended before \\@xverbatim was complete".
      Pour afficher du code, des algorithmes ou des variables :
      * En ligne : utiliser EXCLUSIVEMENT \\texttt{{...}} (ex: \\texttt{{u = 2 * u + 1}}).
-     * En bloc : utiliser \\texttt{{...}} avec des retours à la ligne \\\\, ou l'écriture mathématique entre $ ... $ (ex: $u_{{n+1}} = 2u_n + 1$).
+     * En bloc : une ligne de code par \\texttt{{...}}, lignes séparées par \\\\ ; l'INDENTATION Python doit rester visible : chaque niveau d'indentation s'écrit \\hspace*{{2em}} en tête du \\texttt (ex: \\texttt{{for i in range(3):}}\\\\ \\texttt{{\\hspace*{{2em}}u = 2 * u + 1}}), ou l'écriture mathématique entre $ ... $ (ex: $u_{{n+1}} = 2u_n + 1$).
    - Maths : exclusivement des formules propres entre $ ... $ ou commandes amsmath.
    - Pas de préambule, pas de \\documentclass, pas de \\begin{{document}}.
 5. FIGURES TIKZ (GRAPHES DE FONCTIONS, DROITES, STATISTIQUES) :
@@ -1315,7 +1315,7 @@ FORMAT STRICT :
   \\end{{question}}}}
 2. IDs uniques {prefix}-01, {prefix}-02… sans underscore.
 3. {fmt_rule}
-4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim ou lstlisting : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne.
+4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim ou lstlisting : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne et \\hspace*{{2em}} par niveau d'indentation Python (ex: \\texttt{{\\hspace*{{2em}}return x}}).
 5. Ne JAMAIS ajouter $\\clubsuit$ manuellement.
 6. N'utilise AUCUN outil. Réponds UNIQUEMENT avec les blocs \\element{{{theme_name}}}{{...}}, sans commentaire ni markdown.
 """
@@ -1547,7 +1547,7 @@ FORMAT STRICT DES EXERCICES :
   \\end{{question}}}}
 2. IDs uniques {prefix}-01, {prefix}-02… sans underscore.
 3. {fmt_rule}
-4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim, lstlisting ni \\codeSNT : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne.
+4. Ne JAMAIS utiliser \\verb, \\lstinline, verbatim, lstlisting ni \\codeSNT : code en \\texttt{{...}} avec \\\\ pour les retours à la ligne et \\hspace*{{2em}} par niveau d'indentation Python (ex: \\texttt{{\\hspace*{{2em}}return x}}).
 5. Ne JAMAIS utiliser \\input, \\include, \\def, \\newcommand, \\usepackage ni d'image externe.
 6. Ne JAMAIS ajouter $\\clubsuit$ manuellement.
 7. N'utilise AUCUN outil. Réponds UNIQUEMENT avec l'encadré mémo éventuel puis les blocs \\element{{{theme_name}}}{{...}}, sans commentaire ni markdown.

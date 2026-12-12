@@ -12,36 +12,55 @@ Mini-balisage accepté dans l'énoncé, les choix et les réponses courtes :
 * ``*italique*`` → ``\\textit{italique}`` ;
 * ```code``` → ``\\texttt{code}`` ;
 * ``$…$`` : formule mathématique recopiée telle quelle (seul endroit où LaTeX est permis) ;
-* ligne vide dans l'énoncé → ``\\par`` (nouveau paragraphe).
+* ligne vide dans l'énoncé → ``\\par`` (nouveau paragraphe) ;
+* bloc de code Python dans l'énoncé (indentation et retours à la ligne **conservés à l'identique**) ::
+
+      ```python
+      for i in range(3):
+          print(i)
+      ```
+
+  → fichier ``snippets/<id>.py`` + ``\\codeSNT{<id>}`` (convention du projet : AMC passe tout le
+  contenu en argument de ``\\element``, où un environnement verbatim ne compile pas). Blocs
+  suivants : ``<id>-bloc2``, ``<id>-bloc3``… ; un nom explicite s'écrit ```` ```python nom ````
+  (snippet existant partagé). :meth:`Question.snippets` donne les fichiers à écrire.
 
 Tout le reste est **échappé** (``\\ { } ~ ^ & % $ # _`` et l'accent grave) : un collègue ne
 peut pas casser la compilation en tapant « 50 % » ou « a_b ».
 
 :func:`from_latex` est **strict** : la conversion n'est acceptée que si elle est sans perte
 (``from_latex(q.to_latex()) == q``). Les questions complexes (TikZ, ``\\qcmoucourt``,
-``\\codeSNT``, environnements, commentaires inconnus, options d'environnement…) lèvent
+``\\codeSNT`` en ligne ou sans contenu fourni par ``snippet_loader``, environnements,
+commentaires inconnus, options d'environnement…) lèvent
 :class:`NotSimpleQuestionError` : l'interface bascule alors en mode « LaTeX brut ».
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 __all__ = [
+    "CODE_EXTRA_CHARS",
     "ORIGIN_EDITOR",
     "QTYPES",
     "Choice",
     "NotSimpleQuestionError",
     "Question",
     "QuestionModelError",
+    "SnippetLoader",
     "escape_text",
     "from_latex",
     "markup_to_latex",
+    "referenced_snippets",
     "render_latex",
+    "split_code_blocks",
     "try_from_latex",
+    "validate_code",
     "validate_id",
+    "validate_snippet_name",
     "validate_theme",
 ]
 
@@ -54,11 +73,25 @@ MAX_CHOICES = 12
 MAX_SHORT_ANSWERS = 8
 MAX_SKILL = 120
 MAX_LEVELS = 12
+MAX_CODE_BLOCKS = 6
+MAX_SNIPPET = 20000
+# Caractères non ASCII admis dans un bloc de code : ceux que ``literate`` de ``src/preamble.tex``
+# sait composer (listings ne gère pas l'UTF-8 multi-octets → sinon la compilation casse).
+CODE_EXTRA_CHARS = frozenset("àâäçéèêëîïôöùûüÿœæÀÂÇÉÈÊËÎÏÔÙÛŒ«»°’€")
+CODE_LANGS = ("python", "py")
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,119}$")
 _THEME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,98}$")
 _LEVEL_RE = re.compile(r"^[A-Za-z0-9À-ÿ][A-Za-z0-9À-ÿ-]{0,39}$")
 _ORIGIN_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+_SNIPPET_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,119}$")
+_FENCE_OPEN_RE = re.compile(r"^[ \t]*```[ \t]*(.*?)[ \t]*$")
+_FENCE_CLOSE_RE = re.compile(r"^[ \t]*```[ \t]*$")
+# ``\codeSNT{nom}`` seul sur sa ligne (forme produite par :meth:`Question.to_latex`).
+_CODESNT_LINE_RE = re.compile(r"^[ \t]*\\codeSNT\{([^{}\n]*)\}[ \t]*$", re.MULTILINE)
+_CODESNT_ANY_RE = re.compile(r"\\codeSNT\s*\{([^{}\n]*)\}")
+
+SnippetLoader = Callable[[str], "str | None"]
 # Commandes interdites jusque dans les formules (lecture/écriture de fichiers, redéfinitions…).
 _FORBIDDEN_MATH_RE = re.compile(
     r"\\(?:input|include|includeonly|write|openout|openin|immediate|catcode|read|special|directlua"
@@ -198,6 +231,108 @@ def markup_to_latex(text: str, *, paragraphs: bool = False) -> str:
                 pieces.append(_inline(chunk))
         rendered.append("".join(pieces))
     return " \\par\n".join(rendered) if paragraphs else "".join(rendered)
+
+
+# --------------------------------------------------------------------------- blocs de code (```python)
+
+
+def validate_snippet_name(name: str) -> str:
+    """Nom de snippet (fichier ``snippets/<nom>.py``) : lettres, chiffres, tirets et points."""
+    if not isinstance(name, str) or "_" in name or ".." in name or not _SNIPPET_NAME_RE.fullmatch(name):
+        raise QuestionModelError(f"Nom de bloc de code invalide : « {name} » (lettres, chiffres et tirets).")
+    return name
+
+
+def _normalize_code(code: str) -> str:
+    """Forme canonique : fins de ligne ``\\n``, espaces de fin retirés, lignes vides aux bords ôtées.
+
+    L'indentation (espaces **et** tabulations en début de ligne) est conservée à l'identique.
+    """
+    lines = [ln.rstrip() for ln in str(code).replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def validate_code(code: str) -> str:
+    """Code d'un bloc (forme canonique) ; refuse le vide et les caractères non composables."""
+    clean = _normalize_code(code)
+    if not clean.strip():
+        raise QuestionModelError("Bloc de code vide.")
+    if len(clean) > MAX_SNIPPET:
+        raise QuestionModelError(f"Bloc de code trop long (maximum {MAX_SNIPPET} caractères).")
+    for ch in clean:
+        if ch in "\n\t" or " " <= ch <= "~" or ch in CODE_EXTRA_CHARS:
+            continue
+        raise QuestionModelError(
+            f"Caractère « {ch} » non pris en charge dans un bloc de code "
+            "(lettres accentuées françaises acceptées ; utilisez sinon une formule $…$ hors du code)."
+        )
+    return clean
+
+
+def split_code_blocks(stem: str) -> list[tuple[str, str | None, str]]:
+    """Découpe un énoncé en segments ``("text", None, texte)`` et ``("code", nom|None, code)``.
+
+    Ouverture : ligne ```` ```python ```` (ou ```` ``` ````, ```` ```py ````), éventuellement suivie
+    d'un nom de snippet explicite ; fermeture : ligne ```` ``` ```` seule. Le code est conservé
+    ligne à ligne (indentation incluse).
+    """
+    text = str(stem or "").replace("\r\n", "\n").replace("\r", "\n")
+    segments: list[tuple[str, str | None, str]] = []
+    buf: list[str] = []
+    code: list[str] | None = None
+    name: str | None = None
+    for line in text.split("\n"):
+        if code is None:
+            m = _FENCE_OPEN_RE.match(line)
+            if m is None:
+                buf.append(line)
+                continue
+            info = m.group(1).split()
+            if info and info[0].casefold() not in CODE_LANGS:
+                raise QuestionModelError(
+                    f"Langage « {info[0]} » non géré : seuls les blocs ```python sont pris en charge."
+                )
+            if len(info) > 2:
+                raise QuestionModelError("Ligne d'ouverture de bloc de code invalide (```python [nom]).")
+            name = validate_snippet_name(info[1]) if len(info) == 2 else None
+            if "\n".join(buf).strip():
+                segments.append(("text", None, "\n".join(buf).strip()))
+            buf, code = [], []
+        elif _FENCE_CLOSE_RE.match(line):
+            segments.append(("code", name, validate_code("\n".join(code))))
+            code, name = None, None
+        else:
+            code.append(line)
+    if code is not None:
+        raise QuestionModelError("Bloc de code non refermé : terminez-le par une ligne ``` seule.")
+    if "\n".join(buf).strip():
+        segments.append(("text", None, "\n".join(buf).strip()))
+    return segments
+
+
+def _join_segments(segments: list[tuple[str, str | None, str]]) -> str:
+    """Inverse canonique de :func:`split_code_blocks` (nom ``None`` → nom automatique)."""
+    parts = []
+    for kind, name, value in segments:
+        if kind == "code":
+            parts.append(f"```python{' ' + name if name else ''}\n{value}\n```")
+        else:
+            parts.append(value)
+    return "\n".join(parts)
+
+
+def referenced_snippets(latex: str) -> list[str]:
+    """Noms des ``\\codeSNT{…}`` d'un bloc LaTeX (ordre d'apparition, sans doublon)."""
+    names: list[str] = []
+    for m in _CODESNT_ANY_RE.finditer(latex or ""):
+        name = m.group(1).strip()
+        if name not in names:
+            names.append(name)
+    return names
 
 
 # --------------------------------------------------------------------------- LaTeX → mini-balisage (strict)
@@ -465,13 +600,54 @@ class Question:
 
     # ------------------------------------------------------------------ sérialisation LaTeX
 
+    def _stem_segments(self) -> list[tuple[str, str | None, str]]:
+        """Segments de l'énoncé, noms de snippets résolus (automatiques ou explicites)."""
+        segments = split_code_blocks(self.stem)
+        resolved: list[tuple[str, str | None, str]] = []
+        names: set[str] = set()
+        index = 0
+        for kind, name, value in segments:
+            if kind == "code":
+                index += 1
+                name = name or self.auto_snippet_name(index)
+                if name in names:
+                    raise QuestionModelError(f"Deux blocs de code portent le même nom : « {name} ».")
+                names.add(name)
+            resolved.append((kind, name, value))
+        if index > MAX_CODE_BLOCKS:
+            raise QuestionModelError(f"Trop de blocs de code (maximum {MAX_CODE_BLOCKS}).")
+        if index and not any(kind == "text" for kind, _n, _v in resolved):
+            raise QuestionModelError("Ajoutez une phrase d'énoncé en plus du bloc de code.")
+        return resolved
+
+    def auto_snippet_name(self, index: int) -> str:
+        """Nom automatique du ``index``-ième bloc de code (1 → ``<id>``, 2 → ``<id>-bloc2``…)."""
+        return _auto_snippet_name(self.id, index)
+
+    def snippets(self) -> dict[str, str]:
+        """``{nom: contenu du fichier snippets/<nom>.py}`` (fin de ligne finale incluse)."""
+        return {name: value + "\n" for kind, name, value in self._stem_segments() if kind == "code" and name}
+
+    def _render_stem(self) -> str:
+        pieces: list[str] = []
+        for kind, name, value in self._stem_segments():
+            if kind == "code":
+                validate_snippet_name(name or "")
+                pieces.append(f"\\codeSNT{{{name}}}")
+            else:
+                pieces.append(markup_to_latex(value, paragraphs=True))
+        return "\n".join(pieces)
+
     def _render_parts(self) -> tuple[str, list[str], list[str]]:
-        stem = markup_to_latex(self.stem, paragraphs=True)
+        stem = self._render_stem()
         choices = [
             ("\\correctchoice{" if c.correct else "\\wrongchoice{") + markup_to_latex(c.text) + "}"
             for c in self.choices
         ]
         answers = [markup_to_latex(a) for a in self.short_answers]
+        for value in (*[c.text for c in self.choices], *self.short_answers):
+            if "```" in value:
+                raise QuestionModelError("Bloc de code interdit dans un choix ou une réponse (énoncé seulement).")
         for value in (*choices, *answers):
             if "\\par" in value:
                 raise QuestionModelError("Saut de paragraphe interdit dans un choix ou une réponse.")
@@ -503,6 +679,10 @@ class Question:
             lines.append(f"{ind}\\end{{choices}}")
         lines.append(f"  \\end{{{env}}}}}")
         return "\n".join(lines)
+
+
+def _auto_snippet_name(qid: str, index: int) -> str:
+    return qid if index == 1 else f"{qid}-bloc{index}"
 
 
 def _canon(level: str) -> str:
@@ -562,7 +742,33 @@ def _strip_element(block: str) -> tuple[str | None, str]:
     return m.group(1).strip(), inner
 
 
-def _parse(block: str, theme: str | None) -> Question:
+def _stem_from_latex(stem_tex: str, qid: str, snippet_loader: SnippetLoader | None) -> str:
+    """Énoncé LaTeX → mini-balisage ; chaque ``\\codeSNT{nom}`` seul sur sa ligne → bloc ```python."""
+    segments: list[tuple[str, str | None, str]] = []
+    pos = index = 0
+    for m in _CODESNT_LINE_RE.finditer(stem_tex):
+        before = stem_tex[pos : m.start()].strip()
+        if before:
+            segments.append(("text", None, latex_to_markup(before, paragraphs=True)))
+        index += 1
+        name = m.group(1).strip()
+        try:
+            validate_snippet_name(name)
+            content = snippet_loader(name) if snippet_loader is not None else None
+            if content is None:
+                raise QuestionModelError(f"Bloc de code « {name} » : fichier snippets/{name}.py introuvable.")
+            code = validate_code(content)
+        except QuestionModelError as exc:
+            raise NotSimpleQuestionError(str(exc)) from exc
+        segments.append(("code", None if name == _auto_snippet_name(qid, index) else name, code))
+        pos = m.end()
+    rest = stem_tex[pos:].strip()
+    if rest:
+        segments.append(("text", None, latex_to_markup(rest, paragraphs=True)))
+    return _join_segments(segments)
+
+
+def _parse(block: str, theme: str | None, snippet_loader: SnippetLoader | None = None) -> Question:
     """Analyse stricte d'un bloc (sans le contrôle de fidélité aller-retour)."""
     if not isinstance(block, str) or not block.strip():
         raise NotSimpleQuestionError("Bloc LaTeX vide.")
@@ -642,7 +848,7 @@ def _parse(block: str, theme: str | None) -> Question:
     if "variants" in tags and qtype != "short":
         raise NotSimpleQuestionError("Tag « variantes » sur une question à choix.")
 
-    stem = latex_to_markup(stem_tex.strip(), paragraphs=True)
+    stem = _stem_from_latex(stem_tex.strip(), qid, snippet_loader)
     diff: int | None = None
     if "diff" in tags:
         if not re.fullmatch(r"[1-5]", tags["diff"]):
@@ -667,17 +873,18 @@ def _parse(block: str, theme: str | None) -> Question:
     return question
 
 
-def from_latex(block: str, theme: str | None = None) -> Question:
+def from_latex(block: str, theme: str | None = None, snippet_loader: SnippetLoader | None = None) -> Question:
     """Charge une question **simple** dans le modèle ; :class:`NotSimpleQuestionError` sinon.
 
     ``block`` : ``\\element{thème}{…}`` ou la question seule (``\\begin{question}…``) ;
     ``theme`` : thème imposé (nom du fichier) si le bloc n'a pas d'enveloppe ``\\element``.
     Une question écrite à la main (sans tag ``% origine:``) garde ``origin == ""``.
+    ``snippet_loader(nom)`` : contenu de ``snippets/<nom>.py`` (ou ``None``) pour les ``\\codeSNT``.
     """
-    question = _parse(block, theme)
+    question = _parse(block, theme, snippet_loader)
     # Contrôle « sans perte » : la question re-sérialisée doit se relire à l'identique.
     try:
-        again = _parse(render_latex(question), question.theme)
+        again = _parse(render_latex(question), question.theme, _snippet_map_loader(question.snippets()))
     except QuestionModelError as exc:
         raise NotSimpleQuestionError(str(exc)) from exc
     if again != question:
@@ -707,9 +914,15 @@ def render_latex(question: Question) -> str:
     return latex.replace(f"    % origine: {ORIGIN_EDITOR}\n", "", 1)
 
 
-def try_from_latex(block: str, theme: str | None = None) -> tuple[Question | None, str | None]:
+def _snippet_map_loader(snippets: dict[str, str]) -> SnippetLoader:
+    return snippets.get
+
+
+def try_from_latex(
+    block: str, theme: str | None = None, snippet_loader: SnippetLoader | None = None
+) -> tuple[Question | None, str | None]:
     """``(question, None)`` si l'éditeur visuel peut l'ouvrir, sinon ``(None, raison)``."""
     try:
-        return from_latex(block, theme), None
+        return from_latex(block, theme, snippet_loader), None
     except QuestionModelError as exc:
         return None, str(exc)

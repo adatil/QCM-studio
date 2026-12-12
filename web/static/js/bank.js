@@ -118,6 +118,7 @@
         metaDiff: "",
         rawLatex: "",
         latexPreview: "",
+        snippets: {},
         formErrors: [],
         warnings: [],
         saveMessage: "",
@@ -236,6 +237,7 @@
               self._setMeta(data.meta || {});
               self.rawLatex = data.latex || "";
               self.latexPreview = data.latex || "";
+              self.snippets = data.snippets || {};
               if (data.visual) {
                 self._fillVisual(data.visual);
                 self.mode = "visual";
@@ -273,6 +275,7 @@
           this.metaDiff = "";
           this.rawLatex = "";
           this.latexPreview = "";
+          this.snippets = {};
           this.formErrors = [];
           this.warnings = [];
           this.saveMessage = "";
@@ -356,6 +359,9 @@
           postJson("/api/banque/convertir", payload)
             .then(function (res) {
               self.latexPreview = res.ok ? res.latex : "";
+              if (res.ok) {
+                self.snippets = res.snippets || {};
+              }
               self.formErrors = res.errors || [];
             })
             .catch(function (err) {
@@ -371,6 +377,7 @@
             .then(function (res) {
               if (res.ok) {
                 self.rawLatex = res.latex;
+                self.snippets = res.snippets || {};
               }
               self.formErrors = res.errors || [];
               self.mode = "raw";
@@ -388,7 +395,13 @@
             this.mode = "visual";
             return;
           }
-          postJson("/api/banque/analyser", { latex: this.rawLatex, theme: this._targetTheme() || null })
+          var fileRel = this.relpath || (this.targetRelpath !== NEW_FILE ? this.targetRelpath : "");
+          postJson("/api/banque/analyser", {
+            latex: this.rawLatex,
+            theme: this._targetTheme() || null,
+            relpath: fileRel || null,
+            snippets: this.snippets,
+          })
             .then(function (res) {
               if (res.visual) {
                 self._fillVisual(res.visual);
@@ -402,6 +415,56 @@
             .catch(function (err) {
               self.formErrors = [err.message];
             });
+        },
+        /* Blocs de code Python dans l'énoncé (```python … ```) : indentation conservée. */
+        insertCodeBlock: function () {
+          var area = this.$refs.stem;
+          var text = this.stem || "";
+          var pos = area && typeof area.selectionStart === "number" ? area.selectionStart : text.length;
+          var before = text.slice(0, pos);
+          var after = text.slice(pos);
+          var head = before && before.slice(-1) !== "\n" ? "\n" : "";
+          var block = head + "```python\n";
+          this.stem = before + block + "\n```\n" + after;
+          var caret = before.length + block.length;
+          var self = this;
+          this.$nextTick(function () {
+            if (self.$refs.stem) {
+              self.$refs.stem.focus();
+              self.$refs.stem.setSelectionRange(caret, caret);
+            }
+            self.onFormInput();
+          });
+        },
+        onStemKeydown: function (event) {
+          if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) {
+            return;
+          }
+          var area = event.currentTarget;
+          var text = area.value;
+          var pos = area.selectionStart;
+          var fences = text.slice(0, pos).split("\n").filter(function (line) {
+            return /^[ \t]*```/.test(line);
+          }).length;
+          if (fences % 2 === 0) {
+            return; // hors d'un bloc de code : Tab garde son rôle (navigation au clavier)
+          }
+          event.preventDefault();
+          var lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+          var newText;
+          var caret;
+          if (event.shiftKey) {
+            var removable = (text.slice(lineStart).match(/^ {1,4}/) || [""])[0].length;
+            newText = text.slice(0, lineStart) + text.slice(lineStart + removable);
+            caret = Math.max(lineStart, pos - removable);
+          } else {
+            newText = text.slice(0, pos) + "    " + text.slice(area.selectionEnd);
+            caret = pos + 4;
+          }
+          this.stem = newText;
+          this.$nextTick(function () {
+            area.setSelectionRange(caret, caret);
+          });
         },
         onChoiceText: function (event) {
           var idx = indexOf(event);
@@ -482,6 +545,7 @@
               levels: splitLevels(this.metaLevels),
               diff: this.metaDiff ? parseInt(this.metaDiff, 10) : null,
             };
+            body.snippets = this.snippets;
           }
           this.busy = true;
           this.formErrors = [];
@@ -496,6 +560,7 @@
               self.qId = res.qid;
               self.rawLatex = res.latex;
               self.latexPreview = res.latex;
+              self.snippets = Object.assign({}, self.snippets, res.snippets || {});
               self.previewTarget = res.preview || null;
               self.warnings = res.warnings || [];
               self.saveMessage = (res.created ? "✓ Question créée dans " : "✓ Question enregistrée dans ") + res.relpath + ".";
@@ -757,6 +822,15 @@
         },
         get choicesFull() {
           return this.choices.length >= MAX_CHOICES;
+        },
+        get snippetRows() {
+          var snippets = this.snippets || {};
+          return Object.keys(snippets).map(function (name) {
+            return { key: "s-" + name, title: "snippets/" + name + ".py", code: snippets[name] };
+          });
+        },
+        get hasSnippets() {
+          return Object.keys(this.snippets || {}).length > 0;
         },
         get choiceRows() {
           return this.choices.map(function (c, idx) {

@@ -69,6 +69,7 @@ class SaveRequest(BaseModel):
     question: QuestionInput | None = None
     latex: str | None = Field(default=None, max_length=svc.LATEX_MAX)
     meta: MetaInput | None = None
+    snippets: dict[str, str] | None = Field(default=None, max_length=svc.MAX_PENDING_SNIPPETS)
 
 
 class AnalyseRequest(BaseModel):
@@ -76,6 +77,8 @@ class AnalyseRequest(BaseModel):
 
     latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
     theme: str | None = Field(default=None, max_length=100)
+    relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    snippets: dict[str, str] | None = Field(default=None, max_length=svc.MAX_PENDING_SNIPPETS)
 
 
 def _base_dir(request: Request) -> Path:
@@ -150,7 +153,14 @@ async def api_convert(payload: QuestionInput) -> JSONResponse:
 @router.post("/api/banque/analyser")
 async def api_analyse(request: Request, payload: AnalyseRequest) -> JSONResponse:
     """Tente d'ouvrir un bloc LaTeX dans l'éditeur visuel (aucune écriture)."""
-    data = await _call(svc.analyse_latex, payload.latex, payload.theme)
+    data = await _call(
+        svc.analyse_latex,
+        payload.latex,
+        payload.theme,
+        base_dir=_base_dir(request),
+        relpath=payload.relpath or None,
+        snippets=payload.snippets,
+    )
     return JSONResponse(data, headers=NO_STORE)
 
 
@@ -167,5 +177,6 @@ async def api_save_question(request: Request, payload: SaveRequest) -> JSONRespo
         question=payload.question.model_dump() if payload.question else None,
         latex=payload.latex,
         meta=payload.meta.model_dump() if payload.meta else None,
+        snippets=payload.snippets,
     )
     return JSONResponse(data, headers=NO_STORE)

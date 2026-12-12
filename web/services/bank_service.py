@@ -13,6 +13,11 @@ chaque écriture. Toute écriture :
 3. est atomique (fichier temporaire + ``os.replace``) et confinée à la banque (chemins relatifs
    validés, résolution vérifiée, dossiers ``snippets`` et cachés refusés).
 
+Code Python : les blocs ```` ```python ```` de l'éditeur visuel deviennent des fichiers
+``<dossier du thème>/snippets/<nom>.py`` (indentation conservée) appelés par ``\\codeSNT{nom}``.
+Ils sont écrits après validation du linter, jamais en écrasant un snippet partagé avec une autre
+question. À la lecture, ces snippets sont rechargés pour ouvrir la question en mode visuel.
+
 Les messages d'erreur sont destinés aux enseignants : jamais de journal LaTeX brut.
 """
 
@@ -31,14 +36,20 @@ from core.paths import bank_root
 from core.question_model import (
     DIFF_MAX,
     DIFF_MIN,
+    MAX_CODE_BLOCKS,
     MAX_LEVELS,
     MAX_SKILL,
+    MAX_SNIPPET,
     ORIGIN_EDITOR,
     Question,
     QuestionModelError,
+    SnippetLoader,
+    referenced_snippets,
     render_latex,
     try_from_latex,
+    validate_code,
     validate_id,
+    validate_snippet_name,
     validate_theme,
 )
 from web.services import conception_service as conception_svc
@@ -60,6 +71,9 @@ LATEX_MAX = conception_svc.AI_BLOCK_MAX
 SNIPPETS_DIRNAME = "snippets"
 
 _PART_RE = re.compile(r"^[A-Za-z0-9À-ÿ][\w.-]{0,99}$")
+# Noms de snippets historiques lus (tolérant) ; l'écriture exige validate_snippet_name (strict).
+_SNIPPET_READ_RE = re.compile(r"^[A-Za-z0-9][\w.-]{0,119}$")
+MAX_PENDING_SNIPPETS = 2 * MAX_CODE_BLOCKS
 _LEVEL_TOKEN_RE = re.compile(r"^[A-Za-z0-9À-ÿ][A-Za-z0-9À-ÿ-]{0,39}$")
 _QHEAD_RE = re.compile(r"\\begin\{(question(?:mult)?)\}\{([^{}]*)\}")
 _META_TAG_LINE_RE = re.compile(
@@ -168,6 +182,70 @@ def _preview_target(cls: dict[str, str], levels: list[str], theme: str, qid: str
     if cls["layout"] == "subject" and levels:
         return {"level": levels[0], "subject": cls["subject"], "theme": theme, "id": qid}
     return None
+
+
+# --------------------------------------------------------------------------- snippets (blocs de code Python)
+
+
+def _snippets_dir(path: Path) -> Path:
+    """Dossier ``snippets`` du thème (même convention que ``utils.linter`` : à côté du ``.tex``)."""
+    return path.parent / SNIPPETS_DIRNAME
+
+
+def _read_snippet(snip_dir: Path, name: str) -> str | None:
+    """Contenu de ``snip_dir/<name>.py`` ou ``None`` (nom douteux, absent, hors dossier, trop gros)."""
+    if not isinstance(name, str) or ".." in name or not _SNIPPET_READ_RE.fullmatch(name):
+        return None
+    target = snip_dir / f"{name}.py"
+    try:
+        if not target.is_file() or not target.resolve().is_relative_to(snip_dir.resolve()):
+            return None
+        if target.stat().st_size > 4 * MAX_SNIPPET:
+            return None
+        return target.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _snippet_loader(snip_dir: Path | None, pending: dict[str, str] | None = None) -> SnippetLoader:
+    """Snippets « en attente » (formulaire) prioritaires, puis fichiers du dossier ``snippets``."""
+    waiting = pending or {}
+
+    def load(name: str) -> str | None:
+        if name in waiting:
+            return waiting[name]
+        return _read_snippet(snip_dir, name) if snip_dir is not None else None
+
+    return load
+
+
+def _clean_snippets(snippets: Any) -> dict[str, str]:
+    """Snippets transmis par l'interface (mode brut) : noms stricts, code canonique."""
+    if not snippets:
+        return {}
+    if not isinstance(snippets, dict) or len(snippets) > MAX_PENDING_SNIPPETS:
+        raise BankError("Blocs de code invalides.")
+    clean: dict[str, str] = {}
+    for name, code in snippets.items():
+        try:
+            validate_snippet_name(name)
+            if not isinstance(code, str):
+                raise QuestionModelError("Bloc de code invalide.")
+            clean[name] = validate_code(code) + "\n"
+        except QuestionModelError as exc:
+            raise BankError(str(exc)) from exc
+    return clean
+
+
+def _snippet_users(folder: Path, name: str, *, skip: Path, skip_content: str) -> list[str]:
+    """Fichiers ``.tex`` du dossier appelant ``\\codeSNT{name}`` (``skip`` lu depuis ``skip_content``)."""
+    pattern = re.compile(r"\\codeSNT\s*\{\s*" + re.escape(name) + r"\s*\}")
+    users: list[str] = []
+    for tex in sorted(folder.glob("*.tex")):
+        text = skip_content if tex == skip else tex.read_text(encoding="utf-8", errors="replace")
+        if pattern.search(text):
+            users.append(tex.name)
+    return users
 
 
 # --------------------------------------------------------------------------- métadonnées (% skill / % niveaux / % diff)
@@ -380,7 +458,11 @@ def get_question(base_dir: Path, relpath: str, qid: str) -> dict[str, Any]:
     content = path.read_text(encoding="utf-8", errors="replace")
     start, end = _locate_block(content, cls["theme"], qid)
     latex = content[start:end]
-    model, reason = try_from_latex(latex, cls["theme"])
+    snip_dir = _snippets_dir(path)
+    model, reason = try_from_latex(latex, cls["theme"], _snippet_loader(snip_dir))
+    snippets = {
+        name: code for name in referenced_snippets(latex) if (code := _read_snippet(snip_dir, name)) is not None
+    }
     meta = _block_meta(latex)
     levels = meta["levels"] or bank_levels.header_levels(content) or []
     return {
@@ -394,6 +476,7 @@ def get_question(base_dir: Path, relpath: str, qid: str) -> dict[str, Any]:
         "latex": latex,
         "visual": model.to_dict() if model else None,
         "raw_reason": reason,
+        "snippets": snippets,
         "meta": meta,
         "preview": _preview_target(cls, levels, cls["theme"], qid),
     }
@@ -404,11 +487,11 @@ def convert_question(question: dict[str, Any]) -> dict[str, Any]:
     try:
         model = Question.from_dict(question)
     except QuestionModelError as exc:
-        return {"ok": False, "latex": "", "errors": exc.errors}
+        return {"ok": False, "latex": "", "snippets": {}, "errors": exc.errors}
     errors = model.errors() if model.origin else _errors_no_origin(model)
     if errors:
-        return {"ok": False, "latex": "", "errors": errors}
-    return {"ok": True, "latex": render_latex(model), "errors": []}
+        return {"ok": False, "latex": "", "snippets": {}, "errors": errors}
+    return {"ok": True, "latex": render_latex(model), "snippets": model.snippets(), "errors": []}
 
 
 def _errors_no_origin(model: Question) -> list[str]:
@@ -419,19 +502,40 @@ def _errors_no_origin(model: Question) -> list[str]:
         model.origin = ""
 
 
-def analyse_latex(latex: str, theme: str | None = None) -> dict[str, Any]:
-    """LaTeX → formulaire visuel si la question est simple, sinon raison du mode brut."""
+def analyse_latex(
+    latex: str,
+    theme: str | None = None,
+    *,
+    base_dir: Path | None = None,
+    relpath: str | None = None,
+    snippets: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """LaTeX → formulaire visuel si la question est simple, sinon raison du mode brut.
+
+    Les ``\\codeSNT{nom}`` sont résolus par ``snippets`` (blocs en attente du formulaire) puis par
+    le dossier ``snippets`` du fichier ``relpath`` de la banque.
+    """
     if not isinstance(latex, str) or len(latex) > LATEX_MAX:
         raise BankError("Bloc LaTeX invalide.")
-    model, reason = try_from_latex(latex, theme)
+    pending = _clean_snippets(snippets)
+    snip_dir = None
+    if base_dir is not None and relpath:
+        path, _cls = _resolve_relpath(_bank(base_dir), relpath, must_exist=False)
+        snip_dir = _snippets_dir(path)
+    model, reason = try_from_latex(latex, theme, _snippet_loader(snip_dir, pending))
     return {"visual": model.to_dict() if model else None, "raw_reason": reason}
 
 
 # --------------------------------------------------------------------------- écriture
 
 
-def _lint(content: str, bank: Path, relpath: str) -> tuple[list[str], list[str]]:
-    """``utils.linter.check_file`` sur une copie temporaire reproduisant l'arborescence."""
+def _lint(
+    content: str, bank: Path, relpath: str, snippets: dict[str, str] | None = None
+) -> tuple[list[str], list[str]]:
+    """``utils.linter.check_file`` sur une copie temporaire reproduisant l'arborescence.
+
+    ``snippets`` : blocs de code à écrire, superposés (dans la copie) aux snippets existants.
+    """
     from utils.linter import check_file
 
     with tempfile.TemporaryDirectory(prefix="qcm_bank_lint_") as tmp:
@@ -441,9 +545,18 @@ def _lint(content: str, bank: Path, relpath: str) -> tuple[list[str], list[str]]
                 (root / child.name).mkdir(exist_ok=True)  # niveaux connus (tag % niveaux:)
         target = root / relpath
         target.parent.mkdir(parents=True, exist_ok=True)
-        snippets = (bank / relpath).parent / SNIPPETS_DIRNAME
-        if snippets.is_dir() and not (target.parent / SNIPPETS_DIRNAME).exists():
-            os.symlink(snippets.resolve(), target.parent / SNIPPETS_DIRNAME, target_is_directory=True)
+        real_snippets = (bank / relpath).parent / SNIPPETS_DIRNAME
+        tmp_snippets = target.parent / SNIPPETS_DIRNAME
+        if snippets:
+            tmp_snippets.mkdir(exist_ok=True)
+            for existing in real_snippets.glob("*.py") if real_snippets.is_dir() else []:
+                if existing.is_file():
+                    os.symlink(existing.resolve(), tmp_snippets / existing.name)
+            for name, code in snippets.items():
+                (tmp_snippets / f"{name}.py").unlink(missing_ok=True)
+                (tmp_snippets / f"{name}.py").write_text(code, encoding="utf-8")
+        elif real_snippets.is_dir() and not tmp_snippets.exists():
+            os.symlink(real_snippets.resolve(), tmp_snippets, target_is_directory=True)
         target.write_text(content, encoding="utf-8")
         errors, warnings, _ids = check_file(str(target))
     prefix = str(target)
@@ -485,11 +598,13 @@ def save_question(
     question: dict[str, Any] | None = None,
     latex: str | None = None,
     meta: dict[str, Any] | None = None,
+    snippets: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Crée (``original_qid`` absent) ou modifie une question de la banque active.
 
     ``mode`` : ``visual`` (``question`` = dictionnaire du modèle) ou ``raw`` (``latex`` = bloc
-    ``\\element`` complet, ``meta`` = ``{skill, levels, diff}`` appliqués aux tags de la question).
+    ``\\element`` complet, ``meta`` = ``{skill, levels, diff}`` appliqués aux tags de la question,
+    ``snippets`` = blocs de code ``{nom: code}`` à écrire pour les ``\\codeSNT`` du bloc).
     Cible : ``relpath`` (fichier existant) ou ``new_file`` = ``{level, subject, theme}``.
     """
     if mode not in ("visual", "raw"):
@@ -528,6 +643,7 @@ def save_question(
             model.origin = ORIGIN_EDITOR
         try:
             block = render_latex(model)
+            pending = model.snippets()
         except QuestionModelError as exc:
             raise BankError(str(exc), exc.errors) from exc
     else:
@@ -537,6 +653,7 @@ def save_question(
         if meta is not None:
             skill, levels, diff = _clean_meta(meta.get("skill"), meta.get("levels"), meta.get("diff"))
             block = _apply_meta_tags(block, skill, levels, diff)
+        pending = {n: c for n, c in _clean_snippets(snippets).items() if n in referenced_snippets(block)}
     try:
         block, qid = conception_svc._validate_element_block(block, theme)
     except conception_svc.ConceptionError as exc:
@@ -556,6 +673,31 @@ def save_question(
         if owner:
             raise BankError(f"Identifiant déjà utilisé dans la banque : {qid} ({owner}).")
 
+    # -- blocs de code (snippets) : présents, et jamais un snippet partagé écrasé
+    snip_dir = _snippets_dir(path)
+    others = content[: span[0]] + content[span[1] :] if span else content
+    old_refs = set(referenced_snippets(content[span[0] : span[1]])) if span else set()
+    for name in referenced_snippets(block):
+        if name not in pending and name not in old_refs and _read_snippet(snip_dir, name) is None:
+            raise BankError(
+                f"Bloc de code introuvable : snippets/{name}.py. "
+                "Écrivez le code dans l'éditeur visuel (bloc ```python)."
+            )
+    changed: dict[str, str] = {}
+    for name, code in pending.items():
+        current = _read_snippet(snip_dir, name)
+        if current == code:
+            continue
+        if current is not None:
+            users = _snippet_users(path.parent, name, skip=path, skip_content=others)
+            if users:
+                raise BankError(
+                    f"Le bloc de code « {name} » est aussi utilisé par une autre question "
+                    f"({', '.join(users)}) : donnez-lui un autre nom (```python {qid}-code) "
+                    "ou modifiez-le en LaTeX brut."
+                )
+        changed[name] = code
+
     # -- nouveau contenu du fichier
     if span is not None:
         new_content = content[: span[0]] + block + content[span[1] :]
@@ -565,12 +707,14 @@ def save_question(
         title = theme.replace("-", " ").strip().capitalize()
         new_content = f"% Banque de questions — {title}\n\n{block}\n"
 
-    errors, warnings = _lint(new_content, bank, rel)
+    errors, warnings = _lint(new_content, bank, rel, changed)
     if errors:
         old_errors = set(_lint(content, bank, rel)[0]) if content.strip() else set()
         fresh = [e for e in errors if e not in old_errors]
         if fresh:
             raise BankError("Validation refusée par le linter.", fresh)
+    for name, code in changed.items():
+        _atomic_write(snip_dir / f"{name}.py", code)
     _atomic_write(path, new_content)
     _index(base_dir)  # rafraîchit studio.db immédiatement (repli silencieux si désactivé)
 
@@ -584,6 +728,7 @@ def save_question(
         "qid": qid,
         "theme": theme,
         "latex": block,
+        "snippets": pending,
         "warnings": warnings,
         "preview": _preview_target(cls, levels, theme, qid),
     }
