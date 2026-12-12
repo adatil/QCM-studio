@@ -71,6 +71,11 @@
         </button>
         <button type="button" class="btn btn--sm" @click="openAi">✨ Générer IA</button>
       </div>
+      <label class="check" x-show="hasAskedInfo" x-cloak
+             title="Masque les questions déjà posées à la classe sélectionnée et les exclut du tirage aléatoire">
+        <input type="checkbox" x-ref="hideAskedCheck" @change="onHideAskedChange">
+        <span>Masquer déjà posées (<span class="num" x-text="askedCount">0</span>)</span>
+      </label>
       <p class="muted preview-status" x-show="drawMessage" x-text="drawMessage"></p>
     </div>
 
@@ -135,7 +140,7 @@
       <div class="gen-panel__grid">
         <label class="field">
           <span class="field__label">Classe</span>
-          <select class="input input--sm" x-ref="genClass">
+          <select class="input input--sm" x-ref="genClass" @change="onGenClassChange">
             {% for cl in classes %}
             <option value="{{ cl }}">{{ cl }}</option>
             {% else %}

@@ -805,6 +805,7 @@ def pick_random_questions(
     answer_format: str = "qcm",
     bank_source: str = "all",
     seed: int | None = None,
+    exclude_qids: set[str] | list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Tire ``N`` questions compatibles (sans doublon) par thème demandé.
 
@@ -818,6 +819,7 @@ def pick_random_questions(
         raise ConceptionError("Choisissez au moins un thème pour le tirage.")
     if len(theme_counts) > MAX_DRAW_THEMES:
         raise ConceptionError("Trop de thèmes demandés.")
+    excluded = {str(q).strip() for q in (exclude_qids or []) if str(q).strip()}
     requests = [(_validate_name(theme, "Thème"), _draw_count(n)) for theme, n in theme_counts.items()]
     rng = random.Random(seed)
     picked: list[dict[str, Any]] = []
@@ -827,7 +829,9 @@ def pick_random_questions(
         pool = [
             q
             for q in list_questions(base_dir, level, subject, theme, fmt)
-            if q["compatible"] and (bank_source == "all" or q["dynamic"] == (bank_source == "dynamic"))
+            if q["compatible"]
+            and (bank_source == "all" or q["dynamic"] == (bank_source == "dynamic"))
+            and q["id"] not in excluded
         ]
         for index in sorted(rng.sample(range(len(pool)), min(count, len(pool)))):
             q = pool[index]

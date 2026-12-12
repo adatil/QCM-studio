@@ -669,6 +669,22 @@
   opacity: 0.55;
 }
 
+.question-item--asked {
+  opacity: 0.72;
+}
+
+.question-item--hidden {
+  display: none;
+}
+
+.question-item__asked {
+  margin-left: var(--space-2);
+  font-weight: var(--fw-medium);
+  color: var(--partial);
+  background: var(--partial-soft);
+  border-color: transparent;
+}
+
 .question-item__check {
   margin-top: 4px;
 }

@@ -73,6 +73,7 @@ class TirageRequest(BaseModel):
     answer_format: Literal["qcm", "short"] = "qcm"
     bank_source: Literal["all", "static", "dynamic"] = "all"
     seed: int | None = None
+    exclude_qids: list[str] = Field(default_factory=list, max_length=2000)
 
 
 class AIGenerateRequest(BaseModel):
@@ -376,6 +377,7 @@ async def api_random_draw(request: Request, payload: TirageRequest) -> JSONRespo
             answer_format=payload.answer_format,
             bank_source=payload.bank_source,
             seed=payload.seed,
+            exclude_qids=payload.exclude_qids,
         )
     except ConceptionError as exc:
         raise _bad_request(exc) from exc

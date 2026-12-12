@@ -1215,3 +1215,21 @@ def test_conception_page_has_draw_and_ai_controls(client):
     assert "<style" not in html and "style=" not in html
     assert html.count("<script") == html.count("<script src=")
     assert "onclick" not in html.lower()
+    assert 'x-ref="hideAskedCheck"' in html
+
+
+def test_api_tirage_excludes_asked_qids(client, bank):
+    resp = client.post(
+        "/api/conception/tirage",
+        json={
+            "level": "1ere",
+            "subject": "nsi",
+            "theme_counts": {"nsi-listes": 5},
+            "answer_format": "qcm",
+            "exclude_qids": ["nsi-listes-01"],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    ids = [q["id"] for q in resp.json()["questions"]]
+    assert "nsi-listes-01" not in ids
+    assert "nsi-listes-02" in ids

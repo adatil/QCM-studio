@@ -574,6 +574,9 @@
         detHasPdf: false,
         detHasTex: false,
         twoVerEnabled: false,
+        askedByQid: {},
+        askedCount: 0,
+        hideAsked: false,
 
         init: function () {
           var self = this;
@@ -582,9 +585,59 @@
           });
           this.$nextTick(function () {
             self.detailedLoad();
+            self.loadAskedForClass();
           });
         },
         noop: function () {},
+        get hasAskedInfo() {
+          return this.askedCount > 0;
+        },
+        onGenClassChange: function () {
+          this.loadAskedForClass();
+        },
+        onHideAskedChange: function () {
+          this.hideAsked = this._checked("hideAskedCheck");
+          this.syncChecks();
+        },
+        loadAskedForClass: function () {
+          var self = this;
+          var classe = (this.$refs.genClass && this.$refs.genClass.value) || "";
+          if (!classe) {
+            this.askedByQid = {};
+            this.askedCount = 0;
+            this.syncChecks();
+            return;
+          }
+          window
+            .fetch("/api/suivi/classes/" + encodeURIComponent(classe) + "/questions", {
+              credentials: "same-origin",
+              headers: { Accept: "application/json" },
+            })
+            .then(function (resp) {
+              if (!resp.ok) {
+                return { questions: [] };
+              }
+              return resp.json();
+            })
+            .then(function (data) {
+              var map = {};
+              var list = (data && data.questions) || [];
+              list.forEach(function (q) {
+                map[q.qid] = q;
+                (q.variants || []).forEach(function (v) {
+                  map[v] = q;
+                });
+              });
+              self.askedByQid = map;
+              self.askedCount = list.length;
+              self.syncChecks();
+            })
+            .catch(function () {
+              self.askedByQid = {};
+              self.askedCount = 0;
+              self.syncChecks();
+            });
+        },
 
         /* ------------------------------------------------ panier */
         get basketCount() {
@@ -668,10 +721,36 @@
           Array.prototype.forEach.call(rows, function (row) {
             var box = row.querySelector(".question-item__check");
             var key = row.getAttribute("data-key");
+            var qid = row.getAttribute("data-qid") || "";
             if (box) {
               box.checked = self._indexOf(key) >= 0;
             }
             row.classList.toggle("question-item--active", key === self.activeKey);
+            var info = self.askedByQid[qid] || null;
+            row.classList.toggle("question-item--asked", Boolean(info));
+            row.classList.toggle("question-item--hidden", Boolean(info && self.hideAsked));
+            var idEl = row.querySelector(".question-item__id");
+            if (idEl) {
+              var badge = idEl.querySelector(".question-item__asked");
+              if (info) {
+                if (!badge) {
+                  badge = document.createElement("span");
+                  badge.className = "badge question-item__asked";
+                  idEl.appendChild(badge);
+                }
+                var datePart = info.last_date ? " (" + info.last_date.slice(5) + ")" : "";
+                badge.textContent = "Posée " + (info.eval_count || 1) + "×" + datePart;
+                var lines = (info.evaluations || []).map(function (ev) {
+                  return "• " + (ev.date ? ev.date + " · " : "") + ev.name;
+                });
+                if (info.rate !== null && info.rate !== undefined) {
+                  lines.push("Réussite : " + Math.round(info.rate) + " %");
+                }
+                badge.title = "Déjà posée à cette classe :\n" + lines.join("\n");
+              } else if (badge) {
+                badge.remove();
+              }
+            }
           });
         },
         onListClick: function (event) {
@@ -1389,6 +1468,7 @@
             theme_counts: themeCounts,
             answer_format: this._formValue("answer_format", "qcm"),
             bank_source: (this.$refs.drawSource && this.$refs.drawSource.value) || "all",
+            exclude_qids: this.hideAsked ? Object.keys(this.askedByQid) : [],
           };
           this.drawBusy = true;
           this.drawMessage = "Tirage en cours…";
