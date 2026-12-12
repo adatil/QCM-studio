@@ -18,7 +18,7 @@
     <form class="bank-filters" @submit.prevent="search" @change="search" @input.debounce.300ms="search">
       <label class="field">
         <span class="field__label">Niveau</span>
-        <select class="input input--sm" x-model="fLevel">
+        <select class="input input--sm" x-ref="fLevelSelect" x-model="fLevel">
           <option value="">Tous</option>
           <template x-for="lv in facetLevels" :key="lv">
             <option :value="lv" x-text="lv"></option>
@@ -27,7 +27,7 @@
       </label>
       <label class="field">
         <span class="field__label">Discipline</span>
-        <select class="input input--sm" x-model="fSubject">
+        <select class="input input--sm" x-ref="fSubjectSelect" x-model="fSubject">
           <option value="">Toutes</option>
           <template x-for="sb in facetSubjects" :key="sb">
             <option :value="sb" x-text="sb"></option>
@@ -36,7 +36,7 @@
       </label>
       <label class="field">
         <span class="field__label">Thème</span>
-        <select class="input input--sm" x-model="fTheme">
+        <select class="input input--sm" x-ref="fThemeSelect" x-model="fTheme">
           <option value="">Tous</option>
           <template x-for="th in facetThemes" :key="th.key">
             <option :value="th.theme" x-text="th.label"></option>
@@ -54,7 +54,7 @@
       </label>
       <label class="field">
         <span class="field__label">Difficulté</span>
-        <select class="input input--sm" x-model="fDiff">
+        <select class="input input--sm" x-ref="fDiffSelect" x-model="fDiff">
           <option value="">Toutes</option>
           <option value="1">1 — très facile</option>
           <option value="2">2</option>
@@ -65,7 +65,7 @@
       </label>
       <label class="field">
         <span class="field__label">Format</span>
-        <select class="input input--sm" x-model="fFormat">
+        <select class="input input--sm" x-ref="fFormatSelect" x-model="fFormat">
           <option value="">Tous</option>
           <option value="qcm">QCM à réponse unique</option>
           <option value="questionmult">QCM à réponses multiples</option>
@@ -78,7 +78,7 @@
                x-ref="fTextInput" x-model="fText">
       </label>
       <label class="check bank-filters__wide">
-        <input type="checkbox" x-model="fNoSkill">
+        <input type="checkbox" x-ref="fNoSkillCheck" x-model="fNoSkill">
         <span>Sans compétence (questions à tagger)</span>
       </label>
       <div class="cluster bank-filters__wide">

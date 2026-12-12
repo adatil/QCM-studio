@@ -2559,17 +2559,22 @@ th[aria-sort="descending"] .th-sort {
 .bank-stem,
 .bank-raw {
   width: 100%;
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.45;
   resize: vertical;
   font-family: inherit;
 }
 
 .bank-raw {
+  min-height: 16rem;
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-sm, 0.875rem);
 }
 
 /* Énoncé : police à chasse fixe pour que l'indentation des blocs ```python reste lisible. */
 .bank-stem {
+  min-height: 7rem;
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-sm, 0.875rem);
   tab-size: 4;

@@ -141,6 +141,32 @@
         },
 
         /* ------------------------------------------------ explorateur */
+        _syncFiltersFromDom: function () {
+          if (this.$refs.fLevelSelect) {
+            this.fLevel = this.$refs.fLevelSelect.value || "";
+          }
+          if (this.$refs.fSubjectSelect) {
+            this.fSubject = this.$refs.fSubjectSelect.value || "";
+          }
+          if (this.$refs.fThemeSelect) {
+            this.fTheme = this.$refs.fThemeSelect.value || "";
+          }
+          if (this.$refs.fSkillSelect) {
+            this.fSkill = this.$refs.fSkillSelect.value || "";
+          }
+          if (this.$refs.fDiffSelect) {
+            this.fDiff = this.$refs.fDiffSelect.value || "";
+          }
+          if (this.$refs.fFormatSelect) {
+            this.fFormat = this.$refs.fFormatSelect.value || "";
+          }
+          if (this.$refs.fTextInput) {
+            this.fText = this.$refs.fTextInput.value || "";
+          }
+          if (this.$refs.fNoSkillCheck) {
+            this.fNoSkill = Boolean(this.$refs.fNoSkillCheck.checked);
+          }
+        },
         loadFacets: function () {
           var self = this;
           var fp = new window.URLSearchParams();
@@ -162,10 +188,21 @@
               }
               if (self.fSkill && !self.facetSkills.some(function (s) { return s.label === self.fSkill; })) {
                 self.fSkill = "";
-                if (self.$refs.fSkillSelect) {
-                  self.$refs.fSkillSelect.value = "";
-                }
               }
+              self.$nextTick(function () {
+                if (self.$refs.fLevelSelect) {
+                  self.$refs.fLevelSelect.value = self.fLevel;
+                }
+                if (self.$refs.fSubjectSelect) {
+                  self.$refs.fSubjectSelect.value = self.fSubject;
+                }
+                if (self.$refs.fThemeSelect) {
+                  self.$refs.fThemeSelect.value = self.fTheme;
+                }
+                if (self.$refs.fSkillSelect) {
+                  self.$refs.fSkillSelect.value = self.fSkill;
+                }
+              });
             })
             .catch(function (err) {
               self.searchError = err.message || "Index de la banque indisponible.";
@@ -173,6 +210,7 @@
         },
         search: function (keepLimit) {
           var self = this;
+          this._syncFiltersFromDom();
           if (keepLimit !== true) {
             this.searchLimit = 200;
           }
@@ -188,10 +226,8 @@
         },
         _runSearch: function () {
           var self = this;
-          var skillVal = (this.$refs.fSkillSelect ? this.$refs.fSkillSelect.value : this.fSkill) || "";
-          var textVal = (this.$refs.fTextInput ? this.$refs.fTextInput.value : this.fText) || "";
-          this.fSkill = skillVal;
-          this.fText = textVal;
+          var skillVal = this.fSkill || "";
+          var textVal = this.fText || "";
           var params = new window.URLSearchParams();
           var pairs = [
             ["level", this.fLevel],
