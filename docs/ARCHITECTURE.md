@@ -1,6 +1,6 @@
 # Architecture technique de QCM Studio
 
-Document destiné aux contributeurs. Pour l'utilisation, voir [`MANUEL.md`](../MANUEL.md) ; pour les règles de contribution, [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+Document destiné aux contributeurs. Pour l'utilisation, voir [`MANUEL.md`](../MANUEL.md) ; pour les règles de contribution, [`CONTRIBUTING.md`](../CONTRIBUTING.md) ; pour l'index SQLite `studio.db`, [`STUDIO_DB.md`](STUDIO_DB.md).
 
 ---
 
@@ -29,6 +29,7 @@ Document destiné aux contributeurs. Pour l'utilisation, voir [`MANUEL.md`](../M
          │
          ▼
  Espace de travail (données) : banque/, data/, evaluations/, scans/, exports/, logs/
+                               + studio.db (index SQLite dérivé, reconstructible)
 ```
 
 Principes :
@@ -128,6 +129,8 @@ Chaque écran suit le schéma **router → service → core** :
 
 | Module | Rôle |
 |---|---|
+| `bank_levels.py` | Banque multi-niveaux (tag `% niveaux:`) et double organisation *par niveau* / *par matière-domaine* (`classify_bank_file`, `theme_entries`). |
+| `studio_db.py` | Index SQLite `studio.db` (banque + activité/suivi), synchronisé de façon incrémentale depuis les `.tex` et `evaluations/`, repli fichiers automatique, désactivable par `QCM_STUDIO_DB=0` — voir [`STUDIO_DB.md`](STUDIO_DB.md). |
 | `latex_engine.py` | Extraction des blocs `\element`, compatibilité QCM / réponses courtes (`is_question_compatible`, `resolve_qcmoucourt`), métadonnées, assemblage du document monolithique (`build_monolithic_latex`), réécriture absolue de `\snippetpath`, échappement LaTeX. |
 | `generators/` | Registre `REGISTRY` de `QuestionTemplate` (`base.py`) ; un module par thème d'automatismes ; `math_utils.py` pour le formatage à la française. |
 | `compiler.py` | Exécution de `pdflatex` (`-no-shell-escape`, timeout), recherche de TinyTeX/`pdflatex` système (`prefer_system_latex`), extraction des erreurs. |
@@ -153,7 +156,7 @@ Chaque écran suit le schéma **router → service → core** :
 
 ### 4.4 Suivi et classes
 
-`classes.py` et `roster.py` (lecture unifiée des CSV : `,`/`;`, UTF-8/CP1252/Latin-1, colonne `id` facultative), `student_tracker.py` (agrégation des `scores.json`), `skills.py` (compétences via tags `% skill:`), `remediation_generator.py` (fiches PDF).
+`classes.py` et `roster.py` (lecture unifiée des CSV : `,`/`;`, UTF-8/CP1252/Latin-1, colonne `id` facultative), `student_tracker.py` (agrégation des `scores.json` via l'index `studio.db`, repli sur les fichiers), `skills.py` (compétences via tags `% skill:`), `remediation_generator.py` (fiches PDF).
 
 ---
 
@@ -174,6 +177,10 @@ evaluations/<classe>/<évaluation>/
 ```
 
 Ces dossiers contiennent des **données d'élèves** : ils ne doivent jamais être commités ni utilisés par les tests.
+
+### Index `studio.db` (architecture hybride)
+
+Les fichiers ci-dessus et la banque `.tex` restent la **seule source de vérité** ; `<workspace>/studio.db` n'en est qu'un index SQLite dérivé (tables `bank_files`, `questions`, `question_levels` pour la banque ; `evaluations`, `eval_results`, `eval_questions`, `eval_copies`, `student_answers`, `students`, `classes`, `skills_mastery` pour l'activité). Carte complète, flux de synchronisation et mode d'emploi : [`STUDIO_DB.md`](STUDIO_DB.md).
 
 ---
 

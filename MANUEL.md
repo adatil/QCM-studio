@@ -3,7 +3,7 @@
 **QCM Studio** est une application web **locale** (`127.0.0.1` + LaTeX + moteur OMR intégré) pour concevoir, imprimer, scanner et corriger des évaluations **QCM** et **à réponses courtes**, suivre la progression des élèves et exporter les notes vers **Pronote** et **Éléa (Moodle)**.
 
 > [!TIP]
-> Installation : [`INSTALL_LINUX.md`](INSTALL_LINUX.md) ou [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md). Rédaction de questions : [`BANQUE_QUESTIONS.md`](BANQUE_QUESTIONS.md). Vue d'ensemble : [`README.md`](README.md).
+> Installation : [`INSTALL_LINUX.md`](INSTALL_LINUX.md) ou [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md). Rédaction de questions : [`BANQUE_QUESTIONS.md`](BANQUE_QUESTIONS.md). Index `studio.db`, tags et organisation de la banque : [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md). Vue d'ensemble : [`README.md`](README.md).
 
 ---
 
@@ -41,10 +41,11 @@ L'espace de travail est résolu dans cet ordre : variable `QCM_STUDIO_HOME` → 
 
 | Dossier | Contenu |
 |---|---|
-| `banque/` *(source unique ; dépôt Git privé conseillé — `demo/banque/` en mode historique)* | Questions `.tex` rangées en `<niveau>/<matière>/<thème>.tex`, avec `snippets/` |
+| `banque/` *(source unique ; dépôt Git privé conseillé — `demo/banque/` en mode historique)* | Questions `.tex` rangées en `<niveau>/<matière>/<thème>.tex` ou `<matière>/[<domaine>/]<thème>.tex` (niveaux portés par `% niveaux:`), avec `snippets/` |
 | `data/` | Listes d'élèves `<classe>.csv`, banque d'écritures, métadonnées de classes |
 | `evaluations/` | Une évaluation par dossier : sujet, corrigé, `layout.csv`, `answer_key.json`, `session.json`, `scores.json`, copies annotées, exports |
 | `scans/`, `exports/`, `logs/` | Scans, exports et journaux techniques (sans noms d'élèves ni clés) |
+| `studio.db` | **Index SQLite** de la banque et du suivi, mis à jour automatiquement depuis les fichiers. Jetable : le supprimer ne fait rien perdre ; `QCM_STUDIO_DB=0` le désactive. Détails : [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md) |
 
 Sous Linux, `data/`, `scans/`, `evaluations/` et `logs/` sont créés en `0700` par l'installateur. Les préférences sont dans `~/.config/qcm-studio/config.json` (`0600`).
 
@@ -107,6 +108,8 @@ L'écran comporte trois colonnes : **Banque de questions**, **Sélection** (pani
 | **Source** *(tirage)* | **Toutes**, **Statiques** (questions écrites dans la banque) ou **Dynamiques 🎲** (générateurs `core/generators/` qui tirent de nouvelles valeurs à chaque sujet) |
 
 Le format filtre la liste : en *Réponses courtes*, seules les questions compatibles sont cochables (`\reponsecourte`, `\qcmoucourt`, marqueurs `% short-ok` / `% format:short`, ou question à réponse unique dont l'attendu est court). Une question marquée `% format:short-only` n'apparaît pas en QCM, et `% qcm-only` l'exclut des réponses courtes. Le format est **commun à toute l'évaluation** ; les questions `\qcmoucourt{…}{…}` s'adaptent automatiquement au format choisi.
+
+**Banque multi-niveaux et tags.** Une question taguée `% niveaux: 2nde, 1ere` apparaît dans chacun de ces niveaux sans duplication de fichier. Cliquez une question puis cochez **Niveaux : 2nde / 1ère / Terminale** sous la *Source LaTeX* pour modifier ce tag en un clic (écrit dans le `.tex`). Les tags `% skill:` (compétence), `% diff:` (difficulté) et `% format:` sont indexés dans `studio.db` et interrogeables par `/api/conception/recherche` ; avec une **Classe** choisie, **Masquer déjà posées** masque et exclut du tirage les questions déjà posées. Voir [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md).
 
 ### 3.2 Composer la sélection
 
@@ -314,7 +317,7 @@ Groupe **Exporter** de la barre d'actions de `/correction`.
 
 ## 8. Suivi longitudinal (`/suivi`)
 
-L'écran agrège les `scores.json` des évaluations corrigées :
+L'écran agrège les `scores.json` des évaluations corrigées (via l'index `studio.db`, qui ne relit que les évaluations modifiées — [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md)) :
 
 - filtres **Classe** et **Matière**, vues *Notes* et *Compétences* ;
 - indicateurs (effectif, moyenne /20, nombre d'évaluations, points d'attention), heatmap élèves × évaluations, fiche élève et évolution ;
@@ -385,6 +388,7 @@ Sans aucune configuration, QCM Studio fonctionne entièrement : conception, tira
 | Copies « incomplètes » | une page manque : scannez-la en **➕ Ajouter au scan existant** ou rattachez-la dans **🧩 Orphelines** |
 | Nombreuses pages orphelines | vérifiez l'impression à 100 % et la qualité du scan (300 dpi, contraste) |
 | Ollama ne répond pas | `ollama serve` puis `ollama list` (un modèle doit être installé) |
+| Banque ou suivi incohérents avec les fichiers | arrêtez QCM Studio, supprimez `<espace de travail>/studio.db` puis relancez (reconstruction automatique, aucune perte) ; `QCM_STUDIO_DB=0` pour comparer sans index |
 | La synchro Éléa échoue (« playwright n'est pas installé ») | installez `playwright` dans `.venv` ou utilisez l'export manuel CSV + ZIP |
 
 Désinstallation Linux (vos données sont conservées) :
