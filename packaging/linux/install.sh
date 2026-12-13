@@ -59,10 +59,11 @@ declare -A APT_FOR_CMD=(
     [xdg-open]=xdg-utils
     [python3]=python3
     [pdflatex]="texlive-latex-base"
+    [pdftoppm]=poppler-utils
     [tesseract]="tesseract-ocr tesseract-ocr-fra"
     [kpsewhich]="texlive-base"
 )
-REQUIRED_CMDS=(make xdg-open python3 pdflatex tesseract kpsewhich)
+REQUIRED_CMDS=(make xdg-open python3 pdflatex pdftoppm tesseract kpsewhich)
 
 # Fichier TeX → paquet apt (Debian / Ubuntu)
 declare -A APT_FOR_TEX=(
@@ -248,6 +249,14 @@ if has_libzbar; then
 else
     warn "bibliothèque manquante : libzbar0 (lecture des QR codes)"
     MISSING_APT[libzbar0]=1
+fi
+if command -v tesseract >/dev/null 2>&1; then
+    if tesseract --list-langs 2>/dev/null | grep -qx 'fra'; then
+        ok "tesseract-ocr-fra"
+    else
+        warn "modèle OCR français manquant : tesseract-ocr-fra"
+        MISSING_APT[tesseract-ocr-fra]=1
+    fi
 fi
 if ((SKIP_UV == 0)) && ! command -v uv >/dev/null 2>&1 && [[ ! -x "$PRIVATE_BIN/uv" ]]; then
     if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
