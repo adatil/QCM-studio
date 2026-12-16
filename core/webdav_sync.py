@@ -218,19 +218,23 @@ def _ensure_remote_dirs(
     base_url: str,
     relpath: str,
     known_dirs: set[str],
-) -> None:
+) -> bool:
+    """Crée les dossiers parents distants. Retourne ``False`` si le partage est en lecture seule (403)."""
     parent = posixpath.dirname(relpath)
     if not parent:
-        return
+        return True
     acc = ""
     for part in parent.split("/"):
         acc = f"{acc}/{part}" if acc else part
         if acc in known_dirs:
             continue
         resp = client.request("MKCOL", _remote_url(base_url, acc))
+        if resp.status_code == 403:
+            return False
         if resp.status_code not in (200, 201, 204, 405, 301):
             raise WebDAVError(f"Impossible de créer le dossier distant {acc} (HTTP {resp.status_code}).")
         known_dirs.add(acc)
+    return True
 
 
 def _client_kwargs(username: str, password: str, transport: httpx.BaseTransport | None) -> dict[str, Any]:
@@ -301,8 +305,10 @@ def sync_bank(
 
     pulled: list[str] = []
     pushed: list[str] = []
+    skipped_push: list[str] = []
     conflicts: list[dict[str, str]] = []
     unchanged = 0
+    read_only = False
 
     with httpx.Client(**_client_kwargs(username, password, transport)) as client:
         prop_resp = client.request(
@@ -347,12 +353,22 @@ def sync_bank(
                 continue
 
             if loc is not None and rem is None:
-                # Nouveau fichier local → push
+                # Nouveau fichier local → push (ignoré proprement si partage en lecture seule)
+                if read_only:
+                    skipped_push.append(rel)
+                    continue
                 data = loc.read_bytes()
                 if len(data) > _MAX_FILE_BYTES:
                     raise WebDAVError(f"Fichier local trop volumineux : {rel}")
-                _ensure_remote_dirs(client, clean_url, rel, known_dirs)
+                if not _ensure_remote_dirs(client, clean_url, rel, known_dirs):
+                    read_only = True
+                    skipped_push.append(rel)
+                    continue
                 put_r = client.put(_remote_url(clean_url, rel), content=data)
+                if put_r.status_code == 403:
+                    read_only = True
+                    skipped_push.append(rel)
+                    continue
                 if put_r.status_code not in (200, 201, 204):
                     raise WebDAVError(f"Envoi impossible pour {rel} (HTTP {put_r.status_code}).")
                 sha = _sha256_file(loc)
@@ -379,12 +395,22 @@ def sync_bank(
                 next_manifest[rel] = {"etag": etag, "sha256": sha}
                 pulled.append(rel)
             elif loc_changed and not rem_changed:
+                if read_only:
+                    if prev:
+                        next_manifest[rel] = prev
+                    skipped_push.append(rel)
+                    continue
                 data = loc.read_bytes()
                 headers: dict[str, str] = {}
                 if prev_etag:
                     headers["If-Match"] = f'"{prev_etag}"'
                 put_r = client.put(_remote_url(clean_url, rel), content=data, headers=headers)
-                if put_r.status_code == 412:
+                if put_r.status_code == 403:
+                    read_only = True
+                    if prev:
+                        next_manifest[rel] = prev
+                    skipped_push.append(rel)
+                elif put_r.status_code == 412:
                     # Conflit détecté côté serveur : conserver la copie locale et tirer la distante
                     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
                     conflict_path = loc.with_name(f"{loc.stem}.conflit.{stamp}{loc.suffix}")
@@ -438,6 +464,8 @@ def sync_bank(
         "ok": True,
         "pulled": pulled,
         "pushed": pushed,
+        "skipped_push": skipped_push,
+        "read_only": read_only,
         "conflicts": conflicts,
         "unchanged": unchanged,
     }

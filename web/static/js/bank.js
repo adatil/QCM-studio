@@ -921,7 +921,9 @@
               var pulled = (data.pulled || []).length;
               var pushed = (data.pushed || []).length;
               var conflicts = (data.conflicts || []).length;
-              var msg = "Synchro Nuage : " + pulled + " reçu(s), " + pushed + " envoyé(s)";
+              var msg = data.read_only
+                ? "Synchro Nuage (lecture seule) : " + pulled + " reçu(s)"
+                : "Synchro Nuage : " + pulled + " reçu(s), " + pushed + " envoyé(s)";
               if (conflicts > 0) {
                 msg += ", " + conflicts + " conflit(s) sauvegardé(s) (.conflit.*)";
               }

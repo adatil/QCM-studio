@@ -228,3 +228,35 @@ def test_web_settings_and_bank_sync_end_to_end(tmp_path: Path, monkeypatch: pyte
     assert q_resp.status_code == 200
     qids = [q["qid"] for q in q_resp.json()["questions"]]
     assert "snt-cloud-01" in qids
+
+
+def test_webdav_read_only_share_skips_pushes_and_pulls_updates(tmp_path: Path) -> None:
+    srv = _FakeWebDAV()
+    srv.put_remote("2nde/snt/partage.tex", b"% remote shared")
+
+    def ro_handler(request: httpx.Request) -> httpx.Response:
+        if request.method in ("MKCOL", "PUT"):
+            return httpx.Response(403)
+        return srv.handler(request)
+
+    bank = tmp_path / "banque"
+    (bank / "2nde" / "maths").mkdir(parents=True)
+    (bank / "2nde" / "maths" / "perso.tex").write_text("% local only", encoding="utf-8")
+
+    manifest = tmp_path / "cache" / "webdav_sync.json"
+    res = webdav_sync.sync_bank(
+        bank,
+        "https://nuage.exemple.fr/remote.php/dav/files/prof/QCM-Banque",
+        "collegue",
+        "pw",
+        manifest_path=manifest,
+        transport=httpx.MockTransport(ro_handler),
+    )
+    assert res["ok"] is True
+    assert res["read_only"] is True
+    assert res["pulled"] == ["2nde/snt/partage.tex"]
+    assert res["pushed"] == []
+    assert res["skipped_push"] == ["2nde/maths/perso.tex"]
+    assert (bank / "2nde" / "snt" / "partage.tex").read_bytes() == b"% remote shared"
+    assert (bank / "2nde" / "maths" / "perso.tex").read_text(encoding="utf-8") == "% local only"
+
