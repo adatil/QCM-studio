@@ -563,10 +563,11 @@ def build_monolithic_latex(
             "\\documentclass[a5paper,10pt]{article}",
             1,
         )
-        template = template.replace(
-            "\\geometry{a4paper, hmargin=1.5cm, top=2.5cm, bottom=2cm}",
-            "\\geometry{a5paper, hmargin=1.0cm, top=1.4cm, bottom=1.1cm}",
-            1,
+        template = re.sub(
+            r"\\geometry\{a4paper,\s*hmargin=1\.5cm,\s*top=[\d.]+cm,\s*bottom=2cm\}",
+            r"\\geometry{a5paper, hmargin=1.0cm, top=2.8cm, bottom=1.1cm}",
+            template,
+            count=1,
         )
 
     if is_solution:

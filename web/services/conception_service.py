@@ -655,7 +655,7 @@ def _build_minimal_document(
     if "geometry" not in preamble_text:
         lines.append(r"\usepackage{geometry}")
     lines += [
-        r"\geometry{a4paper, hmargin=1.5cm, top=2cm, bottom=2cm}",
+        r"\geometry{a4paper, hmargin=1.5cm, top=3.3cm, bottom=2cm}",
         rf"\providecommand{{\snippetpath}}{{{snippet_abs}}}",
         r"\providecommand{\codeSNT}[1]{\texttt{[code : #1]}}",
         r"\providecommand{\reponsecourte}[2][]{\par\noindent\fbox{\parbox{.9\linewidth}{\strut}}}",

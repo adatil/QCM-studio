@@ -5,7 +5,7 @@
 \usepackage{core/qcm_engine}
 \openLayoutFile{layout.csv}
 \setupAMCShared
-\geometry{a4paper, hmargin=1.5cm, top=2.5cm, bottom=2cm}
+\geometry{a4paper, hmargin=1.5cm, top=3.3cm, bottom=2cm}
 \usepackage{hyperref}
 
 % --- IMPORTATION AUTOMATIQUE DES QUESTIONS ---
@@ -123,6 +123,7 @@
 
         %%% EN-TÊTE %%%
         \ifQCMIsAFive{%
+          \vspace*{-14mm}%
           \noindent\begin{minipage}[t]{\dimexpr.75\linewidth+2\fboxsep+2\fboxrule\relax}
             {\small\bfseries \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi}%
             \ifnum\showthemes=1
@@ -131,6 +132,7 @@
           \end{minipage}\par
           \vspace{1ex}
         }{%
+          \vspace*{-8mm}%
           \noindent\begin{minipage}[t]{\dimexpr.82\linewidth+2\fboxsep+2\fboxrule\relax}
             {\bfseries \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi \hfill \mbox{\ifnum\shortanswermode=1 Réponses courtes\else QCM\fi}}%
             \ifnum\showthemes=1
