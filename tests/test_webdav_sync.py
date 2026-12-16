@@ -92,7 +92,7 @@ def test_validate_webdav_url() -> None:
     assert webdav_sync.validate_webdav_url("https://nuage.exemple.fr/dav/Banque/") == "https://nuage.exemple.fr/dav/Banque"
     assert webdav_sync.validate_webdav_url("http://127.0.0.1:8080/dav") == "http://127.0.0.1:8080/dav"
     assert webdav_sync.validate_webdav_url("") == ""
-    with pytest.raises(Exception):
+    with pytest.raises(webdav_sync.WebDAVError):
         webdav_sync.validate_webdav_url("http://nuage.exemple.fr/dav")
 
 
@@ -187,7 +187,7 @@ def test_web_settings_and_bank_sync_end_to_end(tmp_path: Path, monkeypatch: pyte
             "    \\begin{choices}\\correctchoice{Oui}\\wrongchoice{Non}\\end{choices}\n"
             "  \\end{question}\n"
             "}\n"
-        ).encode("utf-8"),
+        ).encode(),
     )
 
     token = "webdav-test-token"
