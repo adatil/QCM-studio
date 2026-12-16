@@ -76,7 +76,7 @@ def main() -> None:
     token = "smoke-token"
     app = create_app(base_dir=paths.workspace, session_token=token)
     assert app is not None
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         r_auth = client.get(f"/auth?token={token}", follow_redirects=False)
         assert r_auth.status_code in (302, 303), f"Auth échouée : {r_auth.status_code}"
         for route in ("/conception", "/banque"):
