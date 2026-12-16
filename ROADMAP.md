@@ -80,6 +80,7 @@ Ouvrir QCM Studio aux collègues non familiers avec LaTeX (HG, SVT, SES, langues
   - [ ] *Palier 3 (optionnel)* : banque partagée équipe (lecture seule) + perso, et bouton Pull/Push Git si `banque/` est un dépôt Git.
 - [x] **Mode rapide de création de QCM sur un cours** : parcours express en une étape dans `/conception` (`core/course_extractor.py`, `web/services/express_qcm_service.py`, `/api/conception/express*`) : dépôt ou sélection d'un support de cours (PDF, TeX, TXT/MD, HTML, DOCX, ODT, PPTX ou extrait collé) → génération IA → validation linter/`pdflatex` + enrichissement automatique de la banque (`studio.db` + création/complément du thème `.tex`) + assemblage direct du sujet PDF prêt à imprimer.
 - [x] **Banque multi-niveaux (automatismes)** : tag optionnel `% niveaux: 2nde, 1ere, Terminale` (en-tête de fichier ou question) pour partager les questions d'automatismes entre plusieurs niveaux sans duplication, tout en conservant le repérage « Déjà posée » par `qid` dans `/conception` (`core/bank_levels.py`, validation dans le linter).
+- [ ] **Import MathALÉA (LaTeX AMC → QCM Studio)** : convertisseur (`tools/` ou `/banque` → *Import / Export*) pour importer des exercices exportés de MathALÉA (`CC-BY-SA`, avec attribution CoopMaths) en nettoyant les macros spécifiques vers `core/qcm_engine.sty` et en enrichissant la banque `demo/` ou personnelle.
 
 ---
 *Dernière mise à jour : 16 décembre 2026*
