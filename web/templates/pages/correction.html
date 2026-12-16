@@ -30,7 +30,7 @@
       <span class="field__label">Évaluation</span>
       <select class="input input--sm" x-ref="evalSelect" @change="onEvalChange" aria-label="Évaluation">
         {% for ev in evaluations %}
-        <option value="{{ ev.id }}" data-classe="{{ ev.classe }}" {% if ev.id == default_eval_id %}selected{% endif %}>
+        <option value="{{ ev.id }}" data-classe="{{ ev.classe }}" data-name="{{ ev.name }}" {% if ev.id == default_eval_id %}selected{% endif %}>
           [{{ ev.classe }}] {{ ev.name }}{% if ev.copies_count %} · {{ ev.copies_count }} copies{% else %} · non scannée{% endif %}{% if ev.locked %} 🔒{% endif %}{% if ev.short_pending %} · {{ ev.short_pending }} à valider{% endif %}
         </option>
         {% else %}
@@ -933,10 +933,15 @@
             </label>
             <label class="field field--inline" x-show="orphanManualCopy">
               <span class="field__label">Copie n°</span>
-              <input type="text" class="input input--sm orphan-field" maxlength="40"
-                     x-ref="orphanCopy" aria-label="Numéro de la copie" autocomplete="off">
+              <input type="text" class="input input--sm orphan-field" maxlength="40" list="orphan-missing-copies"
+                     placeholder="ex. 16" x-ref="orphanCopy" aria-label="Numéro de la copie" autocomplete="off">
+              <datalist id="orphan-missing-copies">
+                <template x-for="mc in orphanMissingCopies" :key="mc">
+                  <option :value="mc"></option>
+                </template>
+              </datalist>
             </label>
-            <label class="field field--inline">
+            <label class="field field--inline" title="Numéro de page dans la copie (1 pour une copie d'une page, ou le n° imprimé sur la feuille)">
               <span class="field__label">Page</span>
               <input type="number" class="input input--sm orphan-field orphan-field--num" min="1" max="50" step="1" value="1"
                      required x-ref="orphanPage" aria-label="Numéro de page dans la copie">

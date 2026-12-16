@@ -217,6 +217,42 @@ class OMREngine:
                     "y1_sp": y1_sp,
                 })
 
+    @staticmethod
+    def _layout_copy_id(copy_id):
+        """Normalise un identifiant de copie en entier si possible pour la recherche dans le layout."""
+        if isinstance(copy_id, int):
+            return copy_id
+        s = str(copy_id).strip()
+        if s.isdigit():
+            return int(s)
+        return copy_id
+
+    def get_copy_layout_pages(self, copy_id):
+        """Retourne les numéros de pages triés définis dans layout.csv pour la copie."""
+        cid = self._layout_copy_id(copy_id)
+        pages = set()
+        for b in self.boxes:
+            if b["copy"] == cid:
+                pages.add(int(b["page"]))
+        for z in self.short_zones:
+            if z["copy"] == cid:
+                pages.add(int(z["page"]))
+        for (c_num, p_num) in self.name_fields:
+            if c_num == cid:
+                pages.add(int(p_num))
+        return sorted(pages)
+
+    def resolve_layout_page(self, copy_id, page_num):
+        """Convertit un numéro de page relatif (1..N) en numéro de page global du layout si besoin."""
+        layout_pages = self.get_copy_layout_pages(copy_id)
+        if not layout_pages:
+            return page_num
+        if page_num in layout_pages:
+            return page_num
+        if isinstance(page_num, int) and 1 <= page_num <= len(layout_pages):
+            return layout_pages[page_num - 1]
+        return page_num
+
     def decode_qr(self, img_bgr, header_only=False):
         """Décode le QR code sur l'image pour identifier la copie et l'élève.
         Prend en charge les formats avec délimiteur pipe (|) et JSON.
@@ -782,7 +818,8 @@ class OMREngine:
         """
         gray = cv2.cvtColor(unwarped_bgr, cv2.COLOR_BGR2GRAY)
         img_h, img_w = gray.shape[:2]
-        page_boxes = [b for b in self.boxes if b["copy"] == copy_id and b["page"] == page_num]
+        cid = self._layout_copy_id(copy_id)
+        page_boxes = [b for b in self.boxes if b["copy"] == cid and b["page"] == page_num]
         results = []
 
         cancel_enabled = (
@@ -866,7 +903,8 @@ class OMREngine:
 
     def read_short_answers(self, unwarped_bgr, copy_id, page_num):
         """Découpe les cadres de réponses courtes (SHORTANS) et détecte les cadres vides."""
-        page_zones = [z for z in self.short_zones if z["copy"] == copy_id and z["page"] == page_num]
+        cid = self._layout_copy_id(copy_id)
+        page_zones = [z for z in self.short_zones if z["copy"] == cid and z["page"] == page_num]
         if not page_zones:
             return []
 
@@ -949,7 +987,8 @@ class OMREngine:
 
     def extract_name_crop(self, unwarped_bgr, copy_id, page_num):
         """Découpe la zone du nom manuscrit si les bornes NAMEFIELD sont dans le layout."""
-        marks = self.name_fields.get((copy_id, page_num))
+        cid = self._layout_copy_id(copy_id)
+        marks = self.name_fields.get((cid, page_num))
         if not marks or 0 not in marks or 1 not in marks:
             return None
 
@@ -1284,8 +1323,9 @@ class OMREngine:
             markers = self.find_fiducial_markers(img)
             unwarped = self.unwarp_page(img, markers) if markers is not None else cv2.resize(img, (self.page_w_px, self.page_h_px))
 
-        page_boxes = self.read_checkboxes(unwarped, copy_id, page_num)
-        page_short = self.read_short_answers(unwarped, copy_id, page_num)
+        effective_page = self.resolve_layout_page(copy_id, page_num)
+        page_boxes = self.read_checkboxes(unwarped, copy_id, effective_page)
+        page_short = self.read_short_answers(unwarped, copy_id, effective_page)
 
         if copy_id not in scan_results:
             scan_results[copy_id] = {
@@ -1299,16 +1339,16 @@ class OMREngine:
 
         entry = scan_results[copy_id]
         if entry.get("name_crop") is None:
-            crop_bgr = self.extract_name_crop(unwarped, copy_id, page_num)
+            crop_bgr = self.extract_name_crop(unwarped, copy_id, effective_page)
             if crop_bgr is not None:
                 ok_c, enc_crop = cv2.imencode(".png", crop_bgr)
                 if ok_c:
                     entry["name_crop"] = enc_crop
 
         ok_j, enc_jpg = cv2.imencode(".jpg", unwarped, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
-        entry["pages_unwarped"][page_num] = enc_jpg if ok_j else unwarped
-        entry["boxes"] = [b for b in entry.get("boxes", []) if b.get("page") != page_num] + page_boxes
-        entry["short_answers"] = [sa for sa in entry.get("short_answers", []) if sa.get("page") != page_num] + page_short
+        entry["pages_unwarped"][effective_page] = enc_jpg if ok_j else unwarped
+        entry["boxes"] = [b for b in entry.get("boxes", []) if b.get("page") != effective_page] + page_boxes
+        entry["short_answers"] = [sa for sa in entry.get("short_answers", []) if sa.get("page") != effective_page] + page_short
         return entry
 
     def rotate_copy_page_180(self, scan_results, copy_id, page_num):

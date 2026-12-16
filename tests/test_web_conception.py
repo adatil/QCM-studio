@@ -1084,3 +1084,47 @@ def test_conception_no_longer_exposes_question_generation(client, bank):
     assert _snapshot(bank) == before
     js = client.get("/static/js/app.js").text
     assert "/api/conception/ia/" not in js and "generateAi" not in js
+
+
+def test_generate_evaluation_keeps_identical_dynamic_questions_in_corrige(tmp_path: Path, monkeypatch):
+    """main.tex et corrige.tex partagent la même graine : les questions dynamiques sont identiques."""
+    import re
+    from core.generation import generate_evaluation
+    from core.latex_engine import build_answer_key_from_latex
+
+    ws = tmp_path / "ws_dyn_corrige"
+    (ws / "banque" / "2nde" / "maths" / "automatismes").mkdir(parents=True)
+    captured: dict[str, str] = {}
+
+    def fake_compile(cmd, cwd=None, **_kwargs):
+        tex_name = cmd[-1]
+        p = Path(cwd) / tex_name
+        captured[tex_name] = p.read_text(encoding="utf-8")
+        Path(cwd, tex_name.replace(".tex", ".pdf")).write_bytes(b"%PDF-1.4\n")
+        return 0, "", ""
+
+    monkeypatch.setenv("QCM_STUDIO_HOME", str(ws))
+    monkeypatch.setattr("core.generation.run_latex_compilation", fake_compile)
+
+    res = generate_evaluation(
+        ws,
+        classe="anonyme",
+        level="2nde",
+        subject="automatismes",
+        selected_data=[("calcul-numerique", ["dyn-calc-frac-add"])],
+        answer_format="short",
+        paper_format="A4",
+        two_versions=True,
+        anonymous_mode=True,
+    )
+    assert res["ok"] is True
+    assert "main.tex" in captured and "corrige.tex" in captured
+
+    seed_main = re.search(r"\\providecommand\{\\qcmseed\}\{(\d+)\}", captured["main.tex"])
+    seed_corr = re.search(r"\\providecommand\{\\qcmseed\}\{(\d+)\}", captured["corrige.tex"])
+    assert seed_main is not None and seed_corr is not None
+    assert seed_main.group(1) == seed_corr.group(1)
+
+    ak_main = build_answer_key_from_latex(captured["main.tex"], short_answer_mode=True)
+    ak_corr = build_answer_key_from_latex(captured["corrige.tex"], short_answer_mode=True)
+    assert ak_main == ak_corr

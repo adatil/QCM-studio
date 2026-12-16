@@ -167,7 +167,10 @@ def save_short_grades(sg_path, scan_results):
         return
     payload = {}
     for copy_id, copy_data in scan_results.items():
-        short_list = copy_data.get("short_answers", [])
+        short_list = [
+            sa for sa in copy_data.get("short_answers", [])
+            if str(sa.get("qid") or "").strip().upper() != "NAMEFIELD"
+        ]
         if not short_list:
             continue
         payload[str(copy_id)] = {
@@ -197,6 +200,7 @@ def save_short_grades(sg_path, scan_results):
                     logger.warning("Avertissement lecture %s avant fusion : %s", sg_path, exc)
             for copy_key, q_map in payload.items():
                 if isinstance(merged.get(copy_key), dict):
+                    merged[copy_key].pop("NAMEFIELD", None)
                     merged[copy_key].update(q_map)
                 else:
                     merged[copy_key] = q_map

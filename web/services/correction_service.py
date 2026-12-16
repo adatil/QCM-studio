@@ -3178,23 +3178,52 @@ def list_orphan_pages(base_dir: Path, eval_id: str) -> dict[str, Any]:
                 "pages": _page_numbers(_copy_pages_dict(data)),
             }
         )
+    is_anonymous = bool(_read_meta(eval_dir).get("anonymous_mode"))
+    existing_copy_ids = {c["copy_id"] for c in copies}
     roster = _read_roster(eval_dir)
     sid_to_copy = {st["id"]: str(idx) for idx, st in enumerate(roster, start=1) if st.get("id")}
-    unassigned_students = [
-        {
-            "student_id": sid,
-            "student_name": sname,
-            "expected_copy_id": sid_to_copy.get(sid, ""),
-        }
-        for sid, sname in sorted(names.items(), key=lambda kv: kv[1].lower())
-        if sid not in assigned_sids
-    ]
+    unassigned_students = []
+    for sid, sname in sorted(names.items(), key=lambda kv: kv[1].lower()):
+        if sid in assigned_sids:
+            continue
+        if is_anonymous:
+            expected_cid = ""
+        else:
+            cand = sid_to_copy.get(sid, "")
+            expected_cid = cand if cand and cand not in existing_copy_ids else ""
+        unassigned_students.append(
+            {
+                "student_id": sid,
+                "student_name": sname,
+                "expected_copy_id": expected_cid,
+            }
+        )
+
+    missing_layout_copies: list[str] = []
+    layout_path = eval_dir / "layout.csv"
+    if layout_path.is_file():
+        try:
+            with open(layout_path, encoding="utf-8", errors="ignore") as lf:
+                layout_copies = {
+                    str(row.get("copy") or "").strip()
+                    for row in csv.DictReader(lf, delimiter=";")
+                    if str(row.get("copy") or "").strip()
+                }
+            missing_layout_copies = sorted(
+                (c for c in layout_copies if c not in existing_copy_ids),
+                key=lambda c: (int(c) if c.isdigit() else 10**9, c),
+            )
+        except OSError:
+            missing_layout_copies = []
+
     return {
         "eval_id": eval_id,
         "orphans": orphans,
         "count": len(orphans),
         "copies": copies,
         "unassigned_students": unassigned_students,
+        "anonymous_mode": is_anonymous,
+        "missing_layout_copies": missing_layout_copies,
     }
 
 
@@ -3238,23 +3267,61 @@ def _find_or_create_copy(payload: dict[str, Any], copy_id: str) -> tuple[Any, di
     return new_key, new_data
 
 
-def _apply_orphan_with_omr(
-    eval_dir: Path, payload: dict[str, Any], entry: dict[str, Any], key: Any, page_num: int
-) -> bool:
-    """Relit cases et réponses courtes via ``OMREngine.apply_orphan_page`` (si ``layout.csv`` présent)."""
+def _load_omr_engine(eval_dir: Path) -> Any | None:
+    """Instancie ``OMREngine`` pour ``eval_dir`` si ``layout.csv`` est présent et lisible."""
     layout = eval_dir / "layout.csv"
-    raw = entry.get("image_jpg")
-    if not layout.is_file() or not isinstance(raw, np.ndarray) or raw.ndim != 1:
-        return False
+    if not layout.is_file():
+        return None
     try:
         from core.omr_engine import OMREngine
 
-        engine = OMREngine(str(layout), paper_format=_paper_format(eval_dir))
-        engine.apply_orphan_page(payload["scan_results"], entry, key, page_num)
+        return OMREngine(str(layout), paper_format=_paper_format(eval_dir))
+    except Exception as exc:
+        logger.warning("[Correction web] Chargement OMREngine impossible (%s) : %s", layout, exc)
+        return None
+
+
+def _apply_orphan_with_omr(
+    eval_dir: Path,
+    payload: dict[str, Any],
+    entry: dict[str, Any],
+    key: Any,
+    page_num: int,
+    *,
+    engine: Any | None = None,
+) -> tuple[bool, int, bool]:
+    """Relit cases et réponses courtes via ``OMREngine.apply_orphan_page`` (si ``layout.csv`` présent).
+
+    Retourne ``(omr_ok, effective_page, found_items)``.
+    """
+    raw = entry.get("image_jpg")
+    if isinstance(raw, (bytes, bytearray)):
+        raw_arr = np.frombuffer(raw, dtype=np.uint8)
+        work_entry: dict[str, Any] = {**entry, "image_jpg": raw_arr}
+    elif isinstance(raw, np.ndarray) and raw.ndim == 1:
+        work_entry = entry
+    else:
+        return False, page_num, False
+
+    if engine is None:
+        engine = _load_omr_engine(eval_dir)
+    if engine is None:
+        return False, page_num, False
+
+    effective_page = engine.resolve_layout_page(key, page_num)
+    try:
+        engine.apply_orphan_page(payload["scan_results"], work_entry, key, effective_page)
     except Exception as exc:  # cv2.error, layout illisible… : repli sur le simple rattachement de l'image
         logger.warning("[Correction web] Lecture OMR de la page orpheline impossible : %s", exc)
-        return False
-    return True
+        return False, effective_page, False
+
+    copy_data = _lookup(payload.get("scan_results"), key) or {}
+    found_items = any(
+        _page_of(item.get("page")) == effective_page
+        for item in (copy_data.get("boxes") or []) + (copy_data.get("short_answers") or [])
+        if isinstance(item, dict)
+    )
+    return True, effective_page, found_items
 
 
 def _attach_orphan_image(copy_data: dict[str, Any], page_num: int, image: Any) -> None:
@@ -3304,36 +3371,66 @@ def assign_orphan_page(
     sid_clean = str(student_id or "").strip() or None
     eval_dir = resolve_eval_dir(base_dir, eval_id)
 
+    assigned_student_key: list[Any] = []
+
     def mutate(payload: dict[str, Any]) -> tuple[list[Any], dict[str, Any]]:
         entry = _get_orphan(payload, index)
         image = _rotate_orphan_entry(eval_dir, entry, rot)
         if image is None:
             raise CorrectionDataError("Image de la page orpheline absente de la session.")
         key, data = _find_or_create_copy(payload, copy_id)
-        if _lookup(_copy_pages_dict(data), page_num) is not None:
-            raise CorrectionError(f"La copie #{copy_id} possède déjà une page {page_num}.")
-        if sid_clean and not str(data.get("student_id") or "").strip():
+        existing_sid = str(data.get("student_id") or "").strip()
+        if sid_clean and existing_sid and existing_sid.upper() != "UNMATCHED" and existing_sid != sid_clean:
+            owner = _student_names(eval_dir).get(existing_sid, f"élève #{existing_sid}")
+            raise CorrectionError(
+                f"La copie #{copy_id} appartient déjà à {owner}. "
+                "Indiquez le numéro de copie imprimé sur la feuille scannée."
+            )
+        engine = _load_omr_engine(eval_dir)
+        effective_page = engine.resolve_layout_page(key, page_num) if engine is not None else page_num
+        if _lookup(_copy_pages_dict(data), effective_page) is not None:
+            raise CorrectionError(f"La copie #{copy_id} possède déjà une page {effective_page}.")
+        if sid_clean and (not existing_sid or existing_sid.upper() == "UNMATCHED"):
             data["student_id"] = sid_clean
+            data["association"] = {
+                "status": "MANUAL",
+                "ocr_text": _student_names(eval_dir).get(sid_clean, ""),
+                "confidence": 100.0,
+            }
+            assigned_student_key.append(key)
         if not isinstance(data.get("pages_unwarped"), dict) and not isinstance(data.get("pages"), dict):
             data["pages_unwarped"] = {}
-        omr_read = isinstance(data.get("pages_unwarped"), dict) and _apply_orphan_with_omr(
-            eval_dir, payload, entry, key, page_num
-        )
+        if isinstance(data.get("pages_unwarped"), dict):
+            omr_read, effective_page, _found = _apply_orphan_with_omr(
+                eval_dir, payload, entry, key, effective_page, engine=engine
+            )
+        else:
+            omr_read = False
         if not omr_read:
-            _attach_orphan_image(data, page_num, image)
+            _attach_orphan_image(data, effective_page, image)
         del _orphan_list(payload)[index]
 
         answer_key = _load_answer_key(eval_dir, payload)
         scoring_mode = str(payload.get("scoring_mode") or "mz1")
         for qid, boxes in _qcm_boxes(data).items():
-            if any(_page_of(b.get("page")) == page_num for b in boxes):
+            if any(_page_of(b.get("page")) == effective_page for b in boxes):
                 _update_qcm_score(payload, key, qid, _scorable_boxes(boxes, answer_key, qid), scoring_mode)
-        assigned_info: dict[str, Any] = {"copy_id": copy_id, "page_num": page_num, "omr_read": omr_read}
+        assigned_info: dict[str, Any] = {"copy_id": copy_id, "page_num": effective_page, "omr_read": omr_read}
         if rot:
             assigned_info["rotate"] = rot
         return [key], assigned_info
 
-    result = _write_session(eval_dir, mutate, force_save=True)
+    def after_save(payload: dict[str, Any], _res: dict[str, Any]) -> None:
+        assoc_path = eval_dir / "name_associations.json"
+        if assigned_student_key and assoc_path.is_file():
+            from core.correction_pipeline import save_name_associations
+
+            k = assigned_student_key[0]
+            cdata = _lookup(payload.get("scan_results"), k)
+            if isinstance(cdata, dict):
+                save_name_associations(str(assoc_path), {k: cdata})
+
+    result = _write_session(eval_dir, mutate, after_save=after_save, force_save=True)
     return {**list_orphan_pages(base_dir, eval_id), "ok": True, "assigned": result}
 
 
@@ -3360,22 +3457,80 @@ def reprocess_copy_pages(base_dir: Path, eval_id: str, copy_id: str) -> dict[str
 
     def mutate(payload: dict[str, Any]) -> tuple[list[Any], dict[str, Any]]:
         key, data = _find_copy(payload, copy_id)
+        prev_short_by_qid: dict[str, dict[str, Any]] = {}
+        for sa in data.get("short_answers") or []:
+            if not isinstance(sa, dict):
+                continue
+            q = str(sa.get("qid") or "").strip()
+            if q and q.upper() != "NAMEFIELD":
+                prev_short_by_qid[q] = dict(sa)
+
         pages = _copy_pages_dict(data)
+        engine = _load_omr_engine(eval_dir)
+        existing_pnums = {_page_of(k) for k in pages if _page_of(k) is not None}
         omr_pages = 0
         for p_key, raw_img in list(pages.items()):
             p_num = _page_of(p_key)
             if p_num is None or raw_img is None:
                 continue
+            target_page = p_num
+            if engine is not None:
+                resolved = engine.resolve_layout_page(key, p_num)
+                if resolved != p_num and resolved not in existing_pnums:
+                    target_page = resolved
             try:
                 pil_img = _crop_to_image(eval_dir, raw_img)
                 buf = io.BytesIO()
                 pil_img.convert("RGB").save(buf, format="JPEG", quality=92)
                 encoded = np.frombuffer(buf.getvalue(), dtype=np.uint8)
                 entry = {"image_jpg": encoded}
-                if _apply_orphan_with_omr(eval_dir, payload, entry, key, p_num):
-                    omr_pages += 1
+                omr_ok, effective_page, found_items = _apply_orphan_with_omr(
+                    eval_dir, payload, entry, key, target_page, engine=engine
+                )
+                if omr_ok:
+                    if effective_page != p_num:
+                        for dict_key in _PAGES_KEYS:
+                            raw_pages = data.get(dict_key)
+                            if isinstance(raw_pages, dict):
+                                raw_pages.pop(p_key, None)
+                                raw_pages.pop(p_num, None)
+                                raw_pages.pop(str(p_num), None)
+                        data["boxes"] = [
+                            b for b in data.get("boxes") or []
+                            if not isinstance(b, dict) or _page_of(b.get("page")) != p_num
+                        ]
+                        data["short_answers"] = [
+                            sa for sa in data.get("short_answers") or []
+                            if not isinstance(sa, dict) or _page_of(sa.get("page")) != p_num
+                        ]
+                        existing_pnums.discard(p_num)
+                        existing_pnums.add(effective_page)
+                    if found_items:
+                        omr_pages += 1
             except Exception as exc:
                 logger.warning("[Correction web] Relecture OMR page %s copie #%s : %s", p_num, copy_id, exc)
+
+        # Réappliquer les décisions déjà validées/notées par l'enseignant sur les cadres fraîchement relus
+        for sa in data.get("short_answers") or []:
+            if not isinstance(sa, dict):
+                continue
+            q = str(sa.get("qid") or "").strip()
+            old = prev_short_by_qid.get(q)
+            if not old:
+                continue
+            if old.get("status") == "VALIDATED" or old.get("points") is not None:
+                sa["points"] = old.get("points")
+                if old.get("is_correct") is not None:
+                    sa["is_correct"] = old.get("is_correct")
+                sa["status"] = old.get("status") or ("VALIDATED" if old.get("points") is not None else sa.get("status"))
+                if old.get("comment"):
+                    sa["comment"] = old["comment"]
+                if old.get("ai_latex"):
+                    sa["ai_latex"] = old["ai_latex"]
+                if old.get("reason"):
+                    sa["reason"] = old["reason"]
+                if old.get("max") is not None:
+                    sa["max"] = old["max"]
 
         # Filtrer par les qids exacts de cette copie dans layout.csv (évite de mélanger Sujet A et B !)
         # Si copy_id n'est pas dans layout.csv (ex. copie créée sous un n° libre), on retrouve
@@ -3397,10 +3552,11 @@ def reprocess_copy_pages(base_dir: Path, eval_id: str, copy_id: str) -> dict[str
                     for row in csv.DictReader(lf, delimiter=";"):
                         c_str = str(row.get("copy") or "").strip()
                         q = str(row.get("qid") or "").strip()
-                        if c_str and q:
-                            lst = by_copy.setdefault(c_str, [])
-                            if q not in lst:
-                                lst.append(q)
+                        if not c_str or not q or q.upper() == "NAMEFIELD":
+                            continue
+                        lst = by_copy.setdefault(c_str, [])
+                        if q not in lst:
+                            lst.append(q)
                 for cid_cand in lookup_copy_ids:
                     if by_copy.get(cid_cand):
                         layout_qids = by_copy[cid_cand]
@@ -3408,11 +3564,15 @@ def reprocess_copy_pages(base_dir: Path, eval_id: str, copy_id: str) -> dict[str
             except OSError:
                 layout_qids = []
 
-        if layout_qids and isinstance(data.get("short_answers"), list):
-            allowed = set(layout_qids)
+        if isinstance(data.get("short_answers"), list):
+            allowed = set(layout_qids) if layout_qids else None
             data["short_answers"] = [
                 sa for sa in data["short_answers"]
-                if not isinstance(sa, dict) or sa.get("qid") in allowed
+                if not isinstance(sa, dict)
+                or (
+                    str(sa.get("qid") or "").strip().upper() != "NAMEFIELD"
+                    and (allowed is None or sa.get("qid") in allowed)
+                )
             ]
 
         manual_added = 0

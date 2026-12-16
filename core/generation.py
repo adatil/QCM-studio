@@ -9,6 +9,7 @@ dossier temporaire → imposition A5 → A4 paysage (optionnelle) → corrigé �
 from __future__ import annotations
 
 import os
+import random
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
@@ -89,6 +90,7 @@ def generate_evaluation(
     anonymous_mode: bool = False,
     shuffle: bool = False,
     show_themes: bool = True,
+    seed: int | None = None,
     workspace: str | os.PathLike[str] | None = None,
     reporter: ProgressReporter | None = None,
 ) -> dict[str, Any]:
@@ -127,6 +129,7 @@ def generate_evaluation(
     if not template_path.is_file() or not preamble_path.is_file():
         raise GenerationError("Gabarit LaTeX (main.template.tex / src/preamble.tex) introuvable.")
     banque_path = bank_root(base)
+    exam_seed = int(seed) if seed is not None else random.randint(1000, 999999)
 
     def _build_tex(*, is_solution: bool) -> str:
         return build_monolithic_latex(
@@ -142,6 +145,7 @@ def generate_evaluation(
             spacing=4,
             show_themes=bool(show_themes),
             fixed_selection=True,
+            seed=exam_seed,
             is_solution=is_solution,
             anonymous_mode=True if is_solution else bool(anonymous_mode),
             anonymous_copies=1 if is_solution else (ANONYMOUS_COPIES if (anonymous_mode and students is None) else None),

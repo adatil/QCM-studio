@@ -402,3 +402,171 @@ def test_merged_pdf_reuses_fresh_copies_corrigees(env) -> None:
     # « Régénérer » ignore copies_corrigees/ et repart de la session
     regenerated = _merge(env, regenerate=True)
     assert regenerated["source"] == "session" and regenerated["pages"] == 2
+
+
+def _write_copy14_a5_layout(eval_dir: Path) -> None:
+    (eval_dir / "meta.json").write_text(
+        json.dumps({"name": "DS4", "classe": "2nde", "date": "2026-12-07", "paper_format": "A5"}),
+        encoding="utf-8",
+    )
+    (eval_dir / "answer_key.json").write_text(
+        json.dumps(
+            {
+                "q1": {"type": "short", "expected_latex": "42"},
+                "q2": {"type": "short", "expected_latex": "7"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (eval_dir / "layout.csv").write_text(
+        "copy;page;qid;rid;is_multi;correct;x_sp;y_sp\n"
+        "14;14;NAMEFIELD;0;2;0;5000000;30000000\n"
+        "14;14;NAMEFIELD;1;2;0;15000000;31000000\n"
+        "14;14;q1;0;2;0;3500000;25000000\n"
+        "14;14;q1;1;2;0;15000000;23500000\n"
+        "14;14;q2;0;2;0;3500000;20000000\n"
+        "14;14;q2;1;2;0;15000000;18500000\n",
+        encoding="utf-8",
+    )
+
+
+def test_assign_orphan_resolves_global_layout_page_and_reads_short_answers(env) -> None:
+    client, headers, base, eval_dir = env["client"], env["headers"], env["base"], env["eval_dir"]
+    _write_copy14_a5_layout(eval_dir)
+
+    r = client.post(f"{base}/orphelines/0/rattacher", headers=headers, json={"copy_id": "14", "page_num": 1})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["assigned"] == {"copy_id": "14", "page_num": 14, "omr_read": True}
+
+    session, _ = load_session(str(eval_dir), with_blobs=True)
+    copy14 = session["scan_results"][14]
+    assert sorted(copy14["pages_unwarped"]) == [14]
+    assert [sa["qid"] for sa in copy14["short_answers"]] == ["q1", "q2"]
+    assert all(sa.get("bbox") and sa.get("crop_png") is not None for sa in copy14["short_answers"])
+    assert copy14.get("name_crop") is not None
+
+    # Une deuxième tentative avec page_num=1 doit détecter le doublon sur la page 14
+    dup = client.post(f"{base}/orphelines/0/rattacher", headers=headers, json={"copy_id": "14", "page_num": 1})
+    assert dup.status_code == 400
+
+
+def test_reprocess_copy_migrates_relative_page_excludes_namefield_and_preserves_validated(env) -> None:
+    client, headers, base, eval_dir = env["client"], env["headers"], env["base"], env["eval_dir"]
+    _write_copy14_a5_layout(eval_dir)
+
+    # Reproduire l'état corrompu : page stockée sous 1, pas de cadres OMR, NAMEFIELD noté comme question
+    payload = _session(eval_dir)
+    payload["scan_results"][14] = {
+        "student_id": "14",
+        "pages_unwarped": {1: _as_u8(_image_bytes("JPEG", (250, 250, 250), (1748, 2480)))},
+        "boxes": [],
+        "short_answers": [
+            {"qid": "NAMEFIELD", "page": 1, "points": None, "is_correct": None, "max": 1.0, "comment": ""},
+            {
+                "qid": "q1",
+                "page": 1,
+                "points": 1.0,
+                "is_correct": True,
+                "max": 1.0,
+                "comment": "",
+                "status": "VALIDATED",
+            },
+            {"qid": "q2", "page": 1, "points": None, "is_correct": None, "max": 1.0, "comment": ""},
+        ],
+        "name_crop": None,
+    }
+    payload["all_scores"][14] = {
+        "student_id": "14",
+        "questions": {
+            "NAMEFIELD": {"type": "short", "points": 0.0, "max": 1.0, "is_correct": False, "status": "PENDING"},
+            "q1": {"type": "short", "points": 1.0, "max": 1.0, "is_correct": True, "status": "VALIDATED"},
+            "q2": {"type": "short", "points": 0.0, "max": 1.0, "is_correct": False, "status": "PENDING"},
+        },
+        "total_points": 1.0,
+        "total_possible": 3.0,
+    }
+    save_session(str(eval_dir), payload, prune=False)
+
+    rel = client.post(f"{base}/copies/14/relire", headers=headers, json={})
+    assert rel.status_code == 200, rel.text
+    body = rel.json()
+    assert body["ok"] is True
+    assert body["pages"] == [14]
+    assert body["reprocessed"]["omr_pages"] == 1
+    assert [it["qid"] for it in body["short_items"]] == ["q1", "q2"]
+
+    session, _ = load_session(str(eval_dir), with_blobs=True)
+    copy14 = session["scan_results"][14]
+    assert sorted(copy14["pages_unwarped"]) == [14]
+    assert all(sa.get("bbox") and sa.get("crop_png") is not None for sa in copy14["short_answers"])
+    by_qid = {sa["qid"]: sa for sa in copy14["short_answers"]}
+    assert by_qid["q1"]["status"] == "VALIDATED"
+    assert by_qid["q1"]["points"] == 1.0
+    assert "NAMEFIELD" not in session["all_scores"][14]["questions"]
+    assert session["all_scores"][14]["total_possible"] == 2.0
+
+    sg_path = eval_dir / "short_answers_grades.json"
+    if sg_path.is_file():
+        sg = json.loads(sg_path.read_text(encoding="utf-8"))
+        assert "NAMEFIELD" not in sg.get("14", {})
+
+
+def test_list_orphans_clears_expected_copy_in_anonymous_mode_or_when_taken(env) -> None:
+    client, headers, base, eval_dir = env["client"], env["headers"], env["base"], env["eval_dir"]
+    (eval_dir / "students.csv").write_text(
+        "id,nom,prenom\n1,DUPONT,Alice\n2,MARTIN,Bruno\n3,BURLOT,Axelle\n",
+        encoding="utf-8",
+    )
+    (eval_dir / "layout.csv").write_text(
+        "copy;page;qid;rid;is_multi;correct;x_sp;y_sp\n"
+        "1;1;q1;0;2;0;100000;200000\n"
+        "2;2;q1;0;2;0;100000;200000\n"
+        "16;16;q1;0;2;0;100000;200000\n",
+        encoding="utf-8",
+    )
+
+    # Cas 1 : mode non-anonyme et copie #3 libre → expected_copy_id = "3", missing_layout_copies contient "16"
+    r1 = client.get(f"{base}/orphelines", headers=headers)
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["anonymous_mode"] is False
+    assert "16" in d1["missing_layout_copies"]
+    u1 = {st["student_id"]: st for st in d1["unassigned_students"]}
+    assert u1["3"]["expected_copy_id"] == "3"
+
+    # Cas 2 : copie #3 déjà occupée par un autre élève → expected_copy_id vide
+    payload = _session(eval_dir)
+    payload["scan_results"][3] = {"student_id": "99", "pages_unwarped": {3: _as_u8(_image_bytes("JPEG", (250, 250, 250)))}}
+    save_session(str(eval_dir), payload, prune=False)
+    r2 = client.get(f"{base}/orphelines", headers=headers)
+    assert r2.status_code == 200
+    u2 = {st["student_id"]: st for st in r2.json()["unassigned_students"]}
+    assert u2["3"]["expected_copy_id"] == ""
+
+    # Cas 3 : mode anonyme activé → expected_copy_id vide pour tous les élèves sans copie
+    (eval_dir / "meta.json").write_text(
+        json.dumps({"name": "DS4", "classe": "2nde", "date": "2026-12-07", "paper_format": "A4", "anonymous_mode": True}),
+        encoding="utf-8",
+    )
+    r3 = client.get(f"{base}/orphelines", headers=headers)
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["anonymous_mode"] is True
+    assert all(st["expected_copy_id"] == "" for st in d3["unassigned_students"])
+
+
+def test_assign_orphan_rejects_student_conflict_on_existing_copy(env) -> None:
+    client, headers, base, eval_dir = env["client"], env["headers"], env["base"], env["eval_dir"]
+
+    r = client.post(
+        f"{base}/orphelines/0/rattacher",
+        headers=headers,
+        json={"copy_id": "1", "page_num": 2, "student_id": "2"},
+    )
+    assert r.status_code == 400
+    assert "DUPONT Alice" in r.json()["detail"]
+
+    session = _session(eval_dir)
+    assert len(session["orphan_pages"]) == 2
+    assert sorted(session["scan_results"][1]["pages_unwarped"]) == [1]

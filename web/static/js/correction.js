@@ -587,6 +587,7 @@
                 self.overview = data;
                 self.overviewError = "";
                 self._syncScaleFromOverview();
+                self._syncEvalOptionFromOverview();
               }
             })
             .catch(function (err) {
@@ -651,6 +652,35 @@
               this.$refs.scanScale.value = str;
             }
           }
+        },
+        _syncEvalOptionFromOverview: function () {
+          var select = this.$refs.evalSelect;
+          if (!select || !this.overview || !this.evalId) {
+            return;
+          }
+          var opt = Array.prototype.find.call(select.options, function (o) {
+            return o.value === this.evalId;
+          }, this);
+          if (!opt) {
+            return;
+          }
+          var ev = this.overview.evaluation || {};
+          var k = this.overview.kpis || {};
+          var classe = ev.classe || opt.getAttribute("data-classe") || "";
+          var name = ev.name || opt.getAttribute("data-name") || "";
+          if (!name) {
+            return;
+          }
+          var count = Number(k.count || 0);
+          var pending = Number(k.short_pending_count || 0);
+          var label = "[" + classe + "] " + name + (count ? " · " + count + " copies" : " · non scannée");
+          if (ev.locked) {
+            label += " 🔒";
+          }
+          if (pending > 0) {
+            label += " · " + pending + " à valider";
+          }
+          opt.textContent = label;
         },
         onOverviewScaleChange: function (event) {
           var valStr = event && event.target ? event.target.value : this.overviewScale;
@@ -3022,18 +3052,27 @@
         },
         get orphanUnassignedOptions() {
           return ((this.orphans && this.orphans.unassigned_students) || []).map(function (st) {
-            var hint = st.expected_copy_id ? "Copie #" + st.expected_copy_id : "nouvelle copie";
+            var hint = st.expected_copy_id ? "Copie #" + st.expected_copy_id : "n° de copie à préciser";
             return {
               value: "student:" + st.student_id + ":" + (st.expected_copy_id || ""),
               label: "➕ " + st.student_name + " (" + hint + ")",
             };
           });
         },
+        get orphanMissingCopies() {
+          return (this.orphans && this.orphans.missing_layout_copies) || [];
+        },
         get hasOrphanUnassigned() {
           return this.orphanUnassignedOptions.length > 0;
         },
         get orphanManualCopy() {
-          return this.orphanTargetValue === "__manual__";
+          if (this.orphanTargetValue === "__manual__") {
+            return true;
+          }
+          if (this.orphanTargetValue.indexOf("student:") === 0) {
+            return !this.orphanTargetValue.slice(8).split(":")[1];
+          }
+          return false;
         },
         onOrphanTargetChange: function (event) {
           this.orphanTargetValue = (event && event.target && event.target.value) || "";
@@ -3062,7 +3101,7 @@
           } else if (target.indexOf("student:") === 0) {
             var parts = target.slice(8).split(":");
             studentId = parts[0] || null;
-            copyId = parts[1] || this._nextFreeCopyId();
+            copyId = parts[1] || ((copyInput && copyInput.value) || "").trim();
           } else if (target === "__manual__") {
             copyId = ((copyInput && copyInput.value) || "").trim();
           }
@@ -3071,7 +3110,9 @@
             return;
           }
           if (!copyId || isNaN(page) || page < 1 || page > 50) {
-            this._setError({ message: "Choisissez un élève ou un numéro de copie, ainsi qu'un numéro de page (1 à 50)." });
+            this._setError({
+              message: "Indiquez le numéro de copie imprimé sur la feuille (ex. Copie 16) ainsi qu'un numéro de page (1 à 50).",
+            });
             return;
           }
           this.busy = true;
@@ -3086,7 +3127,8 @@
               self.orphanZoom = 1;
               self.orphanTargetValue = "";
               self.errorMessage = "";
-              self._setFlash("Page rattachée à la copie #" + copyId + " (page " + page + ").");
+              var assignedPage = (data && data.assigned && data.assigned.page_num) || page;
+              self._setFlash("Page rattachée à la copie #" + copyId + " (page " + assignedPage + ").");
               if (targetSel) {
                 targetSel.value = "";
               }
@@ -3136,8 +3178,7 @@
           this.busy = true;
           postJson(this._evalUrl() + "/copies/" + seg(copyId) + "/relire", {})
             .then(function (data) {
-              self.copyDetail = data;
-              self.copyViewerRev += 1;
+              self._applyCopyDetail(data, true);
               self.errorMessage = "";
               var info = (data && data.reprocessed) || {};
               if (info.omr_pages) {

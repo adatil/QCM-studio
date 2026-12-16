@@ -121,3 +121,45 @@ def test_apply_orphan_page_handles_rotated_has_markers(tmp_path: Path) -> None:
     decoded = cv2.imdecode(out["pages_unwarped"][1], cv2.IMREAD_COLOR)
     assert decoded is not None
     assert decoded.shape[:2] == (engine.page_h_px, engine.page_w_px)
+
+
+def test_apply_orphan_page_resolves_relative_and_global_page_numbers(tmp_path: Path) -> None:
+    """apply_orphan_page résout un n° de page relatif (ex. 1) vers la page globale du layout (ex. 14)."""
+    layout = tmp_path / "layout.csv"
+    layout.write_text(
+        "copy;page;qid;rid;is_multi;correct;x_sp;y_sp\n"
+        "14;14;NAMEFIELD;0;2;0;5000000;30000000\n"
+        "14;14;NAMEFIELD;1;2;0;15000000;31000000\n"
+        "14;14;q1;0;2;0;3500000;25000000\n"
+        "14;14;q1;1;2;0;15000000;23500000\n"
+        "14;14;q2;0;2;0;3500000;20000000\n"
+        "14;14;q2;1;2;0;15000000;18500000\n"
+        "15;40;NAMEFIELD;0;2;0;5000000;30000000\n"
+        "15;40;NAMEFIELD;1;2;0;15000000;31000000\n"
+        "15;40;q1;0;2;0;3500000;25000000\n"
+        "15;40;q1;1;2;0;15000000;23500000\n"
+        "15;41;q2;0;2;0;3500000;30000000\n"
+        "15;41;q2;1;2;0;15000000;28500000\n",
+        encoding="utf-8",
+    )
+    engine = OMREngine(str(layout), paper_format="A5")
+
+    assert engine.resolve_layout_page(14, 1) == 14
+    assert engine.resolve_layout_page(14, 14) == 14
+    assert engine.resolve_layout_page("14", 1) == 14
+    assert engine.resolve_layout_page(15, 1) == 40
+    assert engine.resolve_layout_page(15, 2) == 41
+    assert engine.resolve_layout_page(15, 41) == 41
+
+    img = np.full((engine.page_h_px, engine.page_w_px, 3), 255, dtype=np.uint8)
+    ok, enc = cv2.imencode(".jpg", img)
+    assert ok
+    scan_results: dict = {}
+    entry = {"image_jpg": enc, "has_markers": True}
+
+    out = engine.apply_orphan_page(scan_results, entry, copy_id=14, page_num=1)
+    assert 14 in out["pages_unwarped"]
+    assert 1 not in out["pages_unwarped"]
+    assert len(out["short_answers"]) == 2
+    assert all(sa["page"] == 14 and sa["bbox"] and sa["crop_png"] is not None for sa in out["short_answers"])
+    assert out["name_crop"] is not None
