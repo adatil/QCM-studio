@@ -17,7 +17,7 @@ from web.app import create_app
 def _check_vision_deps() -> None:
     """Vérifie que cv2 (headless), pymupdf, pyzbar et rapidocr_onnxruntime chargent sans DLL manquante."""
     import cv2  # noqa: F401
-    import fitz  # noqa: F401
+    import pymupdf  # noqa: F401
     from pyzbar import pyzbar  # noqa: F401
     from rapidocr_onnxruntime import RapidOCR  # noqa: F401
 
@@ -44,6 +44,7 @@ def main() -> None:
     shutil.copytree(paths.app / "demo" / "data", paths.data, dirs_exist_ok=True)
 
     db = StudioDB(paths.workspace / "studio.db")
+    db.initialize()
     db.refresh_bank(paths.banque)
     facets = db.bank_facets()
     assert facets.get("subjects"), f"Aucune discipline indexée dans studio.db : {facets}"
@@ -65,9 +66,9 @@ def main() -> None:
     pdfs = sorted(paths.evaluations.rglob("*.pdf"))
     assert len(pdfs) >= 2, f"PDFs archivés manquants : {pdfs}"
 
-    import fitz
+    import pymupdf
 
-    with fitz.open(pdfs[0]) as doc:
+    with pymupdf.open(pdfs[0]) as doc:
         pix = doc[0].get_pixmap(dpi=100)
         assert pix.width > 0 and pix.height > 0
     print("PDF generation & pymupdf render OK:", [str(p.name) for p in pdfs])
