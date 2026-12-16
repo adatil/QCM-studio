@@ -9,6 +9,7 @@ import concurrent.futures
 import csv
 import json
 import os
+import re
 
 import cv2
 import numpy as np
@@ -42,6 +43,60 @@ NAME_CROP_PAD_TOP_PX = 70      # ~5,9 mm (au-dessus de la ligne de base)
 NAME_CROP_PAD_BOTTOM_PX = 50   # ~4,2 mm
 
 _WORKER_ENGINE_CACHE = {}
+_ORPHAN_HINT_OCR = None
+_ORPHAN_HINT_OCR_UNAVAILABLE = False
+_COPIE_PAGE_RE = re.compile(r"copie\s*(\d+)\s*[-–—]+\s*page\s*(\d+)", re.IGNORECASE)
+_COPIE_ONLY_RE = re.compile(r"copie\s*(\d+)", re.IGNORECASE)
+_PAGE_ONLY_RE = re.compile(r"page\s*(\d+)", re.IGNORECASE)
+
+
+def _get_orphan_hint_ocr():
+    """Retourne une instance RapidOCR mise en cache (ou ``None`` si indisponible)."""
+    global _ORPHAN_HINT_OCR, _ORPHAN_HINT_OCR_UNAVAILABLE
+    if _ORPHAN_HINT_OCR is not None:
+        return _ORPHAN_HINT_OCR
+    if _ORPHAN_HINT_OCR_UNAVAILABLE:
+        return None
+    try:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _ORPHAN_HINT_OCR = RapidOCR()
+    except Exception:
+        _ORPHAN_HINT_OCR_UNAVAILABLE = True
+        return None
+    return _ORPHAN_HINT_OCR
+
+
+def extract_copy_page_hint_ocr(img_bgr) -> tuple[str | None, int | None]:
+    """Lit la mention imprimée ``Copie N -- Page P`` dans l'en-tête haut-droit d'une page orpheline."""
+    if img_bgr is None or not hasattr(img_bgr, "shape") or len(img_bgr.shape) < 2:
+        return None, None
+    h, w = img_bgr.shape[:2]
+    if h < 20 or w < 20:
+        return None, None
+    crop = img_bgr[0:max(1, int(h * 0.28)), int(w * 0.45):w]
+    if crop.size == 0:
+        return None, None
+    ocr = _get_orphan_hint_ocr()
+    if ocr is None:
+        return None, None
+    try:
+        res, _ = ocr(crop)
+    except Exception:
+        return None, None
+    if not res:
+        return None, None
+    text = " ".join(str(item[1]) for item in res if isinstance(item, (list, tuple)) and len(item) >= 2)
+    if not text:
+        return None, None
+    m = _COPIE_PAGE_RE.search(text)
+    if m:
+        return m.group(1), int(m.group(2))
+    mc = _COPIE_ONLY_RE.search(text)
+    mp = _PAGE_ONLY_RE.search(text)
+    cid = mc.group(1) if mc else None
+    pnum = int(mp.group(1)) if mp else None
+    return cid, pnum
 
 PAPER_SPECS = {
     "A4": {

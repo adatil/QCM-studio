@@ -11,8 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, TypeVar
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -269,5 +269,165 @@ async def api_ai_save(request: Request, payload: AISaveRequest) -> JSONResponse:
         payload.subject,
         payload.theme,
         payload.latex,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+# --------------------------------------------------------------------------- Import / Export & Médias
+
+
+def _safe_filename_header(filename: str, fallback: str) -> str:
+    clean = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in (filename or ""))
+    return clean.strip("._") or fallback
+
+
+@router.get("/api/banque/export/csv")
+async def api_export_csv(
+    request: Request,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    format: str | None = None,  # noqa: A002
+    q: str | None = None,
+    no_skill: bool = False,
+) -> Response:
+    content, fname = await _call(
+        svc.export_csv,
+        _base_dir(request),
+        level=level or None,
+        subject=subject or None,
+        theme=theme or None,
+        skill=skill or None,
+        diff=diff or None,
+        fmt=format or None,
+        text=q or None,
+        no_skill=no_skill,
+    )
+    safe_name = _safe_filename_header(fname, "banque_questions.csv")
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"', **NO_STORE},
+    )
+
+
+@router.get("/api/banque/import/gabarit.csv")
+async def api_import_csv_template() -> Response:
+    content = svc.csv_template_bytes()
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="gabarit_questions.csv"', **NO_STORE},
+    )
+
+
+async def _read_import_bytes(file: UploadFile | None, text: str) -> bytes:
+    if file is not None and file.filename:
+        return await file.read()
+    return (text or "").encode("utf-8")
+
+
+@router.post("/api/banque/import/apercu")
+async def api_import_preview(
+    request: Request,
+    fmt: str = Form("csv"),
+    relpath: str = Form(""),
+    level: str = Form(""),
+    subject: str = Form(""),
+    theme: str = Form(""),
+    text: str = Form(""),
+    file: UploadFile | None = File(None),
+) -> JSONResponse:
+    raw = await _read_import_bytes(file, text)
+    data = await _call(
+        svc.preview_import,
+        _base_dir(request),
+        fmt=fmt,
+        raw_bytes=raw,
+        relpath=relpath or None,
+        level=level,
+        subject=subject,
+        theme=theme,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/import/appliquer")
+async def api_import_commit(
+    request: Request,
+    fmt: str = Form("csv"),
+    relpath: str = Form(""),
+    level: str = Form(""),
+    subject: str = Form(""),
+    theme: str = Form(""),
+    text: str = Form(""),
+    skip_duplicates: bool = Form(True),
+    file: UploadFile | None = File(None),
+) -> JSONResponse:
+    raw = await _read_import_bytes(file, text)
+    data = await _call(
+        svc.commit_import,
+        _base_dir(request),
+        fmt=fmt,
+        raw_bytes=raw,
+        relpath=relpath or None,
+        level=level,
+        subject=subject,
+        theme=theme,
+        skip_duplicates=skip_duplicates,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/image")
+async def api_upload_image(
+    request: Request,
+    relpath: str = Form(""),
+    level: str = Form(""),
+    subject: str = Form(""),
+    file: UploadFile = File(...),
+) -> JSONResponse:
+    raw = await file.read()
+    data = await _call(
+        svc.upload_image,
+        _base_dir(request),
+        raw_bytes=raw,
+        filename=file.filename or "figure.png",
+        relpath=relpath or None,
+        level=level,
+        subject=subject,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.get("/api/banque/theme/export")
+async def api_export_theme_zip(request: Request, relpath: str) -> Response:
+    content, fname = await _call(svc.export_theme_zip, _base_dir(request), relpath)
+    safe_name = _safe_filename_header(fname, "theme.zip")
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"', **NO_STORE},
+    )
+
+
+@router.post("/api/banque/theme/import")
+async def api_import_theme_zip(
+    request: Request,
+    level: str = Form(...),
+    subject: str = Form(...),
+    theme: str = Form(""),
+    file: UploadFile = File(...),
+) -> JSONResponse:
+    raw = await file.read()
+    data = await _call(
+        svc.import_theme_zip,
+        _base_dir(request),
+        raw_bytes=raw,
+        level=level,
+        subject=subject,
+        theme=theme,
     )
     return JSONResponse(data, headers=NO_STORE)

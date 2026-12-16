@@ -896,6 +896,7 @@
             <div>
               <h4 class="conception__subheading" x-text="orphanTitle"></h4>
               <p class="muted" x-text="orphanReason"></p>
+              <p class="muted" x-show="hasOrphanHint" x-text="orphanHintText"></p>
             </div>
             <div class="cluster">
               <button type="button" class="btn btn--ghost btn--sm" :disabled="busy || !orphanHasImage"

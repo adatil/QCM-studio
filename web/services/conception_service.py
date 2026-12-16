@@ -275,6 +275,7 @@ def _dynamic_question(template: Any, theme: str) -> dict[str, Any]:
         "compatible": True,
         "multiple": False,
         "dynamic": True,
+        "diff": "",
     }
 
 
@@ -330,11 +331,19 @@ def _static_questions_from_files(base_dir: Path, level: str, subject: str, theme
     root = _bank_subject(base_dir, level, subject)
     _validate_name(theme, "Thème")
     questions = []
+    file_diffs: dict[Path, str] = {}
     for entry in bank_levels.theme_entries(root, level, subject, theme):
         block, home = entry.block, entry.home
         match = _QUESTION_HEAD_RE.search(block)
         if not match:
             continue
+        if entry.path not in file_diffs:
+            try:
+                head_txt = studio_db._header(entry.path.read_text(encoding="utf-8", errors="ignore"))
+                file_diffs[entry.path] = studio_db.extract_diff_tag(head_txt)
+            except OSError:
+                file_diffs[entry.path] = ""
+        raw_diff = studio_db.extract_diff_tag(block) or file_diffs[entry.path]
         questions.append(
             {
                 "id": match.group(2).strip(),
@@ -347,6 +356,7 @@ def _static_questions_from_files(base_dir: Path, level: str, subject: str, theme
                 # Niveau d'origine si la question est partagée depuis un autre niveau (sinon None)
                 "shared_from": home if home != level else None,
                 "levels": bank_levels.block_levels(block) or entry.header or [],
+                "diff": raw_diff if raw_diff in {"1", "2", "3", "4", "5"} else "",
             }
         )
     return questions
@@ -366,6 +376,7 @@ def _static_questions_from_index(
             "dynamic": False,
             "shared_from": entry.home if entry.home != level else None,
             "levels": entry.levels,
+            "diff": str(entry.diff or "") if str(entry.diff or "") in {"1", "2", "3", "4", "5"} else "",
         }
         for entry in db.theme_entries(level, subject, theme)
         if entry.qid is not None
@@ -392,6 +403,7 @@ def list_questions(
     theme: str,
     answer_format: str = "qcm",
     *,
+    diff: str | None = None,
     _db: studio_db.StudioDB | None | bool = True,
 ) -> list[dict[str, Any]]:
     """Questions d'un thème (statiques puis dynamiques 🎲) : id, aperçu, source LaTeX, compatibilité.
@@ -400,6 +412,9 @@ def list_questions(
     avec repli sur la lecture directe des fichiers. ``_db`` (interne) : index déjà rafraîchi.
     """
     fmt = _normalize_format(answer_format)
+    diff_clean = str(diff or "").strip()
+    if diff_clean and diff_clean not in {"1", "2", "3", "4", "5"}:
+        raise ConceptionError("Difficulté invalide (attendu 1 à 5).")
     _bank_subject(base_dir, level, subject)
     _validate_name(theme, "Thème")
     db = _bank_index(base_dir) if _db is True else (_db or None)
@@ -421,6 +436,8 @@ def list_questions(
     ):
         raise ConceptionError("Thème inconnu.")
     questions.extend(_dynamic_question(template, theme) for template in templates)
+    if diff_clean:
+        questions = [q for q in questions if q.get("diff") == diff_clean]
     return questions
 
 
@@ -1070,6 +1087,7 @@ def pick_random_questions(
     seed: int | None = None,
     exclude_qids: set[str] | list[str] | None = None,
     exclude_class: str | None = None,
+    diff: str | None = None,
 ) -> list[dict[str, Any]]:
     """Tire ``N`` questions compatibles (sans doublon) par thème demandé.
 
@@ -1097,7 +1115,7 @@ def pick_random_questions(
             continue
         pool = [
             q
-            for q in list_questions(base_dir, level, subject, theme, fmt, _db=db or False)
+            for q in list_questions(base_dir, level, subject, theme, fmt, diff=diff, _db=db or False)
             if q["compatible"]
             and (bank_source == "all" or q["dynamic"] == (bank_source == "dynamic"))
             and q["id"] not in excluded

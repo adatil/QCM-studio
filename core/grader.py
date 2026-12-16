@@ -879,6 +879,14 @@ class Grader:
 
         by_email = {}
         by_tokens = {}
+        all_roster_emails = set()
+        all_roster_tokens = set()
+        for info in students_info.values():
+            if info.get("email"):
+                all_roster_emails.add(info["email"])
+            tok_all = self._norm_elea_tokens(f"{info['nom']} {info['prenom']}")
+            if tok_all:
+                all_roster_tokens.add(tok_all)
         unmatched_copies = []
         for copy_id, score_data in all_scores.items():
             sid = str(score_data.get("student_id") or "").strip()
@@ -959,6 +967,7 @@ class Grader:
         used_arcnames = set()
         detected_max_grade = None
         incomplete_skipped = []
+        elea_only_participants = []
 
         with zipfile.ZipFile(output_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for r in rows[1:]:
@@ -996,6 +1005,14 @@ class Grader:
                             if c["copy_id"] not in used_copy_ids:
                                 entry = c
                                 break
+
+                if students_info:
+                    tok_row = self._norm_elea_tokens(full_name)
+                    in_roster = (email_val and email_val in all_roster_emails) or (
+                        tok_row and tok_row in all_roster_tokens
+                    )
+                    if not in_roster and full_name:
+                        elea_only_participants.append({"name": full_name, "participant_id": participant_id})
 
                 if entry is not None:
                     matched_count += 1
@@ -1059,6 +1076,8 @@ class Grader:
             "incomplete_skipped": incomplete_skipped,
             "missing_from_elea": missing_from_elea,
             "missing_from_elea_copies": [m["copy_id"] for m in missing_from_elea],
+            "elea_only_participants": elea_only_participants,
+            "elea_only_count": len(elea_only_participants),
             "max_grade": detected_max_grade,
         }
 

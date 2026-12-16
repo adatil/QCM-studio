@@ -77,6 +77,7 @@ class TirageRequest(BaseModel):
     seed: int | None = None
     exclude_qids: list[str] = Field(default_factory=list, max_length=2000)
     exclude_class: str | None = Field(default=None, min_length=1, max_length=100)
+    diff: str | None = Field(default=None, max_length=2)
 
 
 class QuestionLevelsRequest(BaseModel):
@@ -211,10 +212,11 @@ async def api_questions(
     subject: str = "",
     theme: str = "",
     answer_format: str = "qcm",
+    diff: str = "",
 ) -> Response:
     base = _base_dir(request)
     try:
-        questions = svc.list_questions(base, level, subject, theme, answer_format) if theme else []
+        questions = svc.list_questions(base, level, subject, theme, answer_format, diff=diff or None) if theme else []
     except ConceptionError as exc:
         raise _bad_request(exc) from exc
     if _is_htmx(request):
@@ -223,7 +225,7 @@ async def api_questions(
             "partials/questions_list.html",
             {"questions": questions, "theme": theme, "answer_format": answer_format},
         )
-    return JSONResponse({"theme": theme, "answer_format": answer_format, "questions": questions})
+    return JSONResponse({"theme": theme, "answer_format": answer_format, "diff": diff, "questions": questions})
 
 
 @router.get("/api/conception/recherche")
@@ -404,6 +406,7 @@ async def api_random_draw(request: Request, payload: TirageRequest) -> JSONRespo
             seed=payload.seed,
             exclude_qids=payload.exclude_qids,
             exclude_class=payload.exclude_class,
+            diff=payload.diff or None,
         )
     except ConceptionError as exc:
         raise _bad_request(exc) from exc

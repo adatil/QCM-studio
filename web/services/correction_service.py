@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import binascii
 import csv
+import hashlib
 import io
 import json
 import logging
@@ -1927,6 +1928,7 @@ def run_elea_sync_job(
         "incomplete_count": len(bundle.get("incomplete_skipped") or []),
         "missing_from_elea_copies": list(bundle.get("missing_from_elea_copies") or []),
         "missing_from_elea_count": len(bundle.get("missing_from_elea_copies") or []),
+        "elea_only_count": int(bundle.get("elea_only_count") or 0),
         "grades_summary": str(res.get("grades_summary") or "")[:500],
         "zip_summary": str(res.get("zip_summary") or "")[:500],
     }
@@ -3148,12 +3150,70 @@ def _get_orphan(payload: dict[str, Any], index: int) -> dict[str, Any]:
     return orphans[index]
 
 
+_ORPHAN_HINT_CACHE: dict[str, dict[str, Any] | None] = {}
+_ORPHAN_HINT_CACHE_MAX = 256
+
+
+def _detect_orphan_hint(eval_dir: Path, entry: dict[str, Any]) -> dict[str, Any] | None:
+    """Détecte ``Copie N -- Page P`` dans l'en-tête d'une page orpheline (avec cache mémoire)."""
+    value = _first_image(entry, ORPHAN_IMAGE_KEYS)
+    if value is None:
+        return None
+    raw_bytes: bytes | None = None
+    if isinstance(value, _BlobRef):
+        try:
+            raw_bytes = _read_blob_ref(eval_dir, value)
+        except Exception:
+            raw_bytes = None
+    elif isinstance(value, (bytes, bytearray)):
+        raw_bytes = bytes(value)
+    elif isinstance(value, np.ndarray) and value.ndim == 1:
+        raw_bytes = value.tobytes()
+    elif isinstance(value, dict) and isinstance(value.get("__blob__"), str):
+        blob_path = eval_dir / value["__blob__"]
+        if blob_path.is_file():
+            try:
+                raw_bytes = blob_path.read_bytes()
+            except OSError:
+                raw_bytes = None
+    if not raw_bytes:
+        return None
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+    if digest in _ORPHAN_HINT_CACHE:
+        return _ORPHAN_HINT_CACHE[digest]
+
+    hint: dict[str, Any] | None = None
+    try:
+        import cv2
+
+        from core.omr_engine import extract_copy_page_hint_ocr
+
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img_bgr is not None:
+            cid, pnum = extract_copy_page_hint_ocr(img_bgr)
+            if cid or pnum:
+                hint = {}
+                if cid:
+                    hint["copy_id"] = cid
+                if pnum:
+                    hint["page_num"] = pnum
+    except Exception:
+        hint = None
+
+    if len(_ORPHAN_HINT_CACHE) >= _ORPHAN_HINT_CACHE_MAX:
+        _ORPHAN_HINT_CACHE.clear()
+    _ORPHAN_HINT_CACHE[digest] = hint
+    return hint
+
+
 def list_orphan_pages(base_dir: Path, eval_id: str) -> dict[str, Any]:
     """Pages scannées non identifiées (QR illisible…) et copies/élèves auxquels les rattacher."""
     eval_dir = resolve_eval_dir(base_dir, eval_id)
     payload = _load_payload_with_refs(eval_dir)
     names = _student_names(eval_dir)
     orphans = []
+    orphan_hints: dict[str, dict[str, Any]] = {}
     for index, entry in enumerate(_orphan_list(payload)):
         if not isinstance(entry, dict):
             continue
@@ -3165,6 +3225,10 @@ def list_orphan_pages(base_dir: Path, eval_id: str) -> dict[str, Any]:
                 "has_image": _first_image(entry, ORPHAN_IMAGE_KEYS) is not None,
             }
         )
+        if len(orphan_hints) < 25:
+            hint = _detect_orphan_hint(eval_dir, entry)
+            if hint is not None:
+                orphan_hints[str(index)] = hint
     assigned_sids: set[str] = set()
     copies = []
     for _key, copy_id, data in _iter_copies(payload):
@@ -3222,6 +3286,7 @@ def list_orphan_pages(base_dir: Path, eval_id: str) -> dict[str, Any]:
     return {
         "eval_id": eval_id,
         "orphans": orphans,
+        "orphan_hints": orphan_hints,
         "count": len(orphans),
         "copies": copies,
         "unassigned_students": unassigned_students,

@@ -245,6 +245,21 @@
         aiRemoteSelected: false,
         aiTarget: null, /* {level, subject} de la dernière génération (destination des cartes) */
 
+        ioOpen: false,
+        ioBusy: false,
+        ioFmt: "csv",
+        ioRelpath: "",
+        ioLevel: "",
+        ioSubject: "",
+        ioTheme: "",
+        ioText: "",
+        ioMessage: "",
+        ioErrors: [],
+        zipExportRelpath: "",
+        zipLevel: "",
+        zipSubject: "",
+        zipTheme: "",
+
         init: function () {
           this.loadAllFacets();
           this._search(false);
@@ -890,6 +905,202 @@
             });
         },
 
+        /* ------------------------------------------------ import / export & médias */
+        toggleIo: function () {
+          if (this.ioOpen) {
+            this.closeIo();
+          } else {
+            this.ioOpen = true;
+            if (!this.ioLevel && this.fLevel) {
+              this.ioLevel = this.fLevel;
+            }
+            if (!this.ioSubject && this.fSubject) {
+              this.ioSubject = this.fSubject;
+            }
+            if (!this.zipLevel && this.fLevel) {
+              this.zipLevel = this.fLevel;
+            }
+            if (!this.zipSubject && this.fSubject) {
+              this.zipSubject = this.fSubject;
+            }
+          }
+        },
+        closeIo: function () {
+          this.ioOpen = false;
+        },
+        exportCsv: function () {
+          this._pullFields(this.$refs.filters);
+          var params = new URLSearchParams();
+          if (this.fLevel) { params.set("level", this.fLevel); }
+          if (this.fSubject) { params.set("subject", this.fSubject); }
+          if (this.fTheme) { params.set("theme", this.fTheme); }
+          if (this.fSkill && !this.fNoSkill) { params.set("skill", this.fSkill); }
+          if (this.fDiff) { params.set("diff", this.fDiff); }
+          if (this.fFormat) { params.set("format", this.fFormat); }
+          if (this.fText) { params.set("q", this.fText); }
+          if (this.fNoSkill) { params.set("no_skill", "true"); }
+          window.location.assign("/api/banque/export/csv?" + params.toString());
+        },
+        _buildImportForm: function () {
+          this._pullFields(this.$refs.ioPanel);
+          var form = new FormData();
+          form.append("fmt", this.ioFmt || "csv");
+          form.append("relpath", this.ioRelpath || "");
+          form.append("level", this.ioLevel || "");
+          form.append("subject", this.ioSubject || "");
+          form.append("theme", this.ioTheme || "");
+          form.append("text", this.ioText || "");
+          var fileEl = this.$refs.ioFile;
+          if (fileEl && fileEl.files && fileEl.files[0]) {
+            form.append("file", fileEl.files[0]);
+          }
+          return form;
+        },
+        previewImport: function () {
+          var self = this;
+          if (this.ioBusy) {
+            return;
+          }
+          this.ioBusy = true;
+          this.ioErrors = [];
+          this.ioMessage = "Analyse en cours…";
+          fetchJson("/api/banque/import/apercu", { method: "POST", body: this._buildImportForm() })
+            .then(function (data) {
+              var dups = (data.duplicates || []).length;
+              self.ioErrors = data.errors || [];
+              self.ioMessage =
+                data.count +
+                " question(s) détectée(s) pour « " +
+                data.theme +
+                " »" +
+                (dups ? " (" + dups + " doublon(s) ignoré(s))" : "") +
+                ".";
+            })
+            .catch(function (err) {
+              self.ioMessage = err.message || "Erreur d'analyse.";
+              self.ioErrors = err.errors || [];
+            })
+            .finally(function () {
+              self.ioBusy = false;
+            });
+        },
+        commitImport: function () {
+          var self = this;
+          if (this.ioBusy) {
+            return;
+          }
+          this.ioBusy = true;
+          this.ioErrors = [];
+          this.ioMessage = "Importation en cours…";
+          fetchJson("/api/banque/import/appliquer", { method: "POST", body: this._buildImportForm() })
+            .then(function (data) {
+              self.ioErrors = data.errors || [];
+              self.ioMessage =
+                data.imported_count +
+                " question(s) importée(s) dans " +
+                data.relpath +
+                ".";
+              self.loadAllFacets();
+              self._search(false);
+            })
+            .catch(function (err) {
+              self.ioMessage = err.message || "Échec de l'import.";
+              self.ioErrors = err.errors || [];
+            })
+            .finally(function () {
+              self.ioBusy = false;
+            });
+        },
+        exportThemeZip: function () {
+          this._pullFields(this.$refs.ioPanel);
+          if (!this.zipExportRelpath) {
+            return;
+          }
+          window.location.assign("/api/banque/theme/export?relpath=" + encodeURIComponent(this.zipExportRelpath));
+        },
+        importThemeZip: function () {
+          var self = this;
+          this._pullFields(this.$refs.ioPanel);
+          var fileEl = this.$refs.zipFile;
+          if (!fileEl || !fileEl.files || !fileEl.files[0]) {
+            this.ioMessage = "Sélectionnez une archive .zip à importer.";
+            return;
+          }
+          if (!this.zipLevel || !this.zipSubject) {
+            this.ioMessage = "Indiquez le niveau et la matière de destination.";
+            return;
+          }
+          var form = new FormData();
+          form.append("level", this.zipLevel);
+          form.append("subject", this.zipSubject);
+          form.append("theme", this.zipTheme || "");
+          form.append("file", fileEl.files[0]);
+          this.ioBusy = true;
+          this.ioErrors = [];
+          this.ioMessage = "Import du thème (.zip)…";
+          fetchJson("/api/banque/theme/import", { method: "POST", body: form })
+            .then(function (data) {
+              self.ioMessage =
+                data.imported_count + " question(s) importée(s) dans " + data.relpath + ".";
+              self.loadAllFacets();
+              self._search(false);
+            })
+            .catch(function (err) {
+              self.ioMessage = err.message || "Échec de l'import .zip.";
+              self.ioErrors = err.errors || [];
+            })
+            .finally(function () {
+              self.ioBusy = false;
+            });
+        },
+        triggerImageUpload: function () {
+          if (this.$refs.imageInput) {
+            this.$refs.imageInput.value = "";
+            this.$refs.imageInput.click();
+          }
+        },
+        onImageSelected: function (event) {
+          var self = this;
+          var file = event && event.target && event.target.files && event.target.files[0];
+          if (!file) {
+            return;
+          }
+          this._pullFields(this.$refs.editor);
+          var form = new FormData();
+          form.append("file", file);
+          if (this.relpath) {
+            form.append("relpath", this.relpath);
+          } else if (this.targetRelpath && this.targetRelpath !== NEW_FILE) {
+            form.append("relpath", this.targetRelpath);
+          } else {
+            form.append("level", this.newLevel || this.fLevel || "");
+            form.append("subject", this.newSubject || this.fSubject || "");
+          }
+          this.busy = true;
+          this.saveMessage = "Envoi et traitement de l'image…";
+          fetchJson("/api/banque/image", { method: "POST", body: form })
+            .then(function (data) {
+              self.warnings = data.warnings || [];
+              if (self.mode === "visual") {
+                self.mode = "raw";
+                self.rawReason = "Question avec figure (\\includegraphics).";
+                if (!self.rawLatex && self.latexPreview) {
+                  self.rawLatex = self.latexPreview;
+                }
+              }
+              var raw = (self.rawLatex || "").trim();
+              self.rawLatex = raw ? raw + "\n" + data.latex_snippet : data.latex_snippet;
+              self.saveMessage = "Image enregistrée dans snippets/" + data.filename + " (balise LaTeX ajoutée).";
+            })
+            .catch(function (err) {
+              self.formErrors = err.errors && err.errors.length ? err.errors : [err.message || "Échec upload image."];
+              self.saveMessage = "";
+            })
+            .finally(function () {
+              self.busy = false;
+            });
+        },
+
         /* ------------------------------------------------ générateur IA */
         toggleAi: function () {
           if (this.aiOpen) {
@@ -1486,6 +1697,21 @@
         },
         get loupeSrc() {
           return this.loupeRev ? "/api/conception/apercu/" + encodeURIComponent(this.loupeRev) + "/pages/1.webp" : "";
+        },
+        get ioExpanded() {
+          return this.ioOpen ? "true" : "false";
+        },
+        get ioIsNewTarget() {
+          return !this.ioRelpath;
+        },
+        get hasIoErrors() {
+          return this.ioErrors.length > 0;
+        },
+        get ioErrorRows() {
+          return rows(this.ioErrors, "io");
+        },
+        get noZipExport() {
+          return !this.zipExportRelpath || this.ioBusy;
         },
       };
     });

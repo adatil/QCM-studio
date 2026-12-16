@@ -39,6 +39,20 @@
         </select>
       </label>
 
+      <label class="field">
+        <span class="field__label">Difficulté</span>
+        <select id="diff-select" name="diff" class="input"
+                hx-get="/api/conception/questions" hx-include="#bank-form" hx-target="#questions-list"
+                hx-trigger="change">
+          <option value="">Toutes</option>
+          <option value="1">1 — très facile</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5 — très difficile</option>
+        </select>
+      </label>
+
       <fieldset class="field">
         <legend class="field__label">Thèmes</legend>
         <div id="themes-list" class="theme-list">

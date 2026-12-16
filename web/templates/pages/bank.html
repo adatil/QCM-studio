@@ -13,6 +13,8 @@
     <div class="conception__bar">
       <h2 class="conception__heading">Banque <span class="badge num" x-text="resultCountLabel">0</span></h2>
       <span class="cluster">
+        <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
+                title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
         <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
                 title="Générer des questions par IA à partir d'un sujet ou d'un extrait de cours">✨ Générer IA</button>
         <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
@@ -115,6 +117,118 @@
   </aside>
 
   <div class="bank-page__main">
+  <!-- Import / Export & Partage de thèmes (.zip) -->
+  <section class="bank-ai card stack" aria-labelledby="bank-io-title" x-ref="ioPanel" x-show="ioOpen" x-cloak
+           @input="syncField" @change="syncField" @keydown.escape="closeIo">
+    <div class="conception__bar">
+      <h2 id="bank-io-title" class="conception__heading">📥 Import / Export &amp; Partage de thèmes</h2>
+      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer Import / Export" @click="closeIo">✕</button>
+    </div>
+
+    <div class="cluster">
+      <button type="button" class="btn btn--sm" @click="exportCsv">⬇️ Exporter la recherche (CSV)</button>
+      <a class="btn btn--sm btn--ghost" href="/api/banque/import/gabarit.csv">📄 Gabarit CSV</a>
+    </div>
+
+    <fieldset class="bank-fieldset">
+      <legend>Importer des questions (CSV, Aiken, GIFT)</legend>
+      <div class="bank-grid">
+        <label class="field">
+          <span class="field__label">Format</span>
+          <select class="input input--sm" data-model="ioFmt" :value="ioFmt">
+            <option value="csv">CSV (Calc / Excel)</option>
+            <option value="aiken">Aiken (QCM Moodle)</option>
+            <option value="gift">GIFT simplifié (Moodle)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Fichier cible</span>
+          <select class="input input--sm" data-model="ioRelpath" :value="ioRelpath">
+            <option value="">— Nouveau thème… —</option>
+            <template x-for="fl in fileOptionRows" :key="fl.relpath">
+              <option :value="fl.relpath" x-text="fl.relpath"></option>
+            </template>
+          </select>
+        </label>
+        <label class="field" x-show="ioIsNewTarget">
+          <span class="field__label">Niveau</span>
+          <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list"
+                 data-model="ioLevel" :value="ioLevel">
+        </label>
+        <label class="field" x-show="ioIsNewTarget">
+          <span class="field__label">Matière</span>
+          <input type="text" class="input input--sm" maxlength="60" placeholder="ex. maths" list="bank-subject-list"
+                 data-model="ioSubject" :value="ioSubject">
+        </label>
+        <label class="field" x-show="ioIsNewTarget">
+          <span class="field__label">Thème</span>
+          <input type="text" class="input input--sm" maxlength="99" placeholder="ex. calcul-mental"
+                 data-model="ioTheme" :value="ioTheme">
+        </label>
+        <label class="field bank-grid__wide">
+          <span class="field__label">Fichier (.csv / .txt / .gift)</span>
+          <input type="file" class="input input--sm" accept=".csv,.txt,.gift,.aiken" x-ref="ioFile">
+        </label>
+        <label class="field bank-grid__wide">
+          <span class="field__label">Ou texte collé directement</span>
+          <textarea class="input" rows="4" data-model="ioText" :value="ioText"
+                    placeholder="Collez ici du CSV, Aiken ou GIFT…"></textarea>
+        </label>
+      </div>
+      <div class="cluster">
+        <button type="button" class="btn btn--sm" :disabled="ioBusy" @click="previewImport">🔎 Prévisualiser</button>
+        <button type="button" class="btn btn--primary btn--sm" :disabled="ioBusy" @click="commitImport">📥 Importer</button>
+      </div>
+      <p class="muted" x-show="ioMessage" x-text="ioMessage" role="status"></p>
+      <ul class="bank-errors" role="alert" x-show="hasIoErrors">
+        <template x-for="er in ioErrorRows" :key="er.key">
+          <li x-text="er.text"></li>
+        </template>
+      </ul>
+    </fieldset>
+
+    <fieldset class="bank-fieldset">
+      <legend>Partage d'un thème complet (.zip)</legend>
+      <div class="bank-grid">
+        <label class="field">
+          <span class="field__label">Thème à exporter</span>
+          <select class="input input--sm" data-model="zipExportRelpath" :value="zipExportRelpath">
+            <option value="">— Choisir un fichier .tex —</option>
+            <template x-for="fl in fileOptionRows" :key="fl.relpath">
+              <option :value="fl.relpath" x-text="fl.relpath"></option>
+            </template>
+          </select>
+        </label>
+        <div class="field">
+          <span class="field__label">&nbsp;</span>
+          <button type="button" class="btn btn--sm" :disabled="noZipExport" @click="exportThemeZip">📦 Exporter (.zip)</button>
+        </div>
+        <label class="field">
+          <span class="field__label">Niveau (import .zip)</span>
+          <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list"
+                 data-model="zipLevel" :value="zipLevel">
+        </label>
+        <label class="field">
+          <span class="field__label">Matière (import .zip)</span>
+          <input type="text" class="input input--sm" maxlength="60" placeholder="ex. maths" list="bank-subject-list"
+                 data-model="zipSubject" :value="zipSubject">
+        </label>
+        <label class="field">
+          <span class="field__label">Thème (facultatif)</span>
+          <input type="text" class="input input--sm" maxlength="99" placeholder="nom du .tex si vide"
+                 data-model="zipTheme" :value="zipTheme">
+        </label>
+        <label class="field">
+          <span class="field__label">Archive .zip</span>
+          <input type="file" class="input input--sm" accept=".zip" x-ref="zipFile">
+        </label>
+      </div>
+      <div class="cluster">
+        <button type="button" class="btn btn--sm" :disabled="ioBusy" @click="importThemeZip">📦 Importer le thème (.zip)</button>
+      </div>
+    </fieldset>
+  </section>
+
   <!-- Générateur IA : cartes à relire, enregistrées dans la banque active (linter + studio.db) -->
   <section class="bank-ai card stack" aria-labelledby="bank-ai-title" x-ref="aiPanel" x-show="aiOpen" x-cloak
            @input="syncField" @change="onAiFieldChange" @keydown.escape="closeAi">
@@ -404,6 +518,9 @@
 
       <div class="cluster">
         <button type="submit" class="btn btn--primary btn--sm" :disabled="busy">Enregistrer dans la banque</button>
+        <button type="button" class="btn btn--sm btn--ghost" :disabled="busy" @click="triggerImageUpload"
+                title="Ajouter une image PNG/JPG/PDF 1 page dans snippets/ et insérer son appel LaTeX">🖼️ Insérer une image</button>
+        <input type="file" accept=".png,.jpg,.jpeg,.pdf" hidden x-ref="imageInput" @change="onImageSelected">
         <button type="button" class="btn btn--sm" @click="openLoupe" :disabled="noLoupe">🔎 Aperçu PDF (loupe)</button>
       </div>
     </form>

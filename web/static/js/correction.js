@@ -2254,6 +2254,18 @@
               "⚠️ Copie(s) corrigée(s) introuvable(s) dans Éléa (élève absent ou suspendu ?) : " + labels.join(", ")
             );
           }
+          if (r.elea_only_count) {
+            var eNames = r.elea_only_names || [];
+            if (eNames.length) {
+              lines.push(
+                "ℹ️ Présent(s) sur Éléa mais absent(s) de students.csv (" + r.elea_only_count + ") : " + eNames.join(", ")
+              );
+            } else {
+              lines.push(
+                "ℹ️ Présent(s) sur Éléa mais absent(s) de students.csv : " + r.elea_only_count + " participant(s) (liste de classe à vérifier)."
+              );
+            }
+          }
           if (r.grades_summary) {
             lines.push("Éléa (notes) : " + r.grades_summary);
           }
@@ -2321,6 +2333,10 @@
                 unmatched_count: (s.unmatched_copies || []).length,
                 incomplete_count: (s.incomplete_skipped || []).length,
                 missing_from_elea_copies: s.missing_from_elea_copies || [],
+                elea_only_count: s.elea_only_count || 0,
+                elea_only_names: (s.elea_only_participants || []).map(function (p) {
+                  return p && p.name ? p.name : "";
+                }).filter(Boolean),
               };
               self.eleaMessage =
                 "Export Éléa prêt (" + (s.matched || 0) + " note(s), " + (s.pdfs_added || 0) + " copie(s) PDF).";
@@ -2959,6 +2975,10 @@
           if (this.orphanIndex >= n) {
             this.orphanIndex = Math.max(0, n - 1);
           }
+          var self = this;
+          this.$nextTick(function () {
+            self._applyOrphanHint();
+          });
         },
         openOrphans: function () {
           if (!this.evalId) {
@@ -3016,6 +3036,54 @@
             this.orphanIndex = index;
             this.orphanRotate = 0;
             this.orphanZoom = 1;
+            var self = this;
+            this.$nextTick(function () {
+              self._applyOrphanHint();
+            });
+          }
+        },
+        get currentOrphanHint() {
+          var o = this.currentOrphan;
+          if (!o || !this.orphans || !this.orphans.orphan_hints) {
+            return null;
+          }
+          return this.orphans.orphan_hints[String(o.index)] || null;
+        },
+        get hasOrphanHint() {
+          return Boolean(this.currentOrphanHint && (this.currentOrphanHint.copy_id || this.currentOrphanHint.page_num));
+        },
+        get orphanHintText() {
+          var h = this.currentOrphanHint;
+          if (!h) {
+            return "";
+          }
+          var parts = [];
+          if (h.copy_id) {
+            parts.push("Copie #" + h.copy_id);
+          }
+          if (h.page_num) {
+            parts.push("p. " + h.page_num);
+          }
+          return parts.length ? "💡 Détecté sur la feuille : " + parts.join(" · ") : "";
+        },
+        _applyOrphanHint: function () {
+          var h = this.currentOrphanHint;
+          if (!h) {
+            return;
+          }
+          if (h.copy_id && this.$refs.orphanCopy) {
+            this.$refs.orphanCopy.value = String(h.copy_id);
+          }
+          if (h.copy_id && !this.orphanTargetValue && this.$refs.orphanTarget) {
+            var copies = (this.orphans && this.orphans.copies) || [];
+            var match = copies.some(function (c) {
+              return String(c.copy_id) === String(h.copy_id);
+            });
+            if (match) {
+              var val = "copy:" + h.copy_id;
+              this.$refs.orphanTarget.value = val;
+              this.orphanTargetValue = val;
+            }
           }
         },
         get orphanTitle() {

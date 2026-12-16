@@ -23,16 +23,28 @@ Les messages d'erreur sont destinés aux enseignants : jamais de journal LaTeX b
 
 from __future__ import annotations
 
+import io
+import json
 import os
+import posixpath
 import re
 import tempfile
+import unicodedata
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from core import bank_levels, studio_db
 from core.latex_engine import extract_balanced_block
 from core.paths import bank_root
+from core.question_import_export import (
+    csv_template,
+    export_questions_csv,
+    parse_import_payload,
+)
 from core.question_model import (
     DIFF_MAX,
     DIFF_MIN,
@@ -57,11 +69,18 @@ from web.services import conception_service as conception_svc
 __all__ = [
     "BankError",
     "analyse_latex",
+    "commit_import",
     "convert_question",
+    "csv_template_bytes",
+    "export_csv",
+    "export_theme_zip",
     "facets",
     "get_question",
+    "import_theme_zip",
+    "preview_import",
     "save_question",
     "search",
+    "upload_image",
 ]
 
 QFORMATS = frozenset({"qcm", "questionmult", "short"})
@@ -752,4 +771,539 @@ def save_question(
         "snippets": pending,
         "warnings": warnings,
         "preview": _preview_target(cls, levels, theme, qid),
+    }
+
+
+# --------------------------------------------------------------------------- Import / Export (7.2)
+
+
+def csv_template_bytes() -> bytes:
+    """Retourne le gabarit CSV UTF-8 prêt à télécharger."""
+    return csv_template().encode("utf-8")
+
+
+def export_csv(
+    base_dir: Path,
+    *,
+    level: str | None = None,
+    subject: str | None = None,
+    theme: str | None = None,
+    skill: str | None = None,
+    diff: str | None = None,
+    fmt: str | None = None,
+    text: str | None = None,
+    no_skill: bool = False,
+) -> tuple[bytes, str]:
+    """Exporte en CSV (protégé anti-formules) les questions correspondant aux filtres."""
+    rows = search(
+        base_dir,
+        level=level,
+        subject=subject,
+        theme=theme,
+        skill=skill,
+        diff=diff,
+        qformat=fmt,
+        text=text,
+        no_skill=no_skill,
+        limit=SEARCH_MAX,
+    )
+    bank = _bank(base_dir)
+    models: list[Question] = []
+    for row in rows:
+        rel = row.get("relpath") or ""
+        qid = row.get("qid") or ""
+        if not rel or not qid:
+            continue
+        try:
+            path, cls = _resolve_relpath(bank, rel, must_exist=True)
+            content = path.read_text(encoding="utf-8")
+            s_idx, e_idx = _locate_block(content, cls["theme"], qid)
+            block = content[s_idx:e_idx]
+        except Exception:
+            continue
+        model, _reason = try_from_latex(
+            block, theme=cls["theme"], snippet_loader=_snippet_loader(_snippets_dir(path))
+        )
+        if model is None:
+            meta = _block_meta(block)
+            raw_diff = int(meta["diff"]) if str(meta.get("diff") or "").isdigit() else None
+            qtype = str(row.get("format") or "qcm")
+            if qtype not in QFORMATS:
+                qtype = "qcm"
+            model = Question(
+                id=qid,
+                theme=cls["theme"],
+                qtype=qtype,
+                stem=str(row.get("preview") or qid),
+                choices=[],
+                short_answers=[],
+                skill=meta["skill"],
+                levels=list(meta["levels"]),
+                diff=raw_diff,
+            )
+        models.append(model)
+    fname_parts = [p for p in (level, subject, theme) if p]
+    fname = f"banque_{'_'.join(fname_parts)}.csv" if fname_parts else "banque_questions.csv"
+    return export_questions_csv(models).encode("utf-8"), fname
+
+
+def _resolve_import_target(
+    bank: Path,
+    *,
+    relpath: str | None = None,
+    level: str = "",
+    subject: str = "",
+    theme: str = "",
+    create: bool = False,
+) -> tuple[str, Path, dict[str, str]]:
+    if relpath:
+        path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+        return relpath, path, cls
+    if not (level and subject and theme):
+        raise BankError("Choisissez un fichier cible ou précisez niveau, matière et thème.")
+    if create:
+        return _new_file_target(bank, {"level": level, "subject": subject, "theme": theme})
+    lv = _validate_part(level, "Niveau")
+    sb = _validate_part(subject, "Matière")
+    th = _validate_part(theme, "Thème")
+    validate_theme(th)
+    rel = f"{lv}/{sb}/{th}.tex"
+    path = bank / lv / sb / f"{th}.tex"
+    return rel, path, {"level": lv, "subject": sb, "theme": th}
+
+
+def preview_import(
+    base_dir: Path,
+    *,
+    fmt: str,
+    raw_bytes: bytes,
+    relpath: str | None = None,
+    level: str = "",
+    subject: str = "",
+    theme: str = "",
+) -> dict[str, Any]:
+    """Prévisualise un import CSV / Aiken / GIFT sans modifier la banque."""
+    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        raise BankError("Contenu d'import vide ou trop volumineux (max 5 Mo).")
+    bank = _bank(base_dir)
+    rel, _path, cls = _resolve_import_target(
+        bank, relpath=relpath, level=level, subject=subject, theme=theme, create=False
+    )
+    questions, errors = parse_import_payload(raw_bytes, fmt, theme=cls["theme"])
+    existing = _bank_question_ids(bank)
+    duplicates = [q.id for q in questions if q.id in existing]
+    items = [
+        {
+            "id": q.id,
+            "theme": q.theme,
+            "qtype": q.qtype,
+            "stem": q.stem[:140],
+            "diff": q.diff,
+            "duplicate": q.id in existing,
+        }
+        for q in questions
+    ]
+    return {
+        "ok": True,
+        "relpath": rel,
+        "theme": cls["theme"],
+        "count": len(items),
+        "items": items,
+        "duplicates": duplicates,
+        "errors": errors,
+    }
+
+
+def commit_import(
+    base_dir: Path,
+    *,
+    fmt: str,
+    raw_bytes: bytes,
+    relpath: str | None = None,
+    level: str = "",
+    subject: str = "",
+    theme: str = "",
+    skip_duplicates: bool = True,
+) -> dict[str, Any]:
+    """Valide et écrit les questions importées (CSV/Aiken/GIFT) dans la banque active."""
+    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        raise BankError("Contenu d'import vide ou trop volumineux (max 5 Mo).")
+    bank = _bank(base_dir)
+    rel, path, cls = _resolve_import_target(
+        bank, relpath=relpath, level=level, subject=subject, theme=theme, create=True
+    )
+    target_theme = cls["theme"]
+    questions, errors = parse_import_payload(raw_bytes, fmt, theme=target_theme)
+    if not questions:
+        raise BankError("Aucune question valide à importer.", errors or ["Vérifiez le format."])
+
+    existing = _bank_question_ids(bank)
+    kept: list[Question] = []
+    skipped: list[str] = []
+    used_in_batch: set[str] = set()
+
+    for q in questions:
+        q.theme = target_theme
+        if q.id in existing or q.id in used_in_batch:
+            if skip_duplicates:
+                skipped.append(q.id)
+                continue
+            n = 2
+            base_id = q.id[:100]
+            cand = f"{base_id}-{n}"
+            while cand in existing or cand in used_in_batch:
+                n += 1
+                cand = f"{base_id}-{n}"
+            q.id = cand
+        used_in_batch.add(q.id)
+        kept.append(q)
+
+    if not kept:
+        raise BankError(
+            "Toutes les questions importées existent déjà dans la banque.",
+            [f"Doublon : {qid}" for qid in skipped],
+        )
+
+    blocks = [render_latex(q) for q in kept]
+    content = path.read_text(encoding="utf-8") if path.is_file() else ""
+    joined = "\n\n".join(blocks)
+    if content.strip():
+        new_content = f"{content.rstrip()}\n\n{joined}\n"
+    else:
+        title = target_theme.replace("-", " ").strip().capitalize()
+        new_content = f"% Banque de questions — {title}\n\n{joined}\n"
+
+    lint_errors, warnings = _lint(new_content, bank, rel)
+    if lint_errors:
+        old_errors = set(_lint(content, bank, rel)[0]) if content.strip() else set()
+        fresh = [e for e in lint_errors if e not in old_errors]
+        if fresh:
+            raise BankError("Validation refusée par le linter.", fresh)
+
+    _atomic_write(path, new_content)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "relpath": rel,
+        "theme": target_theme,
+        "imported_count": len(kept),
+        "imported_qids": [q.id for q in kept],
+        "skipped_duplicates": skipped,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+# --------------------------------------------------------------------------- Upload d'images (7.4)
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+_PNG_SIG = b"\x89PNG\r\n\x1a\n"
+_JPEG_SIG = b"\xff\xd8\xff"
+_PDF_SIG = b"%PDF-"
+
+
+def _analyze_bw_readability(rgb_img: Any) -> list[str]:
+    warnings: list[str] = []
+    if rgb_img.width < 120 or rgb_img.height < 60:
+        warnings.append("Image très petite : risque de pixelisation à l'impression.")
+    gray = np.asarray(rgb_img.convert("L"))
+    non_white = gray[gray < 245]
+    if non_white.size == 0:
+        warnings.append("Image quasi blanche détectée.")
+        return warnings
+    pale_ratio = float(np.mean(non_white > 175))
+    if pale_ratio > 0.40 or float(np.std(gray)) < 18.0:
+        warnings.append(
+            "Contraste faible ou tons gris pâles : risque d'effacement sur photocopie noir et blanc."
+        )
+    return warnings
+
+
+def upload_image(
+    base_dir: Path,
+    *,
+    raw_bytes: bytes,
+    filename: str,
+    relpath: str | None = None,
+    level: str = "",
+    subject: str = "",
+) -> dict[str, Any]:
+    """Valide, nettoie (sans EXIF) et enregistre une figure PNG/JPG/PDF 1 page dans ``snippets/``."""
+    from PIL import Image, ImageOps
+
+    if not raw_bytes or len(raw_bytes) > MAX_IMAGE_BYTES:
+        raise BankError("Image vide ou trop volumineuse (maximum 5 Mo).")
+
+    bank = _bank(base_dir)
+    if relpath:
+        path, _cls = _resolve_relpath(bank, relpath, must_exist=True)
+        snip_dir = _snippets_dir(path)
+    elif level and subject:
+        lv = _validate_part(level, "Niveau")
+        sb = _validate_part(subject, "Matière")
+        snip_dir = bank / lv / sb / SNIPPETS_DIRNAME
+    else:
+        raise BankError("Choisissez un fichier cible ou précisez niveau et matière.")
+
+    if not snip_dir.resolve().is_relative_to(bank.resolve()):
+        raise BankError("Chemin de destination invalide.")
+
+    if raw_bytes.startswith(_PDF_SIG):
+        import pymupdf
+
+        try:
+            doc = pymupdf.open(stream=raw_bytes, filetype="pdf")
+        except Exception as exc:
+            raise BankError("Fichier PDF illisible.") from exc
+        try:
+            if len(doc) != 1:
+                raise BankError(f"Seuls les PDF d'une seule page sont acceptés ({len(doc)} pages détectées).")
+            pix = doc[0].get_pixmap(dpi=300, alpha=False)
+            rgb_img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        finally:
+            doc.close()
+    elif raw_bytes.startswith(_PNG_SIG) or raw_bytes.startswith(_JPEG_SIG):
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as opened:
+                im = ImageOps.exif_transpose(opened)
+                if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+                    rgba = im.convert("RGBA")
+                    bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                    bg.paste(rgba, mask=rgba.split()[3])
+                    rgb_img = bg
+                else:
+                    rgb_img = im.convert("RGB")
+        except Exception as exc:
+            raise BankError("Image PNG ou JPEG invalide.") from exc
+    else:
+        raise BankError("Format non supporté (uniquement PNG, JPEG ou PDF 1 page).")
+
+    warnings = _analyze_bw_readability(rgb_img)
+
+    stem_raw = Path(filename or "figure").stem
+    norm = unicodedata.normalize("NFKD", stem_raw).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^A-Za-z0-9-]+", "-", norm).strip("-").lower() or "figure"
+    slug = slug[:60]
+
+    snip_dir.mkdir(parents=True, exist_ok=True)
+    cand = f"{slug}.png"
+    idx = 2
+    while (snip_dir / cand).exists():
+        cand = f"{slug}-{idx}.png"
+        idx += 1
+
+    out_buf = io.BytesIO()
+    rgb_img.save(out_buf, format="PNG", optimize=True)
+    target_file = snip_dir / cand
+    tmp_path = snip_dir / f".{cand}.{uuid.uuid4().hex[:8]}.tmp"
+    tmp_path.write_bytes(out_buf.getvalue())
+    os.replace(tmp_path, target_file)
+
+    latex_snippet = (
+        "\\begin{center}\n"
+        f"\\includegraphics[width=0.7\\linewidth]{{\\snippetpath/{cand}}}\n"
+        "\\end{center}"
+    )
+    return {
+        "ok": True,
+        "filename": cand,
+        "latex_snippet": latex_snippet,
+        "warnings": warnings,
+        "width": rgb_img.width,
+        "height": rgb_img.height,
+    }
+
+
+# --------------------------------------------------------------------------- Export / Import de thème (.zip)
+
+MAX_THEME_ZIP_BYTES = 15 * 1024 * 1024
+MAX_THEME_ZIP_ENTRIES = 100
+MAX_THEME_ZIP_UNCOMPRESSED = 30 * 1024 * 1024
+_IMAGE_REF_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{\\snippetpath/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\}")
+_ELEMENT_START_RE = re.compile(r"\\element\{([^{}]+)\}\{")
+
+
+def _referenced_media_files(tex_content: str) -> set[str]:
+    files = {f"{name}.py" for name in referenced_snippets(tex_content)}
+    files.update(m.group(1) for m in _IMAGE_REF_RE.finditer(tex_content))
+    return files
+
+
+def _extract_element_blocks(tex_content: str) -> list[tuple[str, str]]:
+    blocks: list[tuple[str, str]] = []
+    pos = 0
+    while True:
+        m = _ELEMENT_START_RE.search(tex_content, pos)
+        if not m:
+            break
+        theme_name = m.group(1).strip()
+        try:
+            body, end_idx = extract_balanced_block(tex_content, m.end() - 1)
+        except ValueError:
+            pos = m.end()
+            continue
+        blocks.append((theme_name, body))
+        pos = end_idx
+    return blocks
+
+
+def export_theme_zip(base_dir: Path, relpath: str) -> tuple[bytes, str]:
+    """Exporte un fichier ``.tex`` de thème et ses snippets/images référencés dans un ``.zip``."""
+    bank = _bank(base_dir)
+    path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+    content = path.read_text(encoding="utf-8")
+    snip_dir = _snippets_dir(path)
+    refs = _referenced_media_files(content)
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "theme.json",
+            json.dumps(
+                {"level": cls.get("level_home", ""), "subject": cls.get("subject", ""), "theme": cls["theme"]},
+                ensure_ascii=False,
+                indent=2,
+            ),
+        )
+        zf.writestr(path.name, content)
+        if snip_dir.is_dir():
+            for name in sorted(refs):
+                cand = (snip_dir / name).resolve()
+                if cand.is_file() and cand.is_relative_to(snip_dir.resolve()):
+                    zf.write(cand, arcname=f"{SNIPPETS_DIRNAME}/{name}")
+    return buf.getvalue(), f"{path.stem}.zip"
+
+
+def import_theme_zip(
+    base_dir: Path,
+    *,
+    raw_bytes: bytes,
+    level: str,
+    subject: str,
+    theme: str = "",
+) -> dict[str, Any]:
+    """Importe un thème ``.zip`` (fichier ``.tex`` + snippets) avec détection des doublons d'ID."""
+    if not raw_bytes or len(raw_bytes) > MAX_THEME_ZIP_BYTES:
+        raise BankError("Archive ZIP vide ou trop volumineuse (maximum 15 Mo).")
+
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw_bytes), "r")
+    except zipfile.BadZipFile as exc:
+        raise BankError("Archive ZIP invalide.") from exc
+
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_THEME_ZIP_ENTRIES:
+            raise BankError("Archive ZIP trop volumineuse (trop de fichiers).")
+        total_uncompressed = sum(info.file_size for info in infos)
+        if total_uncompressed > MAX_THEME_ZIP_UNCOMPRESSED:
+            raise BankError("Archive ZIP trop volumineuse après décompression.")
+
+        tex_entries: list[zipfile.ZipInfo] = []
+        snippet_entries: list[tuple[str, bytes]] = []
+        for info in infos:
+            if info.is_dir():
+                continue
+            arc = info.filename
+            if "\\" in arc or arc.startswith("/") or ".." in posixpath.normpath(arc).split("/"):
+                raise BankError(f"Chemin interdit dans l'archive : {arc}")
+            norm_arc = posixpath.normpath(arc)
+            parts = norm_arc.split("/")
+            if len(parts) == 1 and parts[0].endswith(".tex"):
+                tex_entries.append(info)
+            elif len(parts) == 2 and parts[0] == SNIPPETS_DIRNAME:
+                ext = Path(parts[1]).suffix.lower()
+                if ext not in (".py", ".png", ".jpg", ".jpeg", ".pdf"):
+                    raise BankError(f"Extension de snippet non autorisée : {parts[1]}")
+                if not _SNIPPET_READ_RE.fullmatch(parts[1]):
+                    raise BankError(f"Nom de snippet invalide : {parts[1]}")
+                snippet_entries.append((parts[1], zf.read(info)))
+
+        if len(tex_entries) != 1:
+            raise BankError("L'archive doit contenir exactement un fichier .tex à la racine.")
+
+        tex_info = tex_entries[0]
+        tex_raw = zf.read(tex_info).decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+    target_theme_raw = (theme or Path(tex_info.filename).stem).strip()
+    bank = _bank(base_dir)
+    rel, path, cls = _resolve_import_target(
+        bank, level=level, subject=subject, theme=target_theme_raw, create=True
+    )
+    target_theme = cls["theme"]
+
+    blocks = _extract_element_blocks(tex_raw)
+    if not blocks:
+        raise BankError("Aucune question \\element{...} détectée dans le fichier .tex.")
+
+    existing = _bank_question_ids(bank)
+    added_blocks: list[str] = []
+    added_qids: list[str] = []
+    skipped_dups: list[str] = []
+    seen_batch: set[str] = set()
+
+    for _orig_theme, body in blocks:
+        full_block = f"\\element{{{target_theme}}}{{{body}}}"
+        try:
+            validated_block, qid = conception_svc._validate_element_block(full_block, target_theme)
+        except conception_svc.ConceptionError as exc:
+            raise BankError(f"Question invalide dans l'archive : {exc}") from exc
+        if qid in existing or qid in seen_batch:
+            skipped_dups.append(qid)
+            continue
+        seen_batch.add(qid)
+        added_qids.append(qid)
+        added_blocks.append(validated_block)
+
+    if not added_blocks:
+        raise BankError(
+            "Toutes les questions du thème existent déjà dans la banque.",
+            [f"Doublon : {qid}" for qid in skipped_dups],
+        )
+
+    existing_content = path.read_text(encoding="utf-8") if path.is_file() else ""
+    joined = "\n\n".join(added_blocks)
+    if existing_content.strip():
+        new_content = f"{existing_content.rstrip()}\n\n{joined}\n"
+    else:
+        header = bank_levels.header_levels(tex_raw)
+        lvl_line = f"% niveaux: {', '.join(header)}\n" if header else ""
+        title = target_theme.replace("-", " ").strip().capitalize()
+        new_content = f"% Banque de questions — {title}\n{lvl_line}\n{joined}\n"
+
+    pending_py: dict[str, str] = {}
+    for sname, sbytes in snippet_entries:
+        if sname.endswith(".py"):
+            pending_py[sname[:-3]] = sbytes.decode("utf-8", errors="replace")
+
+    errors, warnings = _lint(new_content, bank, rel, pending_py)
+    if errors:
+        old_errors = set(_lint(existing_content, bank, rel)[0]) if existing_content.strip() else set()
+        fresh = [e for e in errors if e not in old_errors]
+        if fresh:
+            raise BankError("Validation refusée par le linter.", fresh)
+
+    snip_dir = _snippets_dir(path)
+    copied_snippets: list[str] = []
+    if snippet_entries:
+        snip_dir.mkdir(parents=True, exist_ok=True)
+        for sname, sbytes in snippet_entries:
+            dest = snip_dir / sname
+            if not dest.exists():
+                tmp_s = snip_dir / f".{sname}.{uuid.uuid4().hex[:8]}.tmp"
+                tmp_s.write_bytes(sbytes)
+                os.replace(tmp_s, dest)
+                copied_snippets.append(sname)
+
+    _atomic_write(path, new_content)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "relpath": rel,
+        "theme": target_theme,
+        "imported_count": len(added_qids),
+        "imported_qids": added_qids,
+        "skipped_duplicates": skipped_dups,
+        "snippets_imported": copied_snippets,
+        "warnings": warnings,
     }

@@ -1565,6 +1565,7 @@
             answer_format: this._formValue("answer_format", "qcm"),
             bank_source: (this.$refs.drawSource && this.$refs.drawSource.value) || "all",
             exclude_qids: this.hideAsked ? Object.keys(this.askedByQid) : [],
+            diff: this._formValue("diff", "") || null,
           };
           this.drawBusy = true;
           this.drawMessage = "Tirage en cours…";
