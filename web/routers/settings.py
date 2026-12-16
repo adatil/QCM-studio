@@ -39,6 +39,8 @@ class UserConfigRequest(BaseModel):
     courses_dir: str | None = Field(default=None, max_length=1024)
     official_bo_pdf: str | None = Field(default=None, max_length=1024)
     elea_url: str | None = Field(default=None, max_length=2000)
+    webdav_url: str | None = Field(default=None, max_length=2000)
+    webdav_username: str | None = Field(default=None, max_length=200)
     theme: str | None = Field(default=None, max_length=20)
     density: str | None = Field(default=None, max_length=20)
     first_run_done: bool | None = None
@@ -157,4 +159,42 @@ async def api_delete_key(request: Request, provider: str) -> JSONResponse:
         result = await run_in_threadpool(svc.remove_api_key, provider, _config_dir(request))
     except SettingsError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _json(result)
+
+
+class WebDAVTestRequest(BaseModel):
+    url: str | None = Field(default=None, max_length=2000)
+    username: str | None = Field(default=None, max_length=200)
+    password: str | None = Field(default=None, max_length=4096)
+
+
+@router.put("/api/parametres/webdav/mot-de-passe")
+async def api_store_webdav_password(request: Request, body: ApiKeyRequest) -> JSONResponse:
+    try:
+        result = await run_in_threadpool(svc.store_webdav_password, body.value, _config_dir(request))
+    except SettingsError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _json(result)
+
+
+@router.delete("/api/parametres/webdav/mot-de-passe")
+async def api_delete_webdav_password(request: Request) -> JSONResponse:
+    try:
+        result = await run_in_threadpool(svc.remove_webdav_password, _config_dir(request))
+    except SettingsError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _json(result)
+
+
+@router.post("/api/parametres/webdav/tester")
+async def api_test_webdav(request: Request, body: WebDAVTestRequest | None = None) -> JSONResponse:
+    req = body or WebDAVTestRequest()
+    result = await run_in_threadpool(
+        svc.test_webdav,
+        req.url,
+        req.username,
+        req.password,
+        _config_dir(request),
+        getattr(request.app.state, "webdav_transport", None),
+    )
     return _json(result)

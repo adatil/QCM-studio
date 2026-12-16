@@ -1307,3 +1307,39 @@ def import_theme_zip(
         "snippets_imported": copied_snippets,
         "warnings": warnings,
     }
+
+
+def sync_bank_webdav(
+    base_dir: Path | None,
+    *,
+    config_dir: Path | None = None,
+    transport: Any = None,
+) -> dict[str, Any]:
+    """Synchronise la banque active avec WebDAV (Nuage / Nextcloud) puis rafraîchit ``studio.db``."""
+    from core import config as config_mod
+    from core import secrets as secrets_mod
+    from core.paths import resolve_paths
+    from core.webdav_sync import WebDAVError, sync_bank
+
+    url = str(config_mod.get("integrations", "webdav_url", "") or "").strip()
+    if not url:
+        raise BankError("Synchronisation WebDAV non configurée (réglez l'URL dans Paramètres).")
+    username = str(config_mod.get("integrations", "webdav_username", "") or "").strip()
+    password = secrets_mod.get_secret("webdav", config_dir=config_dir) or ""
+    manifest_path = resolve_paths().cache_dir / "webdav_sync.json"
+
+    try:
+        report = sync_bank(
+            _bank(base_dir),
+            url,
+            username,
+            password,
+            manifest_path=manifest_path,
+            transport=transport,
+        )
+    except WebDAVError as exc:
+        raise BankError(str(exc)) from exc
+
+    db = _index(base_dir)
+    stats = db.bank_stats() if db is not None else {}
+    return {**report, "stats": stats}

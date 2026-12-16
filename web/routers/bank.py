@@ -431,3 +431,14 @@ async def api_import_theme_zip(
         theme=theme,
     )
     return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/webdav/sync")
+async def api_webdav_sync(request: Request) -> JSONResponse:
+    data = await _call(
+        svc.sync_bank_webdav,
+        _base_dir(request),
+        config_dir=getattr(request.app.state, "config_dir", None),
+        transport=getattr(request.app.state, "webdav_transport", None),
+    )
+    return JSONResponse(data, headers=NO_STORE)

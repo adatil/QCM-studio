@@ -188,6 +188,7 @@
         searching: false,
         searched: false,
         searchError: "",
+        syncingWebdav: false,
 
         editorOpen: false,
         mode: "visual",
@@ -902,6 +903,37 @@
                 self.loupeBusy = false;
                 self.loupeMessage = "Aperçu introuvable.";
               }
+            });
+        },
+
+        /* ------------------------------------------------ synchro WebDAV */
+        get syncWebdavLabel() {
+          return this.syncingWebdav ? "☁️ Synchro…" : "☁️ Synchro";
+        },
+
+        syncWebdav: function () {
+          var self = this;
+          this.syncingWebdav = true;
+          this.searchError = "";
+          fetchJson("/api/banque/webdav/sync", { method: "POST" })
+            .then(function (data) {
+              self.syncingWebdav = false;
+              var pulled = (data.pulled || []).length;
+              var pushed = (data.pushed || []).length;
+              var conflicts = (data.conflicts || []).length;
+              var msg = "Synchro Nuage : " + pulled + " reçu(s), " + pushed + " envoyé(s)";
+              if (conflicts > 0) {
+                msg += ", " + conflicts + " conflit(s) sauvegardé(s) (.conflit.*)";
+              }
+              Alpine.store("toast").show(msg, conflicts > 0 ? "warn" : "ok");
+              self.loadFacets();
+              self.search();
+            })
+            .catch(function (err) {
+              self.syncingWebdav = false;
+              var msg = err && err.message ? err.message : "Synchronisation WebDAV impossible.";
+              self.searchError = msg;
+              Alpine.store("toast").show(msg, "ko");
             });
         },
 

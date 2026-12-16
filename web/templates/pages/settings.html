@@ -64,7 +64,11 @@
            data-courses-dir="{{ user_cfg.courses_dir }}"
            data-courses-suggestion="{{ user_cfg.courses_dir_suggestion }}"
            data-bo-pdf="{{ user_cfg.official_bo_pdf }}"
-           data-elea-url="{{ user_cfg.elea_url }}">
+           data-elea-url="{{ user_cfg.elea_url }}"
+           data-webdav-url="{{ user_cfg.webdav_url }}"
+           data-webdav-username="{{ user_cfg.webdav_username }}"
+           data-webdav-has-password="{{ '1' if user_cfg.webdav_has_password else '0' }}"
+           data-webdav-password-masked="{{ user_cfg.webdav_password_masked }}">
     <h2 id="config-title" class="card__title">Dossiers &amp; intégrations</h2>
     <p class="muted settings__hint">
       Réglages personnels enregistrés dans <code>{{ user_cfg.config_file }}</code> (permissions 0600).
@@ -116,6 +120,33 @@
                spellcheck="false" placeholder="https://…/course/view.php?id=…" x-model="eleaUrl">
         <span class="muted settings__hint">Proposée lors de la synchronisation des notes (vérifiée avant enregistrement).</span>
       </label>
+
+      <label class="config-form__field">
+        <span>URL WebDAV Nuage / Nextcloud (synchro banque)</span>
+        <input type="url" class="input input--sm config-form__input" maxlength="2000" autocomplete="off"
+               spellcheck="false" placeholder="https://nuage03.apps.education.fr/remote.php/dav/files/identifiant/QCM-Banque" x-model="webdavUrl">
+        <span class="muted settings__hint">Active le bouton « Synchroniser » dans <code>/banque</code>. Seule la banque est synchronisée (aucune donnée élève).</span>
+      </label>
+
+      <label class="config-form__field">
+        <span>Identifiant WebDAV Nuage</span>
+        <input type="text" class="input input--sm config-form__input" maxlength="200" autocomplete="off"
+               spellcheck="false" placeholder="prenom.nom" x-model="webdavUsername">
+      </label>
+
+      <div class="config-form__field">
+        <span>Mot de passe d'application WebDAV
+          <span class="badge" :class="webdavHasPassword ? 'badge--ok' : 'badge--empty'" x-text="webdavPwBadge"></span>
+        </span>
+        <div class="cluster">
+          <input type="password" class="input input--sm config-form__input" maxlength="4096" autocomplete="new-password"
+                 placeholder="Mot de passe d'application (trousseau sécurisé)" x-model="webdavPassword">
+          <button type="button" class="btn btn--sm btn--ghost" @click="saveWebdavPassword" :disabled="webdavBusy">Enregistrer le mot de passe</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="clearWebdavPassword" x-show="webdavHasPassword" :disabled="webdavBusy" x-cloak>Effacer</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="testWebdav" :disabled="webdavBusy">Tester</button>
+        </div>
+        <span class="muted settings__hint" x-show="webdavTestMsg" x-text="webdavTestMsg" x-cloak></span>
+      </div>
     </div>
 
     <div class="cluster">

@@ -82,6 +82,9 @@ DEFAULTS = {
     "integrations": {
         # URL Éléa/Moodle proposée par défaut pour la synchronisation des notes ("" = aucune)
         "elea_url": "",
+        # Synchronisation WebDAV de la banque (Nuage / Nextcloud ; mot de passe dans core.secrets)
+        "webdav_url": "",
+        "webdav_username": "",
     },
     "ui": {
         # Apparence de l'interface web (persistée côté serveur : survit au port aléatoire)
@@ -100,6 +103,8 @@ USER_CONFIG_KEYS = frozenset(
         "paths.courses_dir",
         "paths.official_bo_pdf",
         "integrations.elea_url",
+        "integrations.webdav_url",
+        "integrations.webdav_username",
         "ui.theme",
         "ui.density",
         "ui.first_run_done",

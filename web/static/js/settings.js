@@ -217,6 +217,13 @@
         suggestion: "",
         boPdf: "",
         eleaUrl: "",
+        webdavUrl: "",
+        webdavUsername: "",
+        webdavPassword: "",
+        webdavHasPassword: false,
+        webdavPasswordMasked: "",
+        webdavBusy: false,
+        webdavTestMsg: "",
         saving: false,
         message: "",
         ok: false,
@@ -229,6 +236,10 @@
           this.suggestion = ds.coursesSuggestion || "";
           this.boPdf = ds.boPdf || "";
           this.eleaUrl = ds.eleaUrl || "";
+          this.webdavUrl = ds.webdavUrl || "";
+          this.webdavUsername = ds.webdavUsername || "";
+          this.webdavHasPassword = ds.webdavHasPassword === "1";
+          this.webdavPasswordMasked = ds.webdavPasswordMasked || "";
         },
 
         useSuggestion: function () {
@@ -245,6 +256,8 @@
             courses_dir: this.coursesDir,
             official_bo_pdf: this.boPdf,
             elea_url: this.eleaUrl,
+            webdav_url: this.webdavUrl,
+            webdav_username: this.webdavUsername,
           })
             .then(function (data) {
               self.saving = false;
@@ -254,6 +267,8 @@
               self.coursesDir = data.courses_dir || "";
               self.boPdf = data.official_bo_pdf || "";
               self.eleaUrl = data.elea_url || "";
+              self.webdavUrl = data.webdav_url || "";
+              self.webdavUsername = data.webdav_username || "";
               self.warnings = data.warnings || [];
             })
             .catch(function (err) {
@@ -261,6 +276,67 @@
               self.ok = false;
               self.message = err && err.message ? err.message : "Enregistrement impossible.";
             });
+        },
+
+        saveWebdavPassword: function () {
+          var self = this;
+          if (!this.webdavPassword.trim()) {
+            this.webdavTestMsg = "Saisissez un mot de passe d'application.";
+            return;
+          }
+          this.webdavBusy = true;
+          this.webdavTestMsg = "";
+          sendJson("PUT", "/api/parametres/webdav/mot-de-passe", { value: this.webdavPassword })
+            .then(function (data) {
+              self.webdavBusy = false;
+              self.webdavHasPassword = Boolean(data.has_password);
+              self.webdavPasswordMasked = data.password_masked || "";
+              self.webdavPassword = "";
+              self.webdavTestMsg = "Mot de passe enregistré (" + (data.backend || "trousseau") + ").";
+            })
+            .catch(function (err) {
+              self.webdavBusy = false;
+              self.webdavTestMsg = err && err.message ? err.message : "Erreur d'enregistrement.";
+            });
+        },
+
+        clearWebdavPassword: function () {
+          var self = this;
+          this.webdavBusy = true;
+          sendJson("DELETE", "/api/parametres/webdav/mot-de-passe")
+            .then(function () {
+              self.webdavBusy = false;
+              self.webdavHasPassword = false;
+              self.webdavPasswordMasked = "";
+              self.webdavTestMsg = "Mot de passe supprimé.";
+            })
+            .catch(function (err) {
+              self.webdavBusy = false;
+              self.webdavTestMsg = err && err.message ? err.message : "Suppression impossible.";
+            });
+        },
+
+        testWebdav: function () {
+          var self = this;
+          this.webdavBusy = true;
+          this.webdavTestMsg = "Test de connexion…";
+          sendJson("POST", "/api/parametres/webdav/tester", {
+            url: this.webdavUrl,
+            username: this.webdavUsername,
+            password: this.webdavPassword || null,
+          })
+            .then(function (data) {
+              self.webdavBusy = false;
+              self.webdavTestMsg = data.ok ? data.message || "Connexion réussie." : data.error || "Échec.";
+            })
+            .catch(function (err) {
+              self.webdavBusy = false;
+              self.webdavTestMsg = err && err.message ? err.message : "Test impossible.";
+            });
+        },
+
+        get webdavPwBadge() {
+          return this.webdavHasPassword ? this.webdavPasswordMasked || "Enregistré" : "Aucun";
         },
 
         get hasMessage() {

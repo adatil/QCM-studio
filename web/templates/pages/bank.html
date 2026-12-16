@@ -13,6 +13,8 @@
     <div class="conception__bar">
       <h2 class="conception__heading">Banque <span class="badge num" x-text="resultCountLabel">0</span></h2>
       <span class="cluster">
+        <button type="button" class="btn btn--sm btn--ghost" @click="syncWebdav" :disabled="syncingWebdav"
+                title="Synchroniser la banque avec Nuage / Nextcloud (WebDAV)" x-text="syncWebdavLabel">☁️ Synchro</button>
         <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
                 title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
         <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"

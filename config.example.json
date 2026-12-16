@@ -27,7 +27,9 @@
     "albert_ocr_model": "openweight-ocr"
   },
   "integrations": {
-    "elea_url": ""
+    "elea_url": "",
+    "webdav_url": "",
+    "webdav_username": ""
   },
   "ui": {
     "theme": "light",

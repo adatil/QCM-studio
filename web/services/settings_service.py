@@ -373,6 +373,8 @@ CONFIG_FIELDS: dict[str, str] = {
     "courses_dir": "paths.courses_dir",
     "official_bo_pdf": "paths.official_bo_pdf",
     "elea_url": "integrations.elea_url",
+    "webdav_url": "integrations.webdav_url",
+    "webdav_username": "integrations.webdav_username",
     "theme": "ui.theme",
     "density": "ui.density",
     "first_run_done": "ui.first_run_done",
@@ -403,11 +405,12 @@ def suggested_courses_dir(workspace: Path) -> str:
     return str(documents if documents.is_dir() else Path(workspace) / "cours")
 
 
-def get_user_configuration(workspace: Path | None = None) -> dict[str, Any]:
+def get_user_configuration(workspace: Path | None = None, config_dir: Path | None = None) -> dict[str, Any]:
     """Réglages modifiables dans Paramètres (aucun secret) + espace de travail en lecture seule."""
     studio = resolve_paths()
     ws = Path(workspace) if workspace is not None else studio.workspace
     prefs = config.ui_preferences()
+    webdav_pw = secrets_mod.get_secret("webdav", config_dir=config_dir)
     return {
         "workspace": str(ws),
         "legacy": studio.legacy,
@@ -420,6 +423,10 @@ def get_user_configuration(workspace: Path | None = None) -> dict[str, Any]:
         "courses_dir_suggestion": suggested_courses_dir(ws),
         "official_bo_pdf": str(config.get("paths", "official_bo_pdf", "") or ""),
         "elea_url": config.elea_url(),
+        "webdav_url": str(config.get("integrations", "webdav_url", "") or ""),
+        "webdav_username": str(config.get("integrations", "webdav_username", "") or ""),
+        "webdav_has_password": bool(webdav_pw),
+        "webdav_password_masked": secrets_mod.mask_secret(webdav_pw),
         "theme": prefs["theme"],
         "density": prefs["density"],
         "first_run_done": prefs["first_run_done"],
@@ -491,6 +498,21 @@ def save_user_configuration(payload: dict[str, Any], workspace: Path | None = No
                 warnings.append(f"{_ENV_LOCKS[field]} est défini : la variable d'environnement reste prioritaire.")
         elif field == "elea_url":
             value = _clean_elea_url(raw)
+        elif field == "webdav_url":
+            from core.webdav_sync import WebDAVError, validate_webdav_url
+
+            if not isinstance(raw, str):
+                raise SettingsError("URL WebDAV : chaîne attendue.")
+            try:
+                value = validate_webdav_url(raw)
+            except WebDAVError as exc:
+                raise SettingsError(str(exc)) from exc
+        elif field == "webdav_username":
+            if not isinstance(raw, str):
+                raise SettingsError("Identifiant WebDAV : chaîne attendue.")
+            value = raw.strip()
+            if len(value) > 200 or _has_control_chars(value):
+                raise SettingsError("Identifiant WebDAV invalide.")
         elif field == "theme":
             if raw not in config.UI_THEMES:
                 raise SettingsError("Thème inconnu (light ou dark).")
@@ -511,6 +533,44 @@ def save_user_configuration(payload: dict[str, Any], workspace: Path | None = No
     except (OSError, ValueError) as exc:
         raise SettingsError(f"Enregistrement impossible : {exc}") from exc
     return {**get_user_configuration(workspace), "warnings": warnings}
+
+
+def store_webdav_password(value: str, config_dir: Path | None = None) -> dict[str, Any]:
+    """Enregistre le mot de passe d'application WebDAV dans le trousseau sécurisé."""
+    try:
+        backend = secrets_mod.set_secret("webdav", value, config_dir=config_dir)
+    except secrets_mod.SecretsError as exc:
+        raise SettingsError(str(exc)) from exc
+    return {
+        "has_password": True,
+        "password_masked": secrets_mod.mask_secret(value),
+        "backend": backend,
+    }
+
+
+def remove_webdav_password(config_dir: Path | None = None) -> dict[str, Any]:
+    """Supprime le mot de passe d'application WebDAV."""
+    try:
+        secrets_mod.delete_secret("webdav", config_dir=config_dir)
+    except secrets_mod.SecretsError as exc:
+        raise SettingsError(str(exc)) from exc
+    return {"has_password": False, "password_masked": ""}
+
+
+def test_webdav(
+    url: str | None = None,
+    username: str | None = None,
+    password: str | None = None,
+    config_dir: Path | None = None,
+    transport: Any = None,
+) -> dict[str, Any]:
+    """Teste la connexion WebDAV (utilise les valeurs saisies ou enregistrées)."""
+    from core.webdav_sync import test_connection as webdav_test
+
+    eff_url = (url if url is not None else str(config.get("integrations", "webdav_url", "") or "")).strip()
+    eff_user = (username if username is not None else str(config.get("integrations", "webdav_username", "") or "")).strip()
+    eff_pw = password if (password is not None and password.strip()) else (secrets_mod.get_secret("webdav", config_dir=config_dir) or "")
+    return webdav_test(eff_url, eff_user, eff_pw, transport=transport)
 
 
 def ui_template_context() -> dict[str, Any]:
