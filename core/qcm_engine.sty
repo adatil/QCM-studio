@@ -113,17 +113,17 @@
         \fi
       \else
         \ifqcm@afiveformat
-          \node[anchor=north east, fill=white, inner sep=1.5mm] at ([shift={(-14mm,-5mm)}]current page.north east) {%
+          \node (qcmqr) [anchor=north east, fill=white, inner sep=1.5mm] at ([shift={(-14mm,-5mm)}]current page.north east) {%
             \qrcode[height=1.45cm,level=H]{E:\qcm@examid|C:\qcm@copyid|P:\thepage|ID:\qcm@studentid}%
           };
-          \node[anchor=north east, font=\scriptsize\sffamily, text=black!85] at ([shift={(-15mm,-22.5mm)}]current page.north east) {%
+          \node[anchor=north, font=\scriptsize\sffamily, text=black!85, inner sep=1pt] at (qcmqr.south) {%
             Copie \qcm@copyid\ -- Page \thepage%
           };
         \else
-          \node[anchor=north east, fill=white, inner sep=2mm] at ([shift={(-18mm,-6mm)}]current page.north east) {%
+          \node (qcmqr) [anchor=north east, fill=white, inner sep=2mm] at ([shift={(-18mm,-5mm)}]current page.north east) {%
             \qrcode[height=1.8cm,level=H]{E:\qcm@examid|C:\qcm@copyid|P:\thepage|ID:\qcm@studentid}%
           };
-          \node[anchor=north east, font=\scriptsize\sffamily, text=black!85] at ([shift={(-20mm,-28.5mm)}]current page.north east) {%
+          \node[anchor=north, font=\scriptsize\sffamily, text=black!85, inner sep=1pt] at (qcmqr.south) {%
             Copie \qcm@copyid\ -- Page \thepage%
           };
         \fi

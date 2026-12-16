@@ -123,21 +123,21 @@
 
         %%% EN-TÊTE %%%
         \ifQCMIsAFive{%
-          \noindent{\small\bf \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi}
-          \ifnum\showthemes=1
-            \par\noindent{\footnotesize\it Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}}
-          \fi
+          \noindent\begin{minipage}[t]{\dimexpr.75\linewidth+2\fboxsep+2\fboxrule\relax}
+            {\small\bfseries \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi}%
+            \ifnum\showthemes=1
+              \par\smallskip{\footnotesize\itshape Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}}%
+            \fi
+          \end{minipage}\par
           \vspace{1ex}
         }{%
-          \noindent{\bf \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi \hfill \ifnum\shortanswermode=1 Réponses courtes\else QCM\fi}
-
-          \ifnum\showthemes=1
-          \begin{center}
-              \it Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}
-          \end{center}
-          \fi
-
-          \vspace{2ex}
+          \noindent\begin{minipage}[t]{\dimexpr.82\linewidth+2\fboxsep+2\fboxrule\relax}
+            {\bfseries \titreSujet\ifnum\twoversions=1\ -- Sujet \ifodd\value{qcm@copycount}A\else B\fi\fi \hfill \mbox{\ifnum\shortanswermode=1 Réponses courtes\else QCM\fi}}%
+            \ifnum\showthemes=1
+              \par\smallskip{\itshape Thèmes : \foreach \t/\n [count=\i] in \targetthemes {\ifnum\i>1 , \fi \cleanThemeName{\t}}}%
+            \fi
+          \end{minipage}\par
+          \vspace{1.5ex}
         }
 
         \ifnum\anonymousmode=1
@@ -159,7 +159,7 @@
             }}%
         \else
             \noindent\namefield{\fbox{
-                \begin{minipage}{\ifQCMIsAFive{.75\linewidth}{.85\linewidth}}
+                \begin{minipage}{\ifQCMIsAFive{.75\linewidth}{.82\linewidth}}
                     \StrSubstitute{\targetclasse}{_}{\_}[\tempClass]
                     \StrSubstitute{\targetsubject}{_}{\_}[\tempSubj]
                     \ifQCMIsAFive{%
