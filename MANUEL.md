@@ -150,6 +150,19 @@ Chaque proposition est vérifiée (structure, accolades, identifiant unique, com
 
 🔒 Seul le sujet saisi est envoyé, aucune donnée d'élève. Quand le verrou « local uniquement » est actif, les moteurs distants sont grisés dans la liste et refusés par le serveur.
 
+### 3.5b Synchroniser et partager la banque (Nuage / Nextcloud)
+
+La banque de questions (`banque/`) est composée uniquement de fichiers `.tex`, d'extraits et d'images (sans données d'élèves) ; l'index `studio.db` est reconstruit localement. Deux modes permettent de retrouver sa banque entre postes (Linux ↔ Windows) ou de la partager avec des collègues :
+
+1. **Dossier local synchronisé (Palier 1)** :
+   - Soit en synchronisant directement `<workspace>/banque` avec le client Nextcloud / Nuage de votre PC *(en excluant `.git` si la banque est un dépôt Git)* ;
+   - Soit en indiquant le chemin d'un dossier déjà synchronisé dans **Paramètres → Dossiers & intégrations → Dossier de la banque de questions** (`banque_dir` ou variable `QCM_BANQUE_DIR`), puis en redémarrant QCM Studio.
+2. **Connecteur WebDAV intégré (Palier 2, idéal sur PC de lycée sans client Nuage)** :
+   - Sur **Nuage** (`apps.education.fr`), générez un **mot de passe d'application** (*Paramètres → Sécurité → Appareils et sessions*).
+   - Dans **Paramètres → Dossiers & intégrations**, renseignez l'**URL WebDAV** (ex. `https://nuageXX.apps.education.fr/remote.php/dav/files/<identifiant>/Banque-QCM-Studio`), votre **Identifiant WebDAV**, puis enregistrez le **Mot de passe d'application** (stocké dans le trousseau système `keyring` / `secrets.env`) et cliquez sur **Enregistrer** en bas de la carte.
+   - Dans **`/banque`**, cliquez sur **☁️ Synchro** : seuls les fichiers modifiés (`ETag` + `SHA-256`) sont transférés, `studio.db` est rafraîchi automatiquement, aucun fichier n'est supprimé, et en cas de modification concurrente une copie `<nom>.conflit.<date>.tex` est conservée.
+   - **Partage avec un collègue en lecture seule** : si un dossier Nuage partagé est en lecture seule (`HTTP 403` à l'envoi), **☁️ Synchro** bascule automatiquement en mode lecture seule pour récupérer les mises à jour sans toucher aux fichiers locaux du collègue.
+
 ### 3.6 Corrigé détaillé Pronote (IA)
 
 Le bloc **📘 Corrigé détaillé Pronote (IA)** rédige un corrigé pédagogique A4 (démarche pas à pas) à déposer sur Pronote :
@@ -340,7 +353,7 @@ Sans aucune configuration, QCM Studio fonctionne entièrement : conception, tira
 |---|---|
 | **Apparence & Densité** | thème Clair / Sombre, densité Compact / Confort |
 | **Confidentialité & RGPD** | bouton **Couper toute IA distante** |
-| **Dossiers & intégrations** | espace de travail (lecture seule), dossier de cours (génération IA), PDF officiel des automatismes (BO), URL Éléa / Moodle par défaut |
+| **Dossiers & intégrations** | espace de travail (lecture seule), dossier de la banque (`banque_dir`), dossier de cours (génération IA), PDF officiel des automatismes (BO), URL Éléa / Moodle, synchro WebDAV Nuage / Nextcloud |
 | **Moteur IA (OpenAI-compatible)** | profils, clés, modèles, test de connexion |
 | **Moteurs spécialisés & options avancées** | état d'Ollama, Albert, CLI Claude / agy |
 | **Diagnostic de l'environnement** | outils système et bibliothèques Python : *Prêt*, *Manquant* ou *Optionnel* |

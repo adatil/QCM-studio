@@ -131,6 +131,7 @@ Chaque écran suit le schéma **router → service → core** :
 |---|---|
 | `bank_levels.py` | Banque multi-niveaux (tag `% niveaux:`) et double organisation *par niveau* / *par matière-domaine* (`classify_bank_file`, `theme_entries`). |
 | `studio_db.py` | Index SQLite `studio.db` (banque + activité/suivi), synchronisé de façon incrémentale depuis les `.tex` et `evaluations/`, repli fichiers automatique, désactivable par `QCM_STUDIO_DB=0` — voir [`STUDIO_DB.md`](STUDIO_DB.md). |
+| `webdav_sync.py` | Synchronisation WebDAV incrémentale de `banque/` avec Nuage / Nextcloud (`httpx`, `ETag` + `SHA-256`, copies `.conflit.*`, gestion des partages en lecture seule `403`). |
 | `latex_engine.py` | Extraction des blocs `\element`, compatibilité QCM / réponses courtes (`is_question_compatible`, `resolve_qcmoucourt`), métadonnées, assemblage du document monolithique (`build_monolithic_latex`), réécriture absolue de `\snippetpath`, échappement LaTeX. |
 | `generators/` | Registre `REGISTRY` de `QuestionTemplate` (`base.py`) ; un module par thème d'automatismes (`subject="maths"`, `domain="automatismes"`) ; `math_utils.py` pour le formatage à la française. |
 | `compiler.py` | Exécution de `pdflatex` (`-no-shell-escape`, timeout), recherche de TinyTeX/`pdflatex` système (`prefer_system_latex`), extraction des erreurs. |

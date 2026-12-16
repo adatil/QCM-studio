@@ -13,8 +13,8 @@ Rendez-vous sur l'onglet **Releases** du dépôt GitHub et choisissez l'archive 
 
 | Archive | Taille env. | Pour qui ? |
 |---|---|---|
-| **`QCM-Studio-vX.Y.Z-Windows-complet-autoextract.exe`** *(recommandé)* | ~180 Mo | **Clé en main & extraction rapide** (quelques secondes) : Python, toutes les bibliothèques et **TinyTeX** pré-équipé. Fonctionne **hors ligne** et sur un PC de lycée verrouillé. Existe aussi en `.zip` (`…-Windows-complet.zip`). |
-| **`QCM-Studio-vX.Y.Z-Windows-leger.zip`** | ~70 Mo | Si vous disposez déjà d'une installation complète **TeX Live** ou **MiKTeX** (`pdflatex` dans le `PATH`). |
+| **`QCM-Studio-vX.Y.Z-Windows-complet-autoextract.exe`** *(recommandé)* | ~240 Mo | **Clé en main & extraction rapide** (quelques secondes) : Python, toutes les bibliothèques et **TinyTeX** pré-équipé. Fonctionne **hors ligne** et sur un PC de lycée verrouillé. Existe aussi en `.zip` (`…-Windows-complet.zip`, ~340 Mo). |
+| **`QCM-Studio-vX.Y.Z-Windows-leger.zip`** | ~230 Mo | Si vous disposez déjà d'une installation complète **TeX Live** ou **MiKTeX** (`pdflatex` dans le `PATH`). |
 
 Un fichier `SHA256SUMS.txt` accompagne les archives pour vérifier leur intégrité.
 
@@ -44,7 +44,7 @@ Grâce au fichier marqueur `PORTABLE` à la racine du dossier extrait, **tout re
 | `config\` | vos préférences (`config.json`) ; les clés d'API vont dans le Gestionnaire d'identifiants Windows (repli : `config\secrets.env`) |
 | `cache\` | fichiers temporaires |
 
-Vous pouvez sauvegarder le dossier `QCM-Studio\` entier sur une clé USB ou un disque externe.
+Vous pouvez sauvegarder le dossier `QCM-Studio\` entier sur une clé USB ou un disque externe, ou synchroniser uniquement votre banque de questions avec **Nuage / Nextcloud** via le bouton **☁️ Synchro** de `/banque` (réglé dans **Paramètres → Dossiers & intégrations**, sans installer de client Nextcloud sur un PC de lycée).
 
 **Garder ses données sur un lecteur réseau** : laissez l'application sur `C:\` et indiquez l'emplacement de l'espace de travail dans `config\config.json` (les barres obliques inverses sont doublées en JSON) :
 
