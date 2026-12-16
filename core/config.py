@@ -42,6 +42,8 @@ DEFAULT_DOTENV_FILE = os.path.join(PROJECT_ROOT, ".env")
 
 DEFAULTS = {
     "paths": {
+        # Dossier de la banque de questions ("" = <espace de travail>/banque ; ex. dossier Nextcloud/Nuage).
+        "banque_dir": "",
         # Dossier des supports de cours (sélecteur « Cours » de la génération IA).
         # "" = <espace de travail>/cours ; ex. "~/MesCours" dans config.json ou AMC_COURSES_DIR.
         "courses_dir": "",
@@ -94,6 +96,7 @@ DEFAULTS = {
 USER_CONFIG_KEYS = frozenset(
     {
         "workspace",
+        "paths.banque_dir",
         "paths.courses_dir",
         "paths.official_bo_pdf",
         "integrations.elea_url",
@@ -108,6 +111,7 @@ _MAX_USER_VALUE_LEN = 4096
 
 # variable d'environnement -> (section, clé)
 ENV_OVERRIDES = {
+    "QCM_BANQUE_DIR": ("paths", "banque_dir"),
     "AMC_COURSES_DIR": ("paths", "courses_dir"),
     "AMC_BO_PDF": ("paths", "official_bo_pdf"),
     "AMC_CLAUDE_CLI": ("paths", "claude_cli"),

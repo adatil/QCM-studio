@@ -369,6 +369,7 @@ def save_llm_profile(
 
 # Champ de l'API -> clé pointée de core.config (liste blanche de save_user_config).
 CONFIG_FIELDS: dict[str, str] = {
+    "banque_dir": "paths.banque_dir",
     "courses_dir": "paths.courses_dir",
     "official_bo_pdf": "paths.official_bo_pdf",
     "elea_url": "integrations.elea_url",
@@ -377,7 +378,11 @@ CONFIG_FIELDS: dict[str, str] = {
     "first_run_done": "ui.first_run_done",
 }
 # Variables d'environnement prioritaires sur le fichier (champ signalé comme verrouillé).
-_ENV_LOCKS: dict[str, str] = {"courses_dir": "AMC_COURSES_DIR", "official_bo_pdf": "AMC_BO_PDF"}
+_ENV_LOCKS: dict[str, str] = {
+    "banque_dir": "QCM_BANQUE_DIR",
+    "courses_dir": "AMC_COURSES_DIR",
+    "official_bo_pdf": "AMC_BO_PDF",
+}
 _DENSITY_ALIASES = {"confort": "comfortable", "comfortable": "comfortable", "compact": "compact"}
 _MAX_PATH_LEN = 1024
 _MAX_URL_LEN = 2000
@@ -407,6 +412,9 @@ def get_user_configuration(workspace: Path | None = None) -> dict[str, Any]:
         "workspace": str(ws),
         "legacy": studio.legacy,
         "config_file": config.user_config_file_path(),
+        "banque_dir": str(config.get("paths", "banque_dir", "") or ""),
+        "banque_dir_effective": str(studio.banque),
+        "banque_dir_default": str(ws / "banque"),
         "courses_dir": str(config.get("paths", "courses_dir", "") or ""),
         "courses_dir_effective": config.courses_dir(),
         "courses_dir_suggestion": suggested_courses_dir(ws),
@@ -440,10 +448,11 @@ def _clean_path(field: str, raw: Any, workspace: Path | None = None) -> tuple[st
         if not expanded.is_file():
             return value, "Le PDF officiel indiqué n'existe pas (encore) : vérifiez le chemin."
         return value, ""
+    label = "de la banque" if field == "banque_dir" else "de cours"
     if expanded.exists() and not expanded.is_dir():
-        raise SettingsError("Le dossier de cours indiqué est un fichier, pas un dossier.")
+        raise SettingsError(f"Le dossier {label} indiqué est un fichier, pas un dossier.")
     if not expanded.exists():
-        return value, "Le dossier de cours indiqué n'existe pas (encore) : il sera ignoré jusqu'à sa création."
+        return value, f"Le dossier {label} indiqué n'existe pas (encore) : il sera ignoré jusqu'à sa création."
     return value, ""
 
 
@@ -474,7 +483,7 @@ def save_user_configuration(payload: dict[str, Any], workspace: Path | None = No
         raw = payload.get(field)
         if raw is None:
             continue
-        if field in ("courses_dir", "official_bo_pdf"):
+        if field in ("banque_dir", "courses_dir", "official_bo_pdf"):
             value, warning = _clean_path(field, raw, workspace)
             if warning:
                 warnings.append(warning)

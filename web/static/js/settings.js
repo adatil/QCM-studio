@@ -212,6 +212,7 @@
     // Carte « Dossiers & intégrations » : valeurs initiales lues dans les attributs data-*.
     Alpine.data("userConfig", function () {
       return {
+        banqueDir: "",
         coursesDir: "",
         suggestion: "",
         boPdf: "",
@@ -223,6 +224,7 @@
 
         init: function () {
           var ds = this.$el.dataset;
+          this.banqueDir = ds.banqueDir || "";
           this.coursesDir = ds.coursesDir || "";
           this.suggestion = ds.coursesSuggestion || "";
           this.boPdf = ds.boPdf || "";
@@ -239,6 +241,7 @@
           this.message = "";
           this.warnings = [];
           sendJson("POST", "/api/parametres/configuration", {
+            banque_dir: this.banqueDir,
             courses_dir: this.coursesDir,
             official_bo_pdf: this.boPdf,
             elea_url: this.eleaUrl,
@@ -247,6 +250,7 @@
               self.saving = false;
               self.ok = true;
               self.message = "Réglages enregistrés.";
+              self.banqueDir = data.banque_dir || "";
               self.coursesDir = data.courses_dir || "";
               self.boPdf = data.official_bo_pdf || "";
               self.eleaUrl = data.elea_url || "";

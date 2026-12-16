@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "APP_NAME",
+    "BANQUE_ENV_VAR",
     "DEFAULT_WORKSPACE_DIRNAME",
     "HOME_ENV_VAR",
     "PORTABLE_MARKER",
@@ -69,6 +70,7 @@ __all__ = [
 APP_NAME = "qcm-studio"
 DEFAULT_WORKSPACE_DIRNAME = "QCM-Studio"
 HOME_ENV_VAR = "QCM_STUDIO_HOME"
+BANQUE_ENV_VAR = "QCM_BANQUE_DIR"
 PORTABLE_MARKER = "PORTABLE"
 # Alias historiques (AMC Studio), consultés après QCM_STUDIO_HOME.
 WORKSPACE_ENV_VARS: tuple[str, ...] = ("AMC_WORKSPACE", "AMC_STUDIO_HOME")
@@ -158,6 +160,7 @@ class StudioPaths:
     config_dir: Path
     cache_dir: Path
     legacy: bool = False
+    banque_override: Path | None = None
 
     @property
     def data(self) -> Path:
@@ -169,8 +172,10 @@ class StudioPaths:
 
     @property
     def banque(self) -> Path:
-        """Banque de questions : ``<workspace>/banque`` ou, en mode historique,
-        ``<app>/src/questions`` si elle existe encore, sinon la banque de démo ``<app>/demo/banque``."""
+        """Banque de questions : surcharge ``banque_dir`` (``QCM_BANQUE_DIR`` ou ``config.json``),
+        sinon ``<workspace>/banque`` ou, en mode historique, ``<app>/src/questions`` / ``<app>/demo/banque``."""
+        if self.banque_override is not None:
+            return self.banque_override
         if self.legacy:
             historic = self.app / "src" / "questions"
             return historic if historic.is_dir() else self.app / "demo" / "banque"
@@ -222,16 +227,37 @@ def _workspace_from_env() -> Path | None:
     return None
 
 
-def _workspace_from_config(config_file: Path) -> Path | None:
+def _config_payload(config_file: Path) -> dict:
     if not config_file.is_file():
-        return None
+        return {}
     try:
         with open(config_file, encoding="utf-8") as fh:
             payload = json.load(fh)
     except (OSError, ValueError) as exc:
         logger.warning("Configuration %s ignorée (illisible) : %s", config_file, exc)
-        return None
-    value = payload.get("workspace") if isinstance(payload, dict) else None
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _workspace_from_config(config_file: Path) -> Path | None:
+    value = _config_payload(config_file).get("workspace")
+    if isinstance(value, str) and value.strip():
+        return _as_path(value.strip())
+    return None
+
+
+def _banque_from_env() -> Path | None:
+    value = (os.environ.get(BANQUE_ENV_VAR) or "").strip()
+    return _as_path(value) if value else None
+
+
+def _banque_from_config(config_file: Path) -> Path | None:
+    payload = _config_payload(config_file)
+    value = payload.get("banque_dir")
+    if not (isinstance(value, str) and value.strip()):
+        paths_sec = payload.get("paths")
+        if isinstance(paths_sec, dict):
+            value = paths_sec.get("banque_dir")
     if isinstance(value, str) and value.strip():
         return _as_path(value.strip())
     return None
@@ -262,12 +288,14 @@ def resolve_paths(app: str | os.PathLike[str] | None = None) -> StudioPaths:
     else:
         workspace, legacy = (Path.home() / DEFAULT_WORKSPACE_DIRNAME).resolve(), False
 
+    banque_override = _banque_from_env() or _banque_from_config(config_dir / CONFIG_FILENAME)
     paths = StudioPaths(
         app=app_dir,
         workspace=workspace,
         config_dir=config_dir,
         cache_dir=cache_dir,
         legacy=legacy,
+        banque_override=banque_override,
     )
     if legacy:
         legacy_mode_warning(paths)
@@ -407,12 +435,15 @@ def bank_root(
     """
     if banque_dir is not None:
         return _as_path(banque_dir)
+    paths = resolve_paths()
+    if base_dir is None or Path(base_dir).resolve() in (paths.workspace, paths.app):
+        if paths.banque_override is not None:
+            return paths.banque_override
     if base_dir is not None:
         base = Path(base_dir).resolve()
         for candidate in (base / "banque", base / "src" / "questions"):
             if candidate.is_dir():
                 return candidate
-    paths = resolve_paths()
     if base_dir is None or Path(base_dir).resolve() in (paths.workspace, paths.app):
         return paths.banque
     return Path(base_dir).resolve() / "src" / "questions"

@@ -412,3 +412,26 @@ def test_settings_page_with_config_card_keeps_strict_csp(cfg_env) -> None:
 def test_diagnostic_detects_bank_in_separate_workspace(cfg_env) -> None:
     body = cfg_env["client"].get("/api/parametres/diagnostic", headers=cfg_env["headers"]).json()
     assert body["diagnostic"]["bank_present"] is True
+
+
+def test_configuration_banque_dir_save_and_validation(cfg_env, tmp_path: Path) -> None:
+    client, headers = cfg_env["client"], cfg_env["headers"]
+    cloud = tmp_path / "Nuage" / "Banque"
+    cloud.mkdir(parents=True)
+
+    resp = client.post(
+        "/api/parametres/configuration",
+        json={"banque_dir": str(cloud)},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["banque_dir"] == str(cloud)
+    assert data["warnings"] == []
+
+    # Un fichier à la place d'un dossier est rejeté
+    f = tmp_path / "not_a_dir.txt"
+    f.write_text("x", encoding="utf-8")
+    bad = client.post("/api/parametres/configuration", json={"banque_dir": str(f)}, headers=headers)
+    assert bad.status_code == 400
+

@@ -389,3 +389,26 @@ def test_conception_and_snippet_dir_use_banque_when_separated(tmp_path: Path) ->
     assert [q["id"] for q in qs] == ["snt-web-01"]
     assert _snippet_dir("2nde", "snt", ws / "banque") == (theme_dir / "snippets").as_posix()
 
+
+def test_banque_dir_override_via_config_and_env(home: Path, app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = tmp_path / "ws"
+    (ws / "banque").mkdir(parents=True)
+    monkeypatch.setenv(paths.HOME_ENV_VAR, str(ws))
+
+    cloud_bank = tmp_path / "Nextcloud" / "QCM-Banque"
+    cloud_bank.mkdir(parents=True)
+    cfg = home / ".config" / "qcm-studio" / "config.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps({"paths": {"banque_dir": str(cloud_bank)}}), encoding="utf-8")
+
+    sp = paths.resolve_paths(app)
+    assert sp.banque == cloud_bank.resolve()
+    assert paths.bank_root(ws) == cloud_bank.resolve()
+
+    env_bank = tmp_path / "EnvBank"
+    env_bank.mkdir()
+    monkeypatch.setenv(paths.BANQUE_ENV_VAR, str(env_bank))
+    assert paths.resolve_paths(app).banque == env_bank.resolve()
+    assert paths.bank_root(ws) == env_bank.resolve()
+
+

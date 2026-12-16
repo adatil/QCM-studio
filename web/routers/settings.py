@@ -35,6 +35,7 @@ class LLMProfileRequest(BaseModel):
 class UserConfigRequest(BaseModel):
     """Champs facultatifs : seuls ceux fournis (non ``None``) sont modifiés."""
 
+    banque_dir: str | None = Field(default=None, max_length=1024)
     courses_dir: str | None = Field(default=None, max_length=1024)
     official_bo_pdf: str | None = Field(default=None, max_length=1024)
     elea_url: str | None = Field(default=None, max_length=2000)

@@ -74,8 +74,12 @@ Ouvrir QCM Studio aux collègues non familiers avec LaTeX (HG, SVT, SES, langues
 - [x] **Gestion des difficultés** : tags `% diff:1-5` dans les `.tex` et filtre par difficulté dans `/conception` (`/api/conception/questions?diff=` et tirage aléatoire).
 - [x] **Partage de banques entre collègues** : bouton *Exporter / Importer un thème (`.zip`)* avec détection de doublons d'IDs (`/api/banque/theme/export` et `/api/banque/theme/import`).
 - [ ] **Export dossier partagé / Cloud** : publication directe des PDF générés vers un dossier synchronisé (Nuage/Nextcloud, etc.) configuré par l'enseignant.
+- [ ] **Stockage et partage de la banque dans le Nuage / Cloud** *(plan progressif)* :
+  - *Palier 1* : clé optionnelle `"banque_dir"` dans `config.json` (et `/parametres`) pour pointer `banque/` vers un dossier synchronisé (Nuage/Nextcloud, Syncthing) tout en gardant `studio.db`, `data/` et `evaluations/` locaux.
+  - *Palier 2* : connecteur WebDAV intégré (`httpx` + `keyring`) dans `/banque` pour synchroniser de façon incrémentale (`ETag`/`mtime`) avec Nuage / Nextcloud sur PC de lycée verrouillés (copie locale rapide + reconstruction incrémentale de `studio.db`, zéro donnée élève exposée).
+  - *Palier 3 (optionnel)* : banque partagée équipe (lecture seule) + perso, et bouton Pull/Push Git si `banque/` est un dépôt Git.
 - [x] **Mode rapide de création de QCM sur un cours** : parcours express en une étape dans `/conception` (`core/course_extractor.py`, `web/services/express_qcm_service.py`, `/api/conception/express*`) : dépôt ou sélection d'un support de cours (PDF, TeX, TXT/MD, HTML, DOCX, ODT, PPTX ou extrait collé) → génération IA → validation linter/`pdflatex` + enrichissement automatique de la banque (`studio.db` + création/complément du thème `.tex`) + assemblage direct du sujet PDF prêt à imprimer.
 - [x] **Banque multi-niveaux (automatismes)** : tag optionnel `% niveaux: 2nde, 1ere, Terminale` (en-tête de fichier ou question) pour partager les questions d'automatismes entre plusieurs niveaux sans duplication, tout en conservant le repérage « Déjà posée » par `qid` dans `/conception` (`core/bank_levels.py`, validation dans le linter).
 
 ---
-*Dernière mise à jour : 12 décembre 2026*
+*Dernière mise à jour : 16 décembre 2026*

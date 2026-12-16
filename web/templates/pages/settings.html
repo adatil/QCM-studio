@@ -60,6 +60,7 @@
 
   <!-- Dossiers & intégrations (config.json utilisateur, liste blanche) -->
   <section class="card" aria-labelledby="config-title" x-data="userConfig"
+           data-banque-dir="{{ user_cfg.banque_dir }}"
            data-courses-dir="{{ user_cfg.courses_dir }}"
            data-courses-suggestion="{{ user_cfg.courses_dir_suggestion }}"
            data-bo-pdf="{{ user_cfg.official_bo_pdf }}"
@@ -79,6 +80,15 @@
           Pour en changer : variable <code>QCM_STUDIO_HOME</code> ou <code>qcm-studio --import</code>.
         </span>
       </div>
+
+      <label class="config-form__field">
+        <span>Dossier de la banque de questions (ex. Nuage / Nextcloud)
+          {% if user_cfg.locked.banque_dir %}<span class="badge badge--partial">imposé par QCM_BANQUE_DIR</span>{% endif %}
+        </span>
+        <input type="text" class="input input--sm config-form__input" maxlength="1024" autocomplete="off"
+               spellcheck="false" placeholder="{{ user_cfg.banque_dir_default }}" x-model="banqueDir">
+        <span class="muted settings__hint">Vide = <code>{{ user_cfg.banque_dir_default }}</code>. Effectif : <code>{{ user_cfg.banque_dir_effective }}</code>.</span>
+      </label>
 
       <label class="config-form__field">
         <span>Dossier de cours (génération IA)
