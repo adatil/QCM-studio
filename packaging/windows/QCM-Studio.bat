@@ -25,7 +25,7 @@ if not exist "%APP_DIR%\web\__main__.py" (
     exit /b 1
 )
 
-REM Avertissement si lance depuis un lecteur reseau (ex. P:\ au lycee) : tres lent pour Python/TinyTeX
+REM Avertissement si lance depuis un lecteur reseau (ex. P:\ au lycee) ou un dossier OneDrive : tres lent pour Python/TinyTeX
 set "DRIVE=%~d0"
 if /I not "%DRIVE%"=="C:" (
     net use "%DRIVE%" >nul 2>&1
@@ -35,6 +35,14 @@ if /I not "%DRIVE%"=="C:" (
         echo   %LOCALAPPDATA%\QCM-Studio
         echo.
     )
+)
+echo "%ROOT%" | findstr /I "OneDrive" >nul 2>&1
+if not errorlevel 1 (
+    echo [CONSEIL] QCM Studio est dans un dossier OneDrive ^(%ROOT%^).
+    echo La synchronisation cloud de milliers de fichiers ralentit fortement TinyTeX et la base de donnees.
+    echo Pour des performances optimales, deplacez le dossier dans :
+    echo   %LOCALAPPDATA%\QCM-Studio
+    echo.
 )
 
 REM Isolation totale vis-a-vis des installations Python/LaTeX existantes sur le PC

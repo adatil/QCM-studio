@@ -13,16 +13,16 @@ Rendez-vous sur l'onglet **Releases** du dépôt GitHub et choisissez l'archive 
 
 | Archive | Taille env. | Pour qui ? |
 |---|---|---|
-| **`QCM-Studio-vX.Y.Z-Windows-complet.zip`** *(recommandé)* | ~250 Mo | **Clé en main** : Python, toutes les bibliothèques et **TinyTeX** pré-équipé. Fonctionne **hors ligne** et sur un PC de lycée verrouillé. Une variante auto-extractible `…-Windows-complet-autoextract.exe` est également publiée. |
-| **`QCM-Studio-vX.Y.Z-Windows-leger.zip`** | ~90 Mo | Si vous disposez déjà d'une installation complète **TeX Live** ou **MiKTeX** (`pdflatex` dans le `PATH`). |
+| **`QCM-Studio-vX.Y.Z-Windows-complet-autoextract.exe`** *(recommandé)* | ~180 Mo | **Clé en main & extraction rapide** (quelques secondes) : Python, toutes les bibliothèques et **TinyTeX** pré-équipé. Fonctionne **hors ligne** et sur un PC de lycée verrouillé. Existe aussi en `.zip` (`…-Windows-complet.zip`). |
+| **`QCM-Studio-vX.Y.Z-Windows-leger.zip`** | ~70 Mo | Si vous disposez déjà d'une installation complète **TeX Live** ou **MiKTeX** (`pdflatex` dans le `PATH`). |
 
 Un fichier `SHA256SUMS.txt` accompagne les archives pour vérifier leur intégrité.
 
 ## 2. Démarrage (2 clics)
 
-1. **Décompressez** entièrement l'archive (clic droit → *Extraire tout…*) sur le **disque local**, par exemple dans **`%LOCALAPPDATA%\QCM-Studio`** (`C:\Users\<vous>\AppData\Local\QCM-Studio`, accessible sans droits administrateur).
-   > **PC de lycée** : évitez un **lecteur réseau** (`P:\`, `U:\`, `H:\`, *Mes Documents* redirigé) pour l'application : la lecture de milliers de fichiers Python/LaTeX à travers le réseau est 10 à 30× plus lente (le lanceur affiche un conseil dans ce cas). Vos **données** peuvent en revanche rester sur le réseau (§ 3).
-   > Ne lancez pas `QCM-Studio.bat` depuis l'aperçu du ZIP sans l'avoir extrait.
+1. **Décompressez** l'archive (de préférence avec l'`.exe` auto-extractible, beaucoup plus rapide que l'Explorateur Windows) sur le **disque local**, idéalement dans **`%LOCALAPPDATA%\QCM-Studio`** (`C:\Users\<vous>\AppData\Local\QCM-Studio`, accessible sans droits administrateur).
+   > **À éviter** : un **lecteur réseau** (`P:\`, `U:\`, `H:\`) ou un dossier synchronisé par **OneDrive** (*Bureau*, *Documents*) : la lecture/synchronisation de milliers de fichiers Python/LaTeX ralentit fortement le démarrage et les compilations (le lanceur affiche un conseil dans ce cas). Vos **données** peuvent en revanche rester ailleurs (§ 3).
+   > Si vous utilisez un `.zip`, ne lancez pas `QCM-Studio.bat` depuis l'aperçu du ZIP sans l'avoir extrait.
 2. Double-cliquez sur **`QCM-Studio.bat`**.
    - Au premier lancement, Windows SmartScreen peut afficher *« Windows a protégé votre ordinateur »* : cliquez sur **Informations complémentaires** puis **Exécuter quand même**.
    - Au premier lancement, QCM Studio initialise le dossier `workspace\` (banque de questions et classe de démonstration) puis ouvre votre navigateur sur `http://127.0.0.1:…`.

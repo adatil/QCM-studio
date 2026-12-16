@@ -71,14 +71,28 @@ jobs:
           & $pyExe --version
           Get-ChildItem -Path (Join-Path $stage "python") -Recurse -Filter "EXTERNALLY-MANAGED" -ErrorAction SilentlyContinue | Remove-Item -Force
           $env:UV_LINK_MODE = "copy"
-          uv pip install --python $pyExe --system --break-system-packages --no-cache -r requirements.txt
+          # Sous Windows, remplacer opencv-python par opencv-python-headless (sans DLLs GUI/FFmpeg)
+          # et installer rapidocr-onnxruntime sans re-tirer opencv-python.
+          $winReq = Join-Path $PWD "dist\requirements-win.txt"
+          Get-Content "requirements.txt" |
+            Where-Object { $_ -notmatch '^\s*(opencv-python|rapidocr-onnxruntime)\b' } |
+            Set-Content -Path $winReq -Encoding utf8
+          uv pip install --python $pyExe --system --break-system-packages --no-cache -r $winReq
+          $cvLine = (Get-Content "requirements.txt" | Where-Object { $_ -match '^\s*opencv-python==' } | Select-Object -First 1).Trim()
+          $cvVer = $cvLine -replace '^opencv-python==', ''
+          $ocrLine = (Get-Content "requirements.txt" | Where-Object { $_ -match '^\s*rapidocr-onnxruntime==' } | Select-Object -First 1).Trim()
+          uv pip install --python $pyExe --system --break-system-packages --no-cache "opencv-python-headless==$cvVer" pyclipper six Shapely PyYAML onnxruntime tqdm
+          uv pip install --python $pyExe --system --break-system-packages --no-cache --no-deps $ocrLine
+          Remove-Item -Force $winReq
 
-          # Alléger python/ : supprimer les suites de tests et données d'exemple (conserver .pyc pour démarrage rapide)
+          # Alléger python/ : supprimer suites de tests, en-têtes C, libs statiques, PDB et données d'exemple
           $pyRoot = Join-Path $stage "python"
-          foreach ($rel in @("Lib\test", "Lib\idlelib", "Lib\tkinter", "Lib\turtledemo", "Lib\site-packages\matplotlib\mpl-data\sample_data")) {
+          foreach ($rel in @("Include", "libs", "tcl", "Lib\test", "Lib\idlelib", "Lib\tkinter", "Lib\turtledemo", "Lib\site-packages\matplotlib\mpl-data\sample_data")) {
             $p = Join-Path $pyRoot $rel
             if (Test-Path $p) { Remove-Item -Recurse -Force $p }
           }
+          Get-ChildItem -Path $pyRoot -File -Recurse -Include "*.pdb","*.lib" -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
           Get-ChildItem -Path (Join-Path $pyRoot "Lib\site-packages") -Directory -Recurse -Include "tests","test" -ErrorAction SilentlyContinue |
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           & $pyExe -m compileall -q (Join-Path $pyRoot "Lib\site-packages")
@@ -101,7 +115,7 @@ jobs:
           Copy-Item -Path "INSTALL_WINDOWS.md" -Destination (Join-Path $stage "LISEZMOI_WINDOWS.md")
           Set-Content -Path (Join-Path $stage "PORTABLE") -Value "QCM Studio portable mode marker" -Encoding ascii
           $pyExe = Join-Path $stage "python\python.exe"
-          & $pyExe -m compileall -q (Join-Path $appDir "core") (Join-Path $appDir "web")
+          & $pyExe -m compileall -q $appDir
 
       - name: Package Windows-leger.zip (sans TinyTeX)
         env:
@@ -111,7 +125,8 @@ jobs:
           $outDir = Join-Path $PWD "dist\release"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           $zipPath = Join-Path $outDir "QCM-Studio-$ver-Windows-leger.zip"
-          Compress-Archive -Path (Join-Path $PWD "dist\QCM-Studio") -DestinationPath $zipPath -CompressionLevel Optimal
+          & 7z a -tzip -mx=7 -mmt=on $zipPath (Join-Path $PWD "dist\QCM-Studio") | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Echec compression $zipPath" }
           Get-Item $zipPath | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,1)}}
 
       - name: Download TinyTeX-1 and install required LaTeX packages
@@ -166,9 +181,11 @@ jobs:
           & $tlmgr option srcfiles 0
           & $tlmgr install @pkgs
 
-          # Supprimer les documentations TeX eventuelles pour reduire le nombre de fichiers
+          # Supprimer les documentations TeX eventuelles et pré-indexer la base de fichiers ls-R
           $texDoc = Join-Path $stage "tinytex\texmf-dist\doc"
           if (Test-Path $texDoc) { Remove-Item -Recurse -Force $texDoc }
+          $mktexlsr = Join-Path (Split-Path $tlmgr -Parent) "mktexlsr.exe"
+          if (Test-Path $mktexlsr) { & $mktexlsr }
 
       - name: Smoke test portable pack (real PDF generation + web app)
         run: |
@@ -196,7 +213,8 @@ jobs:
           $outDir = Join-Path $PWD "dist\release"
           $srcDir = Join-Path $PWD "dist\QCM-Studio"
           $zipPath = Join-Path $outDir "QCM-Studio-$ver-Windows-complet.zip"
-          Compress-Archive -Path $srcDir -DestinationPath $zipPath -CompressionLevel Optimal
+          & 7z a -tzip -mx=7 -mmt=on $zipPath $srcDir | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Echec compression $zipPath" }
 
           $sfxPath = @("C:\Program Files\7-Zip\7z.sfx", "C:\Program Files\7-Zip\7zCon.sfx") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if ($sfxPath) {
