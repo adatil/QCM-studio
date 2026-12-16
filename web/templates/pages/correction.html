@@ -502,6 +502,8 @@
                   title="Redresser une copie scannée à l'envers (affichage uniquement)">↻ Pivoter 180°</button>
           <button type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="reprocessCopy"
                   title="Relire cette copie par OMR et recaler les questions sur le bon sujet (A/B)">🔄 Relire</button>
+          <button type="button" class="btn btn--ghost btn--sm" :disabled="busy || !copyViewerHasPage" @click="detachCopyPage"
+                  title="Renvoyer cette page vers les pages orphelines (pour la rattacher à une autre copie)">✂️ Détacher</button>
           <button type="button" class="btn btn--danger btn--sm" :disabled="busy" @click="deleteCopy"
                   title="Supprimer cette copie de la session (mauvais scan, doublon…)">🗑️ Supprimer</button>
         </div>

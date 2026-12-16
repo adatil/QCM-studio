@@ -1369,3 +1369,46 @@ def test_scan_pdf_rejects_invalid_mode_and_forwards_replace(env, monkeypatch) ->
     assert r_ok.status_code == 202
     assert submitted[-1]["kwargs"]["mode"] == "replace"
 
+
+def test_elea_export_reports_missing_students_without_leaking_names_in_sse(env, monkeypatch) -> None:
+    """Signale les copies notées absentes du CSV Éléa, sans fuiter de nom élève dans le résultat SSE."""
+    from core import elea_client
+
+    client, headers = env["client"], env["headers"]
+    _eval_dir, eval_id = _prepare_elea_evaluation(env["tmp_path"])
+
+    worksheet_only_alice = (
+        b"Identifiant,Nom complet,Adresse de courriel,Statut,Note,Note maximale\n"
+        b"Participant 101,DUPONT Alice,alice@example.invalid,Aucun travail remis,,20\n"
+    )
+    r_man = client.post(
+        f"/api/correction/evaluations/{eval_id}/elea/bundle",
+        headers=headers,
+        files={"file": ("worksheet.csv", worksheet_only_alice, "text/csv")},
+    )
+    assert r_man.status_code == 200, r_man.text
+    summary = r_man.json()["summary"]
+    assert summary["matched"] == 1
+    assert summary["missing_from_elea_copies"] == ["2"]
+    assert summary["missing_from_elea"][0]["name"] == "MARTIN Bruno"
+
+    def fake_sync(target_url, profile_dir, out_dir, build_bundle_fn, **_kwargs):
+        out = Path(out_dir)
+        ws = out / "elea_ws.csv"
+        ws.write_bytes(worksheet_only_alice)
+        bundle = build_bundle_fn(str(ws), str(out / "elea_notes_import.csv"), str(out / "elea_copies_feedback.zip"))
+        return {"assign_url": _ELEA_ASSIGN_URL, "bundle": bundle, "grades_summary": "1 note modifiée"}
+
+    monkeypatch.setattr(elea_client, "sync_to_elea", fake_sync)
+    r_sync = client.post(
+        f"/api/correction/evaluations/{eval_id}/elea/sync",
+        headers=headers,
+        json={"target_url": _ELEA_ASSIGN_URL, "max_grade": 20},
+    )
+    assert r_sync.status_code == 202
+    _events, result = _run_job(client, headers, r_sync.json()["job_id"])
+    assert result["missing_from_elea_copies"] == ["2"]
+    assert result["missing_from_elea_count"] == 1
+    assert "MARTIN" not in json.dumps(result)
+    assert "DUPONT" not in json.dumps(result)
+

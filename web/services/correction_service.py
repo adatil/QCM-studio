@@ -72,6 +72,7 @@ __all__ = [
     "check_ai_engine_allowed",
     "check_name_engine_allowed",
     "delete_copy",
+    "detach_copy_page",
     "dismiss_orphan_page",
     "generate_makeup_pdf",
     "get_copy_detail",
@@ -1924,6 +1925,8 @@ def run_elea_sync_job(
         "pdfs_added": pdfs_added,
         "unmatched_count": len(bundle.get("unmatched_copies") or []),
         "incomplete_count": len(bundle.get("incomplete_skipped") or []),
+        "missing_from_elea_copies": list(bundle.get("missing_from_elea_copies") or []),
+        "missing_from_elea_count": len(bundle.get("missing_from_elea_copies") or []),
         "grades_summary": str(res.get("grades_summary") or "")[:500],
         "zip_summary": str(res.get("zip_summary") or "")[:500],
     }
@@ -3621,6 +3624,106 @@ def delete_copy(base_dir: Path, eval_id: str, copy_id: str) -> dict[str, Any]:
 
     info = _write_session(eval_dir, mutate, force_save=True)
     return {"ok": True, **info}
+
+
+def detach_copy_page(
+    base_dir: Path, eval_id: str, copy_id: str, page_num: int
+) -> dict[str, Any]:
+    """Détache ``page_num`` d'une copie et la renvoie dans ``orphan_pages`` pour la réassocier."""
+    copy_id = _validate_copy_id(copy_id)
+    if isinstance(page_num, bool) or not isinstance(page_num, int) or not 1 <= page_num <= 10_000:
+        raise CorrectionError("Numéro de page invalide.")
+    eval_dir = resolve_eval_dir(base_dir, eval_id)
+
+    def mutate(payload: dict[str, Any]) -> tuple[list[Any], dict[str, Any]]:
+        key, data = _find_copy(payload, copy_id)
+        raw_img = None
+        for dict_key in _PAGES_KEYS:
+            raw_pages = data.get(dict_key)
+            if isinstance(raw_pages, dict):
+                raw_img = raw_pages.get(page_num)
+                if raw_img is None:
+                    raw_img = raw_pages.get(str(page_num))
+                if raw_img is not None:
+                    break
+        if raw_img is None:
+            raise CorrectionNotFoundError(f"Page {page_num} introuvable dans la copie #{copy_id}.")
+
+        if isinstance(raw_img, np.ndarray) and raw_img.ndim == 1:
+            image_jpg = raw_img
+        else:
+            pil_img = _crop_to_image(eval_dir, raw_img)
+            buf = io.BytesIO()
+            pil_img.convert("RGB").save(buf, format="JPEG", quality=92)
+            image_jpg = np.frombuffer(buf.getvalue(), dtype=np.uint8)
+
+        for dict_key in _PAGES_KEYS:
+            raw_pages = data.get(dict_key)
+            if isinstance(raw_pages, dict):
+                raw_pages.pop(page_num, None)
+                raw_pages.pop(str(page_num), None)
+
+        data["boxes"] = [
+            b for b in data.get("boxes") or []
+            if not isinstance(b, dict) or _page_of(b.get("page")) != page_num
+        ]
+        data["short_answers"] = [
+            sa for sa in data.get("short_answers") or []
+            if not isinstance(sa, dict) or _page_of(sa.get("page")) != page_num
+        ]
+
+        orphans = payload.get("orphan_pages")
+        if not isinstance(orphans, list):
+            orphans = payload["orphan_pages"] = []
+        orphans.append(
+            {
+                "scan_page_idx": page_num,
+                "reason": f"Page détachée de la copie #{copy_id}",
+                "image_jpg": image_jpg,
+                "has_markers": True,
+            }
+        )
+
+        remaining = _page_numbers(_copy_pages_dict(data))
+        if not remaining and not data.get("manual_copy"):
+            scan_results = payload.get("scan_results")
+            if isinstance(scan_results, dict):
+                scan_results.pop(key, None)
+            all_scores = payload.get("all_scores")
+            if isinstance(all_scores, dict):
+                all_scores.pop(key, None)
+                all_scores.pop(str(copy_id), None)
+                if str(copy_id).isdigit():
+                    all_scores.pop(int(copy_id), None)
+            return [], {
+                "copy_id": copy_id,
+                "page_num": page_num,
+                "copy_deleted": True,
+                "orphans_count": len(orphans),
+            }
+
+        return [key], {
+            "copy_id": copy_id,
+            "page_num": page_num,
+            "copy_deleted": False,
+            "orphans_count": len(orphans),
+        }
+
+    info = _write_session(eval_dir, mutate, force_save=True)
+    if info["copy_deleted"]:
+        return {
+            "ok": True,
+            "detached": info,
+            "copy_deleted": True,
+            "orphans_count": info["orphans_count"],
+        }
+    return {
+        **get_copy_detail(base_dir, eval_id, copy_id),
+        "ok": True,
+        "detached": info,
+        "copy_deleted": False,
+        "orphans_count": info["orphans_count"],
+    }
 
 
 # --------------------------------------------------------------------------- pré-correction IA (mosaïque)

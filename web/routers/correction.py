@@ -654,6 +654,12 @@ async def api_delete_copy(request: Request, eval_id: str, copy_id: str) -> JSONR
     return JSONResponse(data, headers={"Cache-Control": NO_STORE})
 
 
+@router.post("/api/correction/evaluations/{eval_id}/copies/{copy_id}/pages/{page_num}/detacher")
+async def api_detach_copy_page(request: Request, eval_id: str, copy_id: str, page_num: int) -> JSONResponse:
+    data = await _call(svc.detach_copy_page, _base_dir(request), eval_id, copy_id, page_num)
+    return JSONResponse(data, headers={"Cache-Control": NO_STORE})
+
+
 # --------------------------------------------------------------------------- pré-correction IA (mosaïque)
 
 

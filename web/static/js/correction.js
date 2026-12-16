@@ -2238,6 +2238,22 @@
           if (r.incomplete_count) {
             lines.push("Copies incomplètes (note laissée vide) : " + r.incomplete_count);
           }
+          var missingCopies = r.missing_from_elea_copies || [];
+          if (missingCopies.length) {
+            var namesByCopy = {};
+            ((this.overview && this.overview.copies) || []).forEach(function (c) {
+              if (c.student_name) {
+                namesByCopy[String(c.copy_id)] = c.student_name;
+              }
+            });
+            var labels = missingCopies.map(function (cid) {
+              var nm = namesByCopy[String(cid)];
+              return nm ? nm + " (copie #" + cid + ")" : "copie #" + cid;
+            });
+            lines.push(
+              "⚠️ Copie(s) corrigée(s) introuvable(s) dans Éléa (élève absent ou suspendu ?) : " + labels.join(", ")
+            );
+          }
           if (r.grades_summary) {
             lines.push("Éléa (notes) : " + r.grades_summary);
           }
@@ -2298,6 +2314,14 @@
               self.eleaPct = 100;
               self.eleaBundleReady = Boolean(data && (data.csv_ready || data.zip_ready));
               var s = (data && data.summary) || {};
+              self.eleaResult = {
+                matched: s.matched || 0,
+                elea_total: s.elea_total || 0,
+                pdfs_added: s.pdfs_added || 0,
+                unmatched_count: (s.unmatched_copies || []).length,
+                incomplete_count: (s.incomplete_skipped || []).length,
+                missing_from_elea_copies: s.missing_from_elea_copies || [],
+              };
               self.eleaMessage =
                 "Export Éléa prêt (" + (s.matched || 0) + " note(s), " + (s.pdfs_added || 0) + " copie(s) PDF).";
             })
@@ -3077,16 +3101,6 @@
         onOrphanTargetChange: function (event) {
           this.orphanTargetValue = (event && event.target && event.target.value) || "";
         },
-        _nextFreeCopyId: function () {
-          var maxId = 0;
-          ((this.orphans && this.orphans.copies) || []).forEach(function (c) {
-            var n = parseInt(c.copy_id, 10);
-            if (!isNaN(n) && n > maxId) {
-              maxId = n;
-            }
-          });
-          return String(maxId + 1);
-        },
         assignOrphan: function () {
           var self = this;
           var o = this.currentOrphan;
@@ -3188,6 +3202,42 @@
               } else {
                 self._setFlash("Relecture terminée pour la copie #" + copyId + ".");
               }
+              self.loadQuestions();
+              self.loadDoubts();
+              self._afterCopyWrite();
+            })
+            .catch(function (err) {
+              self._afterWriteError(err);
+            })
+            .finally(function () {
+              self.busy = false;
+            });
+        },
+        detachCopyPage: function () {
+          var self = this;
+          var copyId = this.copyViewerCopyId;
+          var pageNum = this.copyViewerPages[this.copyViewerIndex];
+          if (!copyId || !pageNum || this.busy) {
+            return;
+          }
+          var msg = "Renvoyer la page " + pageNum + " de la copie #" + copyId + " vers les pages orphelines ?";
+          if (this.copyViewerPages.length <= 1) {
+            msg += "\n(La copie #" + copyId + " n'ayant plus de page, elle sera retirée jusqu'au rattachement.)";
+          }
+          if (!window.confirm(msg)) {
+            return;
+          }
+          this.busy = true;
+          postJson(this._evalUrl() + "/copies/" + seg(copyId) + "/pages/" + seg(pageNum) + "/detacher", {})
+            .then(function (data) {
+              if (data && data.copy_deleted) {
+                self.closeCopyViewer();
+              } else {
+                self._applyCopyDetail(data, false);
+              }
+              self.errorMessage = "";
+              self._setFlash("Page " + pageNum + " renvoyée vers les pages orphelines.");
+              self.loadOrphans();
               self.loadQuestions();
               self.loadDoubts();
               self._afterCopyWrite();

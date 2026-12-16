@@ -570,3 +570,40 @@ def test_assign_orphan_rejects_student_conflict_on_existing_copy(env) -> None:
     session = _session(eval_dir)
     assert len(session["orphan_pages"]) == 2
     assert sorted(session["scan_results"][1]["pages_unwarped"]) == [1]
+
+
+def test_detach_copy_page_moves_page_back_to_orphans(env) -> None:
+    client, headers, base, eval_dir = env["client"], env["headers"], env["base"], env["eval_dir"]
+
+    # Rattacher l'orpheline 0 en page 2 de la copie 1 -> copie 1 a [1, 2], il reste 1 orpheline
+    r_att = client.post(f"{base}/orphelines/0/rattacher", headers=headers, json={"copy_id": "1", "page_num": 2})
+    assert r_att.status_code == 200, r_att.text
+
+    # Détacher la page 2 de la copie 1 -> copie 1 revient à [1] et l'orpheline réapparaît
+    r_det = client.post(f"{base}/copies/1/pages/2/detacher", headers=headers, json={})
+    assert r_det.status_code == 200, r_det.text
+    b1 = r_det.json()
+    assert b1["ok"] is True
+    assert b1["copy_deleted"] is False
+    assert b1["pages"] == [1]
+    assert b1["orphans_count"] == 2
+
+    orphans = client.get(f"{base}/orphelines", headers=headers).json()["orphans"]
+    assert len(orphans) == 2
+    assert "#1" in orphans[-1]["reason"]
+    r_img = client.get(f"{base}/orphelines/{orphans[-1]['index']}.webp", headers=headers)
+    assert r_img.status_code == 200 and _is_webp(r_img.content)
+
+    # Détacher l'unique page 1 de la copie 2 -> copie 2 supprimée de la session, orphelines = 3
+    r_det2 = client.post(f"{base}/copies/2/pages/1/detacher", headers=headers, json={})
+    assert r_det2.status_code == 200, r_det2.text
+    b2 = r_det2.json()
+    assert b2["ok"] is True
+    assert b2["copy_deleted"] is True
+    assert b2["orphans_count"] == 3
+    sess = _session(eval_dir)
+    assert 2 not in sess["scan_results"] and "2" not in sess["scan_results"]
+    assert 2 not in sess["all_scores"] and "2" not in sess["all_scores"]
+
+    # Page inexistante -> 404
+    assert client.post(f"{base}/copies/1/pages/99/detacher", headers=headers, json={}).status_code == 404

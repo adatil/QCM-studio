@@ -1089,6 +1089,7 @@ def test_conception_no_longer_exposes_question_generation(client, bank):
 def test_generate_evaluation_keeps_identical_dynamic_questions_in_corrige(tmp_path: Path, monkeypatch):
     """main.tex et corrige.tex partagent la même graine : les questions dynamiques sont identiques."""
     import re
+
     from core.generation import generate_evaluation
     from core.latex_engine import build_answer_key_from_latex
 

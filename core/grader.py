@@ -1040,12 +1040,25 @@ class Grader:
             writer = csv.writer(f, delimiter=delimiter)
             writer.writerows(rows)
 
+        missing_from_elea = []
+        for copy_id, score_data in all_scores.items():
+            if copy_id in used_copy_ids:
+                continue
+            sid = str(score_data.get("student_id") or "").strip()
+            info = students_info.get(sid)
+            if not sid or not info:
+                continue
+            full = f"{info['nom']} {info['prenom']}".strip()
+            missing_from_elea.append({"copy_id": str(copy_id), "student_id": sid, "name": full})
+
         return {
             "elea_total": elea_total,
             "matched": matched_count,
             "pdfs_added": pdfs_added,
             "unmatched_copies": unmatched_copies,
             "incomplete_skipped": incomplete_skipped,
+            "missing_from_elea": missing_from_elea,
+            "missing_from_elea_copies": [m["copy_id"] for m in missing_from_elea],
             "max_grade": detected_max_grade,
         }
 
