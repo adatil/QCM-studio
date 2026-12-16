@@ -21,7 +21,7 @@
 
 | Étape | Écran | Ce que vous faites |
 |---|---|---|
-| **1. Conception** | `/conception` | Filtrez la banque (niveau, matière, format, source), composez le sujet (sélection manuelle, tirage au sort, questions dynamiques 🎲 ou générées par IA), vérifiez l'aperçu PDF et la loupe, puis générez les sujets PDF (A4/A5, sujets A/B, copies nominatives ou anonymes), le corrigé professeur et, si vous le souhaitez, un **corrigé détaillé Pronote** rédigé par IA. |
+| **1. Conception & Banque** | `/conception`, `/banque` | Composez un sujet (filtres niveau, discipline, domaine, difficulté, source, tirage au sort, questions dynamiques 🎲) ou utilisez le mode rapide **Express QCM** depuis un support de cours. L'écran `/banque` permet de créer/éditer sans LaTeX, importer/exporter (CSV/XLSX/Aiken/GIFT, `.zip`), générer par IA et synchroniser via Nuage/Nextcloud (WebDAV). |
 | **2. Impression / Scan OMR** | `/correction` | Imprimez, faites composer, scannez le paquet de copies en PDF puis lancez le scan : les QCM sont notés immédiatement (barème `mz1`, proportionnel ou standard). Les paquets suivants (retardataires, rattrapages) s'**ajoutent** sans écraser vos corrections. |
 | **3. Mosaïque réponses courtes** | `/correction` › *Réponses courtes* | Corrigez toutes les réponses manuscrites d'une même question d'un coup d'œil (✓ 1 / ½ 0,5 / ✗ 0), avec pré-correction et groupement IA facultatifs. |
 | **4. Noms & copies** | `/correction` › *Associer noms*, *Orphelines*, *Doutes QCM* | Associez les copies anonymes aux élèves (OCR local, Ollama vision local ou manuel), rattachez les pages dont le QR code est illisible, tranchez les cases douteuses, ajustez l'échelle de notation (points bruts, /20, /10, /5, autre…). |
@@ -57,8 +57,8 @@ Guide complet : [`INSTALL_LINUX.md`](INSTALL_LINUX.md) · dépendances système 
 
 ### Windows 10 / 11 (pack portable)
 
-1. Téléchargez `QCM-Studio-vX.Y.Z-Windows-complet.zip` (Python + TinyTeX inclus) depuis l'onglet *Releases* du dépôt.
-2. Décompressez-le sur le disque local (ex. `%LOCALAPPDATA%\QCM-Studio`), **pas** sur un lecteur réseau.
+1. Téléchargez `QCM-Studio-vX.Y.Z-Windows-complet-autoextract.exe` (~240 Mo, extraction rapide, Python + TinyTeX inclus) depuis l'onglet *Releases* du dépôt.
+2. Décompressez-le sur le disque local (ex. `%LOCALAPPDATA%\QCM-Studio`), **pas** sur un lecteur réseau ni dans un dossier OneDrive.
 3. Double-cliquez sur `QCM-Studio.bat` : le navigateur s'ouvre sur `http://127.0.0.1:…`.
 
 Aucun droit administrateur n'est nécessaire. Guide complet : [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md).

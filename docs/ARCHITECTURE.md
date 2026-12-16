@@ -139,6 +139,8 @@ Chaque écran suit le schéma **router → service → core** :
 | `evaluation_manager.py` | Rangement et découverte des évaluations, chemins standard (`session.json`, `scores.json`, `exports/notes_pronote.csv`, `copies_corrigees/`…). |
 | `detailed_solution.py` | Corrigé détaillé Pronote par IA (LaTeX éditable puis recompilé). |
 | `ai_service.py`, `ai_cli.py` | Génération de questions par IA (API ou CLI `claude` / `agy`, sans `--dangerously-skip-permissions`). |
+| `course_extractor.py` | Extraction de texte depuis supports de cours (PDF, TeX, TXT/MD, HTML, DOCX, ODT, PPTX) pour le mode **Express QCM**. |
+| `question_model.py`, `question_import_export.py` | Modèle visuel `Question ↔ LaTeX` et import/export CSV, XLSX, Aiken, GIFT. |
 
 ### 4.3 Correction
 

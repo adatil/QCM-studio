@@ -109,7 +109,7 @@ L'écran comporte trois colonnes : **Banque de questions**, **Sélection** (pani
 
 Le format filtre la liste : en *Réponses courtes*, seules les questions compatibles sont cochables (`\reponsecourte`, `\qcmoucourt`, marqueurs `% short-ok` / `% format:short`, ou question à réponse unique dont l'attendu est court). Une question marquée `% format:short-only` n'apparaît pas en QCM, et `% qcm-only` l'exclut des réponses courtes. Le format est **commun à toute l'évaluation** ; les questions `\qcmoucourt{…}{…}` s'adaptent automatiquement au format choisi.
 
-**Banque multi-niveaux et tags.** Une question taguée `% niveaux: 2nde, 1ere` apparaît dans chacun de ces niveaux sans duplication de fichier. Cliquez une question puis cochez **Niveaux : 2nde / 1ère / Terminale** sous la *Source LaTeX* pour modifier ce tag en un clic (écrit dans le `.tex`). Les tags `% skill:` (compétence), `% diff:` (difficulté) et `% format:` sont indexés dans `studio.db` et interrogeables par `/api/conception/recherche` ; avec une **Classe** choisie, **Masquer déjà posées** masque et exclut du tirage les questions déjà posées. Voir [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md).
+**Banque multi-niveaux et tags.** Une question taguée `% niveaux: 2nde, 1ere` apparaît dans chacun de ces niveaux sans duplication de fichier. Cliquez une question puis cochez **Niveaux : 2nde / 1ère / Terminale** sous la *Source LaTeX* pour modifier ce tag en un clic (écrit dans le `.tex`). Les tags `% skill:` (compétence), `% diff:` (difficulté `1` à `5`, filtrable dans `/conception` et au tirage aléatoire) et `% format:` sont indexés dans `studio.db` et interrogeables par `/api/conception/recherche` ; avec une **Classe** choisie, **Masquer déjà posées** masque et exclut du tirage les questions déjà posées. Voir [`docs/STUDIO_DB.md`](docs/STUDIO_DB.md).
 
 ### 3.2 Composer la sélection
 
@@ -162,6 +162,20 @@ La banque de questions (`banque/`) est composée uniquement de fichiers `.tex`, 
    - Dans **Paramètres → Dossiers & intégrations**, renseignez l'**URL WebDAV** (ex. `https://nuageXX.apps.education.fr/remote.php/dav/files/<identifiant>/Banque-QCM-Studio`), votre **Identifiant WebDAV**, puis enregistrez le **Mot de passe d'application** (stocké dans le trousseau système `keyring` / `secrets.env`) et cliquez sur **Enregistrer** en bas de la carte.
    - Dans **`/banque`**, cliquez sur **☁️ Synchro** : seuls les fichiers modifiés (`ETag` + `SHA-256`) sont transférés, `studio.db` est rafraîchi automatiquement, aucun fichier n'est supprimé, et en cas de modification concurrente une copie `<nom>.conflit.<date>.tex` est conservée.
    - **Partage avec un collègue en lecture seule** : si un dossier Nuage partagé est en lecture seule (`HTTP 403` à l'envoi), **☁️ Synchro** bascule automatiquement en mode lecture seule pour récupérer les mises à jour sans toucher aux fichiers locaux du collègue.
+
+### 3.5c Importer, exporter, illustrer et partager (`/banque`)
+
+Le panneau **📥 Import / Export** de `/banque` permet de gérer votre banque sans LaTeX :
+- **Import / Export CSV, XLSX, Aiken, GIFT** : téléchargez un gabarit CSV, importez un tableur CSV/XLSX (avec prévisualisation avant écriture) ou un texte au format **Aiken / GIFT** simplifié, ou exportez vos questions en CSV (protégé contre l'injection de formules).
+- **Images dans les questions** : déposez une image (**PNG**, **JPG** ou **PDF 1 page**) dans l'éditeur visuel (suppression automatique des métadonnées EXIF, avertissement noir & blanc pour l'impression/scan).
+- **Partage de thème (`.zip`)** : exportez un thème complet avec ses extraits de code et images en `.zip`, et importez-le dans une autre banque (détection automatique des doublons d'identifiants).
+
+### 3.5d Mode rapide : Express QCM depuis un cours (`/conception`)
+
+Dans `/conception`, le mode **⚡ Express QCM** crée un sujet complet en une étape à partir d'un support de cours :
+1. Déposez un fichier (**PDF**, **TeX**, **TXT/MD**, **HTML**, **DOCX**, **ODT**, **PPTX**) ou collez un extrait de cours.
+2. L'IA génère les questions, validées automatiquement par le linter et `pdflatex`.
+3. Relisez/ajustez les cartes proposées : à la validation, les questions enrichissent automatiquement votre banque (`studio.db` + fichier `.tex` du thème) et le sujet PDF prêt à imprimer est assemblé directement.
 
 ### 3.6 Corrigé détaillé Pronote (IA)
 
