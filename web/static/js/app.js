@@ -573,11 +573,26 @@
         hideAsked: false,
         activeDynamic: false,
         levelsStatus: "",
+        expressOpen: false,
+        expressBusy: false,
+        expressPct: 0,
+        expressMessage: "",
+        expressJobId: "",
+        expressLocalCourses: [],
+        expressLocalOnly: false,
+        expressRemoteSelected: false,
+        expressBuildPdf: true,
+        expressResult: null,
+        expressReviewCards: [],
+        expressReviewContext: null,
 
         init: function () {
           var self = this;
           document.addEventListener("htmx:afterSwap", function () {
             self.syncChecks();
+          });
+          document.addEventListener("amc:privacy", function (ev) {
+            self._refreshExpressPrivacy(Boolean(ev.detail && ev.detail.local_only));
           });
           this.$nextTick(function () {
             self.detailedLoad();
@@ -1596,6 +1611,579 @@
             .then(function () {
               self.drawBusy = false;
             });
+        },
+
+        /* ------------------------------------------------ QCM express depuis un cours */
+        get expressHasLocalCourses() {
+          return this.expressLocalCourses.length > 0;
+        },
+        get expressDisabled() {
+          return this.expressBusy;
+        },
+        get expressActionLabel() {
+          return this.expressBusy ? "Génération en cours…" : "⚡ Générer les questions à relire";
+        },
+        get expressHasReview() {
+          return this.expressReviewCards.length > 0;
+        },
+        get expressSelectedCount() {
+          return this.expressReviewCards.filter(function (c) {
+            return Boolean(c.checked);
+          }).length;
+        },
+        get expressReviewSummary() {
+          var total = this.expressReviewCards.length;
+          var validCnt = this.expressReviewCards.filter(function (c) {
+            return Boolean(c.valid);
+          }).length;
+          return this.expressSelectedCount + " / " + total + " sélectionnée(s) (" + validCnt + " valide(s))";
+        },
+        get expressReviewList() {
+          return this.expressReviewCards.map(function (c, idx) {
+            var choices = [];
+            (c.correct || []).forEach(function (txt, i) {
+              choices.push({ key: "ok-" + i, cls: "express-choice--ok", label: "✓ " + txt });
+            });
+            (c.wrong || []).forEach(function (txt, i) {
+              choices.push({ key: "ko-" + i, cls: "express-choice--ko", label: "○ " + txt });
+            });
+            var metaParts = [];
+            if (c.skill) {
+              metaParts.push(c.skill);
+            }
+            if (c.diff) {
+              metaParts.push("diff " + c.diff);
+            }
+            var shortTxt = c.isShort && c.correct && c.correct.length ? "Réponse : " + c.correct.join(" | ") : "";
+            return {
+              key: idx + "-" + (c.id || ""),
+              index: String(idx),
+              id: c.id || "?",
+              checked: Boolean(c.checked),
+              cls: c.valid ? "ai-card" : "ai-card ai-card--invalid",
+              badgeCls: c.valid ? "badge badge--ok" : "badge badge--ko",
+              status: c.valid ? "Valide" : "À corriger",
+              hasMeta: metaParts.length > 0,
+              metaLabel: metaParts.join(" · "),
+              preview: c.preview || "",
+              hasChoices: !c.isShort && choices.length > 0,
+              choices: choices,
+              isShort: Boolean(c.isShort && shortTxt),
+              shortAnswerLabel: shortTxt,
+              hasError: Boolean(c.error),
+              error: c.error || "",
+              latex: c.latex || "",
+            };
+          });
+        },
+        get expressFinalizeDisabled() {
+          return this.expressBusy || this.expressSelectedCount === 0;
+        },
+        get expressFinalizeLabel() {
+          if (this.expressBusy) {
+            return "Enregistrement & compilation…";
+          }
+          var n = this.expressSelectedCount;
+          return this.expressBuildPdf
+            ? "✅ Enregistrer (" + n + ") et générer le sujet PDF"
+            : "✅ Enregistrer (" + n + ") dans la banque";
+        },
+        get expressHasResult() {
+          return Boolean(this.expressResult && this.expressResult.ok);
+        },
+        get expressSummary() {
+          var r = this.expressResult;
+          if (!r || !r.ok) {
+            return "";
+          }
+          var parts = [
+            (r.saved || []).length + " question(s) ajoutée(s) à « " + (r.theme || "") + " »" +
+            (r.theme_created ? " (nouveau thème créé)" : ""),
+          ];
+          if (r.evaluation && r.evaluation.ok) {
+            parts.push("sujet PDF prêt (" + (r.evaluation.eval_name || r.evaluation.eval_id) + ")");
+          } else if (r.eval_error) {
+            parts.push("PDF non compilé : " + r.eval_error);
+          }
+          return parts.join(" · ");
+        },
+        get expressSavedList() {
+          return (this.expressResult && this.expressResult.saved) || [];
+        },
+        get expressSavedCount() {
+          return this.expressSavedList.length;
+        },
+        get expressHasRejected() {
+          return this.expressRejectedCount > 0;
+        },
+        get expressRejectedList() {
+          var list = (this.expressResult && this.expressResult.rejected) || [];
+          return list.map(function (item, idx) {
+            return { key: idx + "-" + (item.id || ""), id: item.id || "?", error: item.error || "" };
+          });
+        },
+        get expressRejectedCount() {
+          return ((this.expressResult && this.expressResult.rejected) || []).length;
+        },
+        get expressHasSubjectPdf() {
+          return Boolean(this.expressResult && this.expressResult.evaluation && this.expressResult.evaluation.subject_pdf);
+        },
+        get expressHasCorrigePdf() {
+          return Boolean(this.expressResult && this.expressResult.evaluation && this.expressResult.evaluation.corrige_pdf);
+        },
+        get expressSubjectPdfUrl() {
+          var ev = this.expressResult && this.expressResult.evaluation;
+          return ev && ev.eval_id ? "/api/conception/evaluations/" + encodeURIComponent(ev.eval_id) + "/pdf/sujet" : "#";
+        },
+        get expressCorrigePdfUrl() {
+          var ev = this.expressResult && this.expressResult.evaluation;
+          return ev && ev.eval_id ? "/api/conception/evaluations/" + encodeURIComponent(ev.eval_id) + "/pdf/corrige" : "#";
+        },
+        openExpress: function () {
+          this.expressOpen = true;
+          if (this.$refs.expressLevel && !this.$refs.expressLevel.value) {
+            this.$refs.expressLevel.value = this._formValue("level", "");
+          }
+          if (this.$refs.expressSubject && !this.$refs.expressSubject.value) {
+            this.$refs.expressSubject.value = this._formValue("subject", "");
+          }
+          if (this.$refs.expressFormat) {
+            this.$refs.expressFormat.value = this._formValue("answer_format", "qcm");
+          }
+          if (this.$refs.expressClass && this.$refs.genClass && this.$refs.genClass.value) {
+            this.$refs.expressClass.value = this.$refs.genClass.value;
+          }
+          this.expressBuildPdf = this._checked("expressBuildPdf");
+          this._loadExpressCourses();
+          this._syncExpressPrivacyFromServer();
+        },
+        closeExpress: function () {
+          this.expressOpen = false;
+        },
+        onExpressBuildPdfChange: function () {
+          this.expressBuildPdf = this._checked("expressBuildPdf");
+        },
+        onExpressFileChange: function () {
+          var fileInput = this.$refs.expressFile;
+          var file = fileInput && fileInput.files && fileInput.files[0];
+          if (file && this.$refs.expressLocalCourse) {
+            this.$refs.expressLocalCourse.value = "";
+          }
+          if (file && this.$refs.expressTheme && !this.$refs.expressTheme.value.trim()) {
+            this.$refs.expressTheme.value = this._slugifyTheme(file.name);
+          }
+        },
+        onExpressLocalChange: function () {
+          var sel = this.$refs.expressLocalCourse;
+          if (!sel || !sel.value) {
+            return;
+          }
+          if (this.$refs.expressFile) {
+            this.$refs.expressFile.value = "";
+          }
+          var opt = sel.options[sel.selectedIndex];
+          var rel = sel.value;
+          var match = this.expressLocalCourses.filter(function (c) {
+            return c.relpath === rel;
+          })[0];
+          if (this.$refs.expressTheme && !this.$refs.expressTheme.value.trim()) {
+            this.$refs.expressTheme.value = (match && match.suggested_theme) || this._slugifyTheme((opt && opt.textContent) || rel);
+          }
+        },
+        _slugifyTheme: function (raw) {
+          var stem = String(raw || "").replace(/\.[A-Za-z0-9]{1,6}$/, "");
+          var ascii = stem.normalize ? stem.normalize("NFKD").replace(/[\u0300-\u036f]/g, "") : stem;
+          var slug = ascii.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/g, "");
+          if (!slug) {
+            return "";
+          }
+          return /\d$/.test(slug) ? slug + "-q" : slug;
+        },
+        _loadExpressCourses: function () {
+          var self = this;
+          var level = (this.$refs.expressLevel && this.$refs.expressLevel.value) || this._formValue("level", "");
+          var subject = (this.$refs.expressSubject && this.$refs.expressSubject.value) || this._formValue("subject", "");
+          var qs = "?level=" + encodeURIComponent(level) + "&subject=" + encodeURIComponent(subject);
+          jsonFetch("/api/conception/express/cours" + qs)
+            .then(function (data) {
+              self.expressLocalCourses = (data && data.courses) || [];
+            })
+            .catch(function () {
+              self.expressLocalCourses = [];
+            });
+        },
+        _syncExpressPrivacyFromServer: function () {
+          var self = this;
+          jsonFetch("/api/privacy/status")
+            .then(function (data) {
+              self._refreshExpressPrivacy(Boolean(data && data.local_only));
+            })
+            .catch(function () {});
+        },
+        _refreshExpressPrivacy: function (locked) {
+          this.expressLocalOnly = Boolean(locked);
+          var sel = this.$refs.expressEngine;
+          if (!sel) {
+            return;
+          }
+          Array.prototype.forEach.call(sel.options, function (opt) {
+            opt.disabled = Boolean(locked) && opt.getAttribute("data-remote") === "1";
+          });
+          if (locked && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].disabled) {
+            sel.value = "ollama";
+          }
+          this.onExpressEngineChange();
+        },
+        onExpressEngineChange: function () {
+          var sel = this.$refs.expressEngine;
+          var opt = sel && sel.options[sel.selectedIndex];
+          this.expressRemoteSelected = Boolean(opt && opt.getAttribute("data-remote") === "1");
+        },
+        runExpress: function () {
+          var self = this;
+          if (this.expressBusy) {
+            return;
+          }
+          var level = ((this.$refs.expressLevel && this.$refs.expressLevel.value) || "").trim();
+          var subject = ((this.$refs.expressSubject && this.$refs.expressSubject.value) || "").trim();
+          if (!level || !subject) {
+            this.expressMessage = "Renseignez le niveau et la matière cible.";
+            return;
+          }
+          var file = this.$refs.expressFile && this.$refs.expressFile.files && this.$refs.expressFile.files[0];
+          var rel = (this.$refs.expressLocalCourse && this.$refs.expressLocalCourse.value) || "";
+          var pasted = ((this.$refs.expressText && this.$refs.expressText.value) || "").trim();
+          if (!file && !rel && !pasted) {
+            this.expressMessage = "Ajoutez un fichier de cours, choisissez un cours local ou collez un extrait.";
+            return;
+          }
+
+          var fd = new window.FormData();
+          if (file) {
+            fd.append("course_file", file);
+          } else if (rel) {
+            fd.append("course_relpath", rel);
+          } else {
+            fd.append("course_text", pasted);
+          }
+          fd.append("level", level);
+          fd.append("subject", subject);
+          fd.append("theme", ((this.$refs.expressTheme && this.$refs.expressTheme.value) || "").trim());
+          fd.append("answer_format", (this.$refs.expressFormat && this.$refs.expressFormat.value) || "qcm");
+          fd.append("count", (this.$refs.expressCount && this.$refs.expressCount.value) || "6");
+          fd.append("diff", (this.$refs.expressDiff && this.$refs.expressDiff.value) || "");
+          fd.append("engine", (this.$refs.expressEngine && this.$refs.expressEngine.value) || "auto");
+          fd.append("custom_instructions", ((this.$refs.expressInstructions && this.$refs.expressInstructions.value) || "").trim());
+          fd.append("validate_latex", this._checked("expressValidate") ? "true" : "false");
+          fd.append("review_only", "true");
+          fd.append("build_pdf", "false");
+
+          this.expressBusy = true;
+          this.expressPct = 5;
+          this.expressMessage = "Analyse du support de cours…";
+          this.expressResult = null;
+          this.expressReviewCards = [];
+          this.expressReviewContext = null;
+          this.expressJobId = "";
+
+          window
+            .fetch("/api/conception/express", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { Accept: "application/json" },
+              body: fd,
+            })
+            .then(function (resp) {
+              return resp.json().then(function (data) {
+                if (!resp.ok) {
+                  var detail = data && data.detail;
+                  throw new Error(typeof detail === "string" ? detail : "Requête refusée (HTTP " + resp.status + ")");
+                }
+                return data;
+              });
+            })
+            .then(function (data) {
+              var jobId = data && data.job_id;
+              self.expressJobId = jobId || "";
+              if (self.$refs.expressTheme && !self.$refs.expressTheme.value.trim() && data.theme) {
+                self.$refs.expressTheme.value = data.theme;
+              }
+              document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: jobId, label: data.label || "QCM express" } }));
+              var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+              source.addEventListener("progress", function (ev) {
+                try {
+                  var d = JSON.parse(ev.data || "{}");
+                  self.expressPct = d.pct || self.expressPct;
+                  if (d.message) {
+                    self.expressMessage = d.message;
+                  }
+                } catch (e) {}
+              });
+              source.addEventListener("done", function (ev) {
+                source.close();
+                self.expressBusy = false;
+                self.expressPct = 100;
+                self.expressJobId = "";
+                var result = {};
+                try {
+                  result = (JSON.parse(ev.data || "{}").result) || {};
+                } catch (e) {}
+                if (result.ok && result.review_only) {
+                  self.expressReviewCards = (result.cards || []).map(function (c) {
+                    return {
+                      id: c.id,
+                      theme: c.theme,
+                      latex: c.latex,
+                      preview: c.preview,
+                      isShort: Boolean(c.is_short),
+                      correct: c.correct || [],
+                      wrong: c.wrong || [],
+                      skill: c.skill || "",
+                      diff: c.diff || null,
+                      valid: Boolean(c.valid),
+                      error: c.error || "",
+                      checked: Boolean(c.valid),
+                    };
+                  });
+                  self.expressReviewContext = {
+                    level: result.level || level,
+                    subject: result.subject || subject,
+                    theme: result.theme || "",
+                    domain: result.domain || "",
+                    answer_format: result.answer_format || "qcm",
+                    diff: result.diff || "",
+                  };
+                  self.expressMessage =
+                    "✅ " + self.expressReviewCards.length + " question(s) prête(s) à relire — décochez ou retouchez puis validez l'enregistrement.";
+                } else {
+                  self.expressMessage = "❌ " + ((result.errors && result.errors[0]) || "Aucune question générée.");
+                }
+              });
+              source.addEventListener("cancelled", function () {
+                source.close();
+                self.expressBusy = false;
+                self.expressJobId = "";
+                self.expressMessage = "QCM express annulé.";
+              });
+              source.addEventListener("error", function (ev) {
+                if (!ev.data) {
+                  return;
+                }
+                source.close();
+                self.expressBusy = false;
+                self.expressJobId = "";
+                try {
+                  self.expressMessage = "❌ " + (JSON.parse(ev.data).error || "Erreur pendant le QCM express.");
+                } catch (e) {
+                  self.expressMessage = "❌ Erreur pendant le QCM express.";
+                }
+              });
+            })
+            .catch(function (err) {
+              self.expressBusy = false;
+              self.expressJobId = "";
+              self.expressMessage = "❌ " + (err && err.message ? err.message : "Échec du QCM express.");
+            });
+        },
+        toggleExpressCard: function (event) {
+          var el = event && event.target;
+          var idx = el ? parseInt(el.getAttribute("data-index") || "-1", 10) : -1;
+          if (idx >= 0 && idx < this.expressReviewCards.length) {
+            this.expressReviewCards[idx].checked = Boolean(el.checked);
+          }
+        },
+        selectValidExpressCards: function () {
+          this.expressReviewCards.forEach(function (c) {
+            c.checked = Boolean(c.valid);
+          });
+        },
+        clearExpressCards: function () {
+          this.expressReviewCards.forEach(function (c) {
+            c.checked = false;
+          });
+        },
+        onExpressCardLatex: function (event) {
+          var el = event && event.target;
+          var idx = el ? parseInt(el.getAttribute("data-index") || "-1", 10) : -1;
+          if (idx >= 0 && idx < this.expressReviewCards.length) {
+            this.expressReviewCards[idx].latex = el.value;
+          }
+        },
+        finalizeExpress: function () {
+          var self = this;
+          if (this.expressFinalizeDisabled) {
+            return;
+          }
+          var ctx = this.expressReviewContext || {};
+          var chosen = this.expressReviewCards
+            .filter(function (c) {
+              return Boolean(c.checked);
+            })
+            .map(function (c) {
+              return { id: c.id || "", latex: c.latex || "" };
+            });
+          if (!chosen.length) {
+            this.expressMessage = "Cochez au moins une question à enregistrer.";
+            return;
+          }
+          var buildPdf = this._checked("expressBuildPdf");
+          var payload = {
+            level: ctx.level || ((this.$refs.expressLevel && this.$refs.expressLevel.value) || "").trim(),
+            subject: ctx.subject || ((this.$refs.expressSubject && this.$refs.expressSubject.value) || "").trim(),
+            theme: ctx.theme || ((this.$refs.expressTheme && this.$refs.expressTheme.value) || "").trim(),
+            domain: ctx.domain || "",
+            answer_format: ctx.answer_format || ((this.$refs.expressFormat && this.$refs.expressFormat.value) || "qcm"),
+            diff: ctx.diff || ((this.$refs.expressDiff && this.$refs.expressDiff.value) || ""),
+            cards: chosen,
+            build_pdf: buildPdf,
+            classe: (this.$refs.expressClass && this.$refs.expressClass.value) || "",
+            eval_name: ((this.$refs.expressEvalName && this.$refs.expressEvalName.value) || "").trim(),
+            paper_format: (this.$refs.expressPaper && this.$refs.expressPaper.value) || "A4",
+            columns: this._checked("expressTwoCols") ? 2 : 1,
+            two_versions: this._checked("expressTwoVer"),
+            anonymous_mode: this._checked("expressAnon"),
+            shuffle: this._checked("expressShuffle"),
+          };
+
+          this.expressBusy = true;
+          this.expressPct = 5;
+          this.expressMessage = "Enregistrement dans la banque…";
+          this.expressResult = null;
+          this.expressJobId = "";
+
+          postJson("/api/conception/express/finaliser", payload)
+            .then(function (res) {
+              var data = res.data || {};
+              var jobId = data.job_id;
+              self.expressJobId = jobId || "";
+              document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: jobId, label: data.label || "QCM express · finalisation" } }));
+              var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+              source.addEventListener("progress", function (ev) {
+                try {
+                  var d = JSON.parse(ev.data || "{}");
+                  self.expressPct = d.pct || self.expressPct;
+                  if (d.message) {
+                    self.expressMessage = d.message;
+                  }
+                } catch (e) {}
+              });
+              source.addEventListener("done", function (ev) {
+                source.close();
+                self.expressBusy = false;
+                self.expressPct = 100;
+                self.expressJobId = "";
+                var result = {};
+                try {
+                  result = (JSON.parse(ev.data || "{}").result) || {};
+                } catch (e) {}
+                self.expressResult = result;
+                if (result.ok) {
+                  self.expressMessage = "✅ " + self.expressSummary;
+                  self._refreshBankAfterExpress(result);
+                  if (result.evaluation && result.evaluation.ok && result.evaluation.eval_id) {
+                    var cl = payload.classe || "anonyme";
+                    self._detailedSelectEval(result.evaluation.eval_id, cl + " · " + (result.evaluation.eval_name || result.evaluation.eval_id));
+                  }
+                  if (!buildPdf) {
+                    self.loadExpressIntoBasket();
+                  }
+                } else {
+                  self.expressMessage = "❌ " + ((result.errors && result.errors[0]) || "Aucune question enregistrée.");
+                }
+              });
+              source.addEventListener("cancelled", function () {
+                source.close();
+                self.expressBusy = false;
+                self.expressJobId = "";
+                self.expressMessage = "Finalisation annulée.";
+              });
+              source.addEventListener("error", function (ev) {
+                if (!ev.data) {
+                  return;
+                }
+                source.close();
+                self.expressBusy = false;
+                self.expressJobId = "";
+                try {
+                  self.expressMessage = "❌ " + (JSON.parse(ev.data).error || "Erreur pendant la finalisation.");
+                } catch (e) {
+                  self.expressMessage = "❌ Erreur pendant la finalisation.";
+                }
+              });
+            })
+            .catch(function (err) {
+              self.expressBusy = false;
+              self.expressJobId = "";
+              self.expressMessage = "❌ " + (err && err.message ? err.message : "Échec de l'enregistrement.");
+            });
+        },
+        cancelExpress: function () {
+          if (!this.expressJobId) {
+            return;
+          }
+          window.fetch("/api/jobs/" + encodeURIComponent(this.expressJobId), {
+            method: "DELETE",
+            credentials: "same-origin",
+          }).catch(function () {});
+        },
+        loadExpressIntoBasket: function () {
+          var self = this;
+          var saved = this.expressSavedList;
+          if (!saved.length) {
+            return;
+          }
+          var added = 0;
+          saved.forEach(function (q) {
+            var key = q.theme + "::" + q.id;
+            if (self._indexOf(key) < 0) {
+              self.basket.push({
+                key: key,
+                theme: q.theme,
+                id: q.id,
+                preview: q.preview || "",
+                latex: q.latex || "",
+                ab: "AB",
+              });
+              added += 1;
+            }
+          });
+          if (!this.activeKey && saved[0]) {
+            this.showItem({
+              key: saved[0].theme + "::" + saved[0].id,
+              theme: saved[0].theme,
+              id: saved[0].id,
+              latex: saved[0].latex || "",
+              dynamic: false,
+            });
+          }
+          this.syncChecks();
+          if (added > 0) {
+            this.expressMessage = "✅ " + added + " question(s) ajoutée(s) au panier de Conception.";
+          }
+        },
+        _refreshBankAfterExpress: function (res) {
+          var lvlSel = document.getElementById("level-select");
+          var subjSel = document.getElementById("subject-select");
+          function ensureOption(sel, val) {
+            if (!sel || !val) {
+              return;
+            }
+            var exists = Array.prototype.some.call(sel.options, function (opt) {
+              return opt.value === val;
+            });
+            if (!exists) {
+              var opt = document.createElement("option");
+              opt.value = val;
+              opt.textContent = val;
+              sel.appendChild(opt);
+            }
+            sel.value = val;
+          }
+          ensureOption(lvlSel, res.level);
+          ensureOption(subjSel, res.subject);
+          if (window.htmx && subjSel) {
+            window.htmx.trigger(subjSel, "change");
+          }
         }
       };
     });

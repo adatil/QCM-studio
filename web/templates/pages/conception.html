@@ -6,7 +6,11 @@
 <div class="conception" x-data="conception">
   <!-- Colonne 1 : banque de questions -->
   <section class="conception__col conception__bank" aria-labelledby="bank-title">
-    <h2 id="bank-title" class="conception__heading">Banque de questions</h2>
+    <div class="conception__bar">
+      <h2 id="bank-title" class="conception__heading">Banque de questions</h2>
+      <button type="button" class="btn btn--sm btn--primary" @click="openExpress"
+              title="Générer un QCM depuis un cours en enrichissant la banque">⚡ QCM express</button>
+    </div>
     <form id="bank-form" class="bank-form" x-ref="form" @submit.prevent="noop" @change="onFormChange">
       <label class="field">
         <span class="field__label">Niveau</span>
@@ -325,6 +329,256 @@
       Aucun aperçu : sélectionnez des questions puis compilez.
     </p>
   </section>
+
+  <!-- Tiroir QCM express depuis un cours -->
+  <div class="backdrop" x-show="expressOpen" x-cloak @click="closeExpress"></div>
+  <aside class="drawer drawer--wide" role="dialog" aria-modal="true" aria-labelledby="express-title"
+         x-show="expressOpen" x-cloak @keydown.escape.window="closeExpress">
+    <div class="drawer__header">
+      <h2 id="express-title">⚡ QCM express depuis un cours</h2>
+      <button type="button" class="icon-btn" aria-label="Fermer" @click="closeExpress">✕</button>
+    </div>
+    <div class="drawer__body stack">
+      <p class="muted">
+        Déposez ou choisissez un support de cours : QCM Studio crée (ou complète) le thème dans la banque,
+        enregistre les questions validées puis assemble le sujet prêt à imprimer.
+      </p>
+
+      <fieldset class="bank-fieldset express-section">
+        <legend>1. Support de cours</legend>
+        <div class="express-grid">
+          <label class="field express-grid__wide">
+            <span class="field__label">Fichier de cours (.pdf, .tex, .txt, .md, .html, .docx, .odt, .pptx)</span>
+            <input type="file" class="input input--sm"
+                   accept=".pdf,.tex,.txt,.md,.html,.htm,.docx,.odt,.pptx"
+                   x-ref="expressFile" @change="onExpressFileChange">
+          </label>
+          <label class="field express-grid__wide" x-show="expressHasLocalCourses" x-cloak>
+            <span class="field__label">Ou choisir un cours local détecté</span>
+            <select class="input input--sm" x-ref="expressLocalCourse" @change="onExpressLocalChange">
+              <option value="">— Aucun cours local sélectionné —</option>
+              <template x-for="course in expressLocalCourses" :key="course.relpath">
+                <option :value="course.relpath" x-text="course.label"></option>
+              </template>
+            </select>
+          </label>
+          <label class="field express-grid__wide">
+            <span class="field__label">Ou coller un extrait de cours</span>
+            <textarea class="input input--sm" rows="4" x-ref="expressText"
+                      placeholder="Collez ici les définitions, propriétés, exemples ou plan du cours…"></textarea>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="bank-fieldset express-section">
+        <legend>2. Enrichissement de la banque</legend>
+        <div class="express-grid">
+          <label class="field">
+            <span class="field__label">Niveau</span>
+            <input type="text" class="input input--sm" maxlength="40" list="express-levels"
+                   placeholder="ex. 2nde" x-ref="expressLevel">
+            <datalist id="express-levels">
+              {% for lvl in levels %}
+              <option value="{{ lvl }}"></option>
+              {% endfor %}
+            </datalist>
+          </label>
+          <label class="field">
+            <span class="field__label">Matière</span>
+            <input type="text" class="input input--sm" maxlength="60" list="express-subjects"
+                   placeholder="ex. maths" x-ref="expressSubject">
+            <datalist id="express-subjects">
+              {% for subj in subjects %}
+              <option value="{{ subj }}"></option>
+              {% endfor %}
+            </datalist>
+          </label>
+          <label class="field">
+            <span class="field__label">Thème cible (créé si absent)</span>
+            <input type="text" class="input input--sm" maxlength="99"
+                   placeholder="auto depuis le nom du cours si vide" x-ref="expressTheme">
+          </label>
+          <label class="field">
+            <span class="field__label">Format</span>
+            <select class="input input--sm" x-ref="expressFormat">
+              <option value="qcm" selected>QCM</option>
+              <option value="short">Réponses courtes</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Nombre de questions</span>
+            <input type="number" class="input input--sm" min="1" max="30" value="6" x-ref="expressCount">
+          </label>
+          <label class="field">
+            <span class="field__label">Difficulté (% diff:)</span>
+            <select class="input input--sm" x-ref="expressDiff">
+              <option value="" selected>Auto (proposée par l'IA)</option>
+              <option value="1">1 — très facile</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5 — très difficile</option>
+            </select>
+          </label>
+          <label class="field express-grid__wide">
+            <span class="field__label">Moteur IA</span>
+            <select class="input input--sm" x-ref="expressEngine" @change="onExpressEngineChange">
+              {% include "partials/ai_engine_options.html" %}
+            </select>
+          </label>
+          <label class="field express-grid__wide">
+            <span class="field__label">Notion / consignes (optionnel)</span>
+            <input type="text" class="input input--sm" maxlength="500"
+                   placeholder="ex. insister sur les unités et les contre-exemples" x-ref="expressInstructions">
+          </label>
+        </div>
+        <label class="check">
+          <input type="checkbox" x-ref="expressValidate" checked>
+          <span>Valider le LaTeX de chaque question (bac à sable pdflatex)</span>
+        </label>
+        <p class="muted ai-modal__hint">
+          🔒 Aucune donnée d'élève n'est transmise : seul le support pédagogique part vers le moteur choisi.
+        </p>
+        <p class="bank-ai__lock" role="status" x-show="expressLocalOnly" x-cloak>
+          🟢 Verrou « local uniquement » actif : seuls les moteurs locaux (Ollama, LM Studio) sont utilisables.
+        </p>
+        <p class="bank-ai__warn" role="status" x-show="expressRemoteSelected" x-cloak>
+          ⚠️ Moteur distant : le contenu du cours quittera cet ordinateur. Ne déposez aucune donnée personnelle.
+        </p>
+      </fieldset>
+
+      <div class="cluster">
+        <button type="button" class="btn btn--primary btn--sm" @click="runExpress"
+                :disabled="expressDisabled" x-text="expressActionLabel">⚡ Générer les questions à relire</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="cancelExpress"
+                x-show="expressBusy" x-cloak>Annuler</button>
+      </div>
+
+      <progress class="preview-progress" max="100" :value="expressPct" x-show="expressBusy"></progress>
+      <p class="muted preview-status" x-show="expressMessage" x-text="expressMessage" role="status"></p>
+
+      <fieldset class="bank-fieldset express-section" x-show="expressHasReview" x-cloak>
+        <legend>Revue des questions générées</legend>
+        <div class="express-review__bar">
+          <span class="muted" x-text="expressReviewSummary"></span>
+          <span class="cluster">
+            <button type="button" class="btn btn--sm btn--ghost" @click="selectValidExpressCards">Tout cocher (valides)</button>
+            <button type="button" class="btn btn--sm btn--ghost" @click="clearExpressCards">Tout décocher</button>
+          </span>
+        </div>
+        <ul class="ai-cards" aria-label="Questions générées à relire">
+          <template x-for="card in expressReviewList" :key="card.key">
+            <li :class="card.cls">
+              <div class="ai-card__head">
+                <label class="check">
+                  <input type="checkbox" :checked="card.checked" :data-index="card.index" @change="toggleExpressCard">
+                  <strong class="question-item__id" x-text="card.id"></strong>
+                </label>
+                <span class="cluster">
+                  <span class="badge express-card__meta" x-show="card.hasMeta" x-text="card.metaLabel"></span>
+                  <span :class="card.badgeCls" x-text="card.status"></span>
+                </span>
+              </div>
+              <p class="ai-card__preview" x-text="card.preview"></p>
+              <ul class="express-choices" x-show="card.hasChoices">
+                <template x-for="ch in card.choices" :key="ch.key">
+                  <li :class="ch.cls" x-text="ch.label"></li>
+                </template>
+              </ul>
+              <p class="express-choice--ok" x-show="card.isShort" x-text="card.shortAnswerLabel"></p>
+              <pre class="code-block code-block--error" x-show="card.hasError" x-text="card.error"></pre>
+              <details>
+                <summary>✎ Voir / modifier le LaTeX</summary>
+                <textarea class="input code-block ai-card__latex" rows="7" spellcheck="false"
+                          :value="card.latex" :data-index="card.index" @input="onExpressCardLatex"></textarea>
+              </details>
+            </li>
+          </template>
+        </ul>
+      </fieldset>
+
+      <fieldset class="bank-fieldset express-section" x-show="expressHasReview" x-cloak>
+        <legend>3. Enrichir la banque &amp; sujet prêt à imprimer</legend>
+        <label class="check">
+          <input type="checkbox" x-ref="expressBuildPdf" checked @change="onExpressBuildPdfChange">
+          <span>Générer directement le sujet PDF prêt à imprimer</span>
+        </label>
+        <div class="express-grid" x-show="expressBuildPdf">
+          <label class="field">
+            <span class="field__label">Classe</span>
+            <select class="input input--sm" x-ref="expressClass">
+              {% for cl in classes %}
+              <option value="{{ cl }}">{{ cl }}</option>
+              {% else %}
+              <option value="">Aucune classe (mode anonyme)</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Nom du sujet (optionnel)</span>
+            <input type="text" class="input input--sm" maxlength="100"
+                   placeholder="auto depuis le thème" x-ref="expressEvalName">
+          </label>
+          <label class="field">
+            <span class="field__label">Format papier</span>
+            <select class="input input--sm" x-ref="expressPaper">
+              <option value="A4" selected>A4</option>
+              <option value="A5">A5</option>
+            </select>
+          </label>
+          <div class="express-checks express-grid__wide cluster">
+            <label class="check"><input type="checkbox" x-ref="expressTwoCols" checked> 2 colonnes</label>
+            <label class="check"><input type="checkbox" x-ref="expressTwoVer"> Sujets A/B</label>
+            <label class="check"><input type="checkbox" x-ref="expressAnon"> Copies anonymes</label>
+            <label class="check"><input type="checkbox" x-ref="expressShuffle"> Mélanger</label>
+          </div>
+        </div>
+        <div class="cluster">
+          <button type="button" class="btn btn--primary btn--sm" @click="finalizeExpress"
+                  :disabled="expressFinalizeDisabled" x-text="expressFinalizeLabel">✅ Enregistrer et générer le sujet PDF</button>
+          <button type="button" class="btn btn--sm btn--ghost" @click="cancelExpress"
+                  x-show="expressBusy" x-cloak>Annuler</button>
+        </div>
+      </fieldset>
+
+      <div class="express-result stack" x-show="expressHasResult" x-cloak>
+        <p class="express-result__summary" x-text="expressSummary"></p>
+        <div class="cluster">
+          <a class="btn btn--primary btn--sm" :href="expressSubjectPdfUrl" target="_blank" rel="noopener"
+             x-show="expressHasSubjectPdf" x-cloak>📄 Ouvrir sujet PDF</a>
+          <a class="btn btn--sm btn--ghost" :href="expressCorrigePdfUrl" target="_blank" rel="noopener"
+             x-show="expressHasCorrigePdf" x-cloak>✓ Ouvrir corrigé</a>
+          <a class="btn btn--sm btn--ghost" href="/correction" x-show="expressHasSubjectPdf" x-cloak>→ Correction</a>
+          <button type="button" class="btn btn--sm" @click="loadExpressIntoBasket">📥 Charger dans le panier</button>
+          <a class="btn btn--sm btn--ghost" href="/banque">▤ Ouvrir la Banque</a>
+        </div>
+
+        <details open>
+          <summary>Questions ajoutées à la banque (<span class="num" x-text="expressSavedCount">0</span>)</summary>
+          <ul class="express-saved-list">
+            <template x-for="item in expressSavedList" :key="item.id">
+              <li class="express-saved-item">
+                <strong class="question-item__id" x-text="item.id"></strong>
+                <span x-text="item.preview"></span>
+              </li>
+            </template>
+          </ul>
+        </details>
+
+        <details x-show="expressHasRejected" x-cloak>
+          <summary>Questions écartées (<span class="num" x-text="expressRejectedCount">0</span>)</summary>
+          <ul class="express-saved-list">
+            <template x-for="rej in expressRejectedList" :key="rej.key">
+              <li class="express-saved-item express-saved-item--err">
+                <strong class="question-item__id" x-text="rej.id"></strong>
+                <span x-text="rej.error"></span>
+              </li>
+            </template>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </aside>
 
 </div>
 {% endblock %}

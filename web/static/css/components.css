@@ -222,6 +222,10 @@
   box-shadow: var(--shadow-3);
 }
 
+.drawer--wide {
+  width: min(760px, 100vw);
+}
+
 .drawer__header {
   display: flex;
   align-items: center;
@@ -2318,6 +2322,86 @@ th[aria-sort="descending"] .th-sort {
 
 .ai-card__latex {
   max-height: 28vh;
+}
+
+.express-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.express-grid__wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .express-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.express-result {
+  padding: var(--space-3);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-md);
+  background: var(--paper-1);
+}
+
+.express-result__summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.express-saved-list {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.express-saved-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--fs-sm);
+}
+
+.express-saved-item--err {
+  color: var(--ko);
+}
+
+.express-review__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.express-card__meta {
+  font-size: var(--fs-xs);
+}
+
+.express-choices {
+  margin: 0;
+  padding-left: var(--space-3);
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+
+.express-choice--ok {
+  color: var(--ok);
+  font-weight: 500;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.express-choice--ko {
+  color: var(--ink-muted);
 }
 
 

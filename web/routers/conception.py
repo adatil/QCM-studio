@@ -10,13 +10,16 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from core import ai_service, course_extractor
+from core.course_extractor import CourseExtractError
 from web.services import conception_service as svc
-from web.services.conception_service import ConceptionError
+from web.services import express_qcm_service
+from web.services.conception_service import AIRemoteBlockedError, ConceptionError
 
 router = APIRouter(tags=["conception"])
 
@@ -24,7 +27,9 @@ COMPILE_LABEL = "Aperçu PDF"
 LOUPE_LABEL = "Loupe question"
 DETAILED_LABEL = "Corrigé détaillé (IA)"
 DETAILED_RECOMPILE_LABEL = "Recompilation du corrigé détaillé"
+EXPRESS_LABEL = "QCM express (cours)"
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 class QuestionRef(BaseModel):
@@ -533,4 +538,251 @@ async def api_detailed_recompile(request: Request, eval_id: str, payload: Detail
     )
     return JSONResponse(
         {"job_id": job_id}, status_code=202, headers=_job_headers(request, job_id, DETAILED_RECOMPILE_LABEL)
+    )
+
+
+# --------------------------------------------------------------------------- QCM express depuis un cours
+
+
+@router.get("/api/conception/express/cours")
+async def api_express_courses(
+    level: str = "",
+    subject: str = "",
+    q: str = "",
+    domain: str = "",
+) -> JSONResponse:
+    """Liste les supports de cours locaux détectés (chemins relatifs uniquement)."""
+    data = await run_in_threadpool(
+        express_qcm_service.list_local_courses,
+        level=level,
+        subject=subject,
+        query=q,
+        domain=domain,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/conception/express", status_code=202)
+async def api_express_qcm(
+    request: Request,
+    course_file: UploadFile | None = File(default=None),
+    course_relpath: str = Form(default=""),
+    course_text: str = Form(default=""),
+    level: str = Form(...),
+    subject: str = Form(...),
+    theme: str = Form(default=""),
+    domain: str = Form(default=""),
+    topic: str = Form(default=""),
+    count: int = Form(default=6),
+    answer_format: str = Form(default="qcm"),
+    diff: str = Form(default=""),
+    engine: str = Form(default="auto"),
+    custom_instructions: str = Form(default=""),
+    validate_latex: bool = Form(default=True),
+    review_only: bool = Form(default=False),
+    build_pdf: bool = Form(default=True),
+    classe: str = Form(default=""),
+    eval_name: str = Form(default=""),
+    paper_format: str = Form(default="A4"),
+    columns: int = Form(default=2),
+    two_versions: bool = Form(default=False),
+    anonymous_mode: bool = Form(default=False),
+    shuffle: bool = Form(default=False),
+    show_themes: bool = Form(default=True),
+) -> JSONResponse:
+    """Génère un QCM depuis un support de cours, enrichit la banque et compile le sujet PDF."""
+    base = _base_dir(request)
+    privacy_state = request.app.state.privacy_state
+
+    try:
+        if course_file is not None and (course_file.filename or "").strip():
+            raw_bytes = await course_file.read(course_extractor.MAX_COURSE_FILE_BYTES + 1)
+            if len(raw_bytes) > course_extractor.MAX_COURSE_FILE_BYTES:
+                raise CourseExtractError(
+                    f"Fichier trop volumineux (maximum {course_extractor.MAX_COURSE_FILE_BYTES // (1024 * 1024)} Mo)."
+                )
+            extracted = await run_in_threadpool(
+                course_extractor.extract_text_from_bytes,
+                course_file.filename or "",
+                raw_bytes,
+            )
+        elif course_relpath.strip():
+            extracted = await run_in_threadpool(
+                course_extractor.extract_text_from_course_relpath,
+                Path(ai_service.get_courses_dir()),
+                course_relpath.strip(),
+            )
+        elif course_text.strip():
+            extracted = await run_in_threadpool(
+                course_extractor.extract_text_from_raw,
+                course_text,
+            )
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Fournissez un support de cours (fichier, cours local ou texte collé).",
+            )
+    except CourseExtractError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    target_theme = theme.strip() or extracted["suggested_theme"]
+    if not target_theme or target_theme == "questions":
+        if topic.strip():
+            target_theme = course_extractor.suggest_theme_slug(topic)
+
+    try:
+        req = await run_in_threadpool(
+            express_qcm_service.check_express_request,
+            base,
+            privacy_state,
+            level=level,
+            subject=subject,
+            theme=target_theme,
+            topic=topic,
+            count=count,
+            answer_format=answer_format,
+            diff=diff,
+            engine=engine,
+            domain=domain,
+            custom_instructions=custom_instructions,
+            classe=classe,
+            eval_name=eval_name,
+            paper_format=paper_format,
+            columns=columns,
+            two_versions=two_versions,
+            anonymous_mode=anonymous_mode,
+            shuffle=shuffle,
+            show_themes=show_themes,
+            build_pdf=build_pdf,
+        )
+    except AIRemoteBlockedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+
+    job_id = request.app.state.job_manager.submit(
+        express_qcm_service.run_express_qcm_job,
+        base,
+        privacy_state,
+        label=f"{EXPRESS_LABEL} · {req['theme']}",
+        course_context=extracted["text"],
+        source_name=extracted["source_name"],
+        source_chars=extracted["char_count"],
+        truncated=extracted["truncated"],
+        level=req["level"],
+        subject=req["subject"],
+        theme=req["theme"],
+        topic=req["topic"],
+        count=req["count"],
+        answer_format=req["format"],
+        diff=req["diff"],
+        engine=req["engine"],
+        domain=req["domain"],
+        custom_instructions=req["custom_instructions"],
+        validate=validate_latex,
+        review_only=review_only,
+        classe=req["classe"],
+        eval_name=req["eval_name"],
+        paper_format=req["paper_format"],
+        columns=req["columns"],
+        two_versions=req["two_versions"],
+        anonymous_mode=req["anonymous_mode"],
+        shuffle=req["shuffle"],
+        show_themes=req["show_themes"],
+        build_pdf=req["build_pdf"],
+    )
+    return JSONResponse(
+        {
+            "job_id": job_id,
+            "label": EXPRESS_LABEL,
+            "theme": req["theme"],
+            "source_name": extracted["source_name"],
+            "source_chars": extracted["char_count"],
+            "truncated": extracted["truncated"],
+        },
+        status_code=202,
+        headers=NO_STORE,
+    )
+
+
+class ExpressCardInput(BaseModel):
+    id: str = Field(default="", max_length=120)
+    latex: str = Field(min_length=1, max_length=20000)
+
+
+class ExpressFinalizeRequest(BaseModel):
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    domain: str = Field(default="", max_length=100)
+    answer_format: Literal["qcm", "short"] = "qcm"
+    diff: str = Field(default="", max_length=2)
+    cards: list[ExpressCardInput] = Field(min_length=1, max_length=express_qcm_service.EXPRESS_MAX_COUNT)
+    build_pdf: bool = True
+    classe: str = Field(default="", max_length=100)
+    eval_name: str = Field(default="", max_length=120)
+    paper_format: Literal["A4", "A5"] = "A4"
+    columns: int = Field(default=2, ge=1, le=2)
+    two_versions: bool = False
+    anonymous_mode: bool = False
+    shuffle: bool = False
+    show_themes: bool = True
+
+
+@router.post("/api/conception/express/finaliser", status_code=202)
+async def api_express_finalize(request: Request, payload: ExpressFinalizeRequest) -> JSONResponse:
+    """Enregistre les questions relues/cochées dans la banque et compile le sujet PDF si demandé."""
+    base = _base_dir(request)
+    try:
+        req = await run_in_threadpool(
+            express_qcm_service.check_express_request,
+            base,
+            None,
+            level=payload.level,
+            subject=payload.subject,
+            theme=payload.theme,
+            count=len(payload.cards),
+            answer_format=payload.answer_format,
+            diff=payload.diff,
+            engine="ollama",
+            domain=payload.domain,
+            classe=payload.classe,
+            eval_name=payload.eval_name,
+            paper_format=payload.paper_format,
+            columns=payload.columns,
+            two_versions=payload.two_versions,
+            anonymous_mode=payload.anonymous_mode,
+            shuffle=payload.shuffle,
+            show_themes=payload.show_themes,
+            build_pdf=payload.build_pdf,
+        )
+    except ConceptionError as exc:
+        raise _bad_request(exc) from exc
+
+    cards_data = [{"id": c.id, "latex": c.latex} for c in payload.cards]
+    job_id = request.app.state.job_manager.submit(
+        express_qcm_service.finalize_express_qcm_job,
+        base,
+        label=f"{EXPRESS_LABEL} · finalisation",
+        level=req["level"],
+        subject=req["subject"],
+        theme=req["theme"],
+        cards=cards_data,
+        domain=req["domain"],
+        answer_format=req["format"],
+        diff=req["diff"],
+        classe=req["classe"],
+        eval_name=req["eval_name"],
+        paper_format=req["paper_format"],
+        columns=req["columns"],
+        two_versions=req["two_versions"],
+        anonymous_mode=req["anonymous_mode"],
+        shuffle=req["shuffle"],
+        show_themes=req["show_themes"],
+        build_pdf=req["build_pdf"],
+    )
+    return JSONResponse(
+        {"job_id": job_id, "label": f"{EXPRESS_LABEL} · finalisation", "theme": req["theme"]},
+        status_code=202,
+        headers=NO_STORE,
     )
