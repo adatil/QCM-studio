@@ -283,3 +283,88 @@ def test_linter_warns_unknown_level(bank):
 def test_linter_ignores_singular_niveau_comment():
     errors, warnings = check_niveaux_tags("% Niveau : 5ème\n" + _q("t", "a-01"))
     assert errors == [] and warnings == []
+
+
+def test_linter_accepts_valid_tags_in_domain_subfolder(bank):
+    """Régression : les fichiers dans un sous-dossier de domaine (ex. maths/automatismes/)
+    ne doivent pas générer de faux positifs « niveau inconnu dans la banque »."""
+    root = bank / "src" / "questions"
+    auto_dir = root / "1ere" / "maths" / "automatismes"
+    auto_dir.mkdir(parents=True)
+    path = auto_dir / "calcul-litteral.tex"
+    path.write_text(
+        "% niveaux: 2nde, 1ere, Terminale\n"
+        + _q("calcul-litteral", "auto-dom-01", "    % niveaux: 2nde, 1ère, Terminale\n"),
+        encoding="utf-8",
+    )
+    # Sans bank_root explicite (déduction depuis le chemin)
+    errors, warnings, _ids_ = check_file(str(path))
+    assert errors == []
+    assert warnings == []
+    # Avec bank_root explicite
+    errors2, warnings2, _ids2_ = check_file(str(path), bank_root=str(root))
+    assert errors2 == []
+    assert warnings2 == []
+
+
+def test_linter_warns_only_unknown_level_in_domain_subfolder(bank):
+    root = bank / "src" / "questions"
+    auto_dir = root / "1ere" / "maths" / "automatismes"
+    auto_dir.mkdir(parents=True)
+    path = auto_dir / "calcul-numerique.tex"
+    path.write_text(
+        "% niveaux: 2nde, 1ere, CM2\n" + _q("calcul-numerique", "auto-dom-02"),
+        encoding="utf-8",
+    )
+    errors, warnings, _ids_ = check_file(str(path))
+    assert errors == []
+    assert len(warnings) == 1
+    assert "CM2" in warnings[0]
+    assert "2nde" not in warnings[0] and "1ere" not in warnings[0]
+
+
+def test_linter_subject_first_layout(tmp_path):
+    """Rangement par matière (<banque>/maths/automatismes/theme.tex)."""
+    bank_dir = tmp_path / "banque"
+    (bank_dir / "2nde").mkdir(parents=True)
+    (bank_dir / "1ere").mkdir(parents=True)
+    auto_dir = bank_dir / "maths" / "automatismes"
+    auto_dir.mkdir(parents=True)
+    path = auto_dir / "calcul.tex"
+    path.write_text("% niveaux: 2nde, 1ere, CM2\n" + _q("calcul", "sf-01"), encoding="utf-8")
+    errors, warnings, _ids_ = check_file(str(path))
+    assert errors == []
+    assert len(warnings) == 1
+    assert "CM2" in warnings[0]
+
+    # Banque 100 % par matière (aucun dossier de niveau) → pas de faux avertissement
+    pure_bank = tmp_path / "pure_banque"
+    pure_dir = pure_bank / "maths" / "automatismes"
+    pure_dir.mkdir(parents=True)
+    pure_path = pure_dir / "calcul.tex"
+    pure_path.write_text("% niveaux: 2nde, 1ere\n" + _q("calcul", "sf-02"), encoding="utf-8")
+    errors2, warnings2, _ids2_ = check_file(str(pure_path))
+    assert errors2 == []
+    assert warnings2 == []
+
+
+def test_linter_cli_domain_subfolder_no_warnings(bank):
+    """Vérifie scripts/linter.py --banque sur une banque contenant un sous-dossier de domaine."""
+    import subprocess
+
+    root = bank / "src" / "questions"
+    auto_dir = root / "1ere" / "maths" / "automatismes"
+    auto_dir.mkdir(parents=True)
+    (auto_dir / "calcul-litteral.tex").write_text(
+        "% niveaux: 2nde, 1ere, Terminale\n" + _q("calcul-litteral", "cli-dom-01"),
+        encoding="utf-8",
+    )
+    res = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "linter.py"), "--banque", str(root)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "WARNINGS" not in res.stdout
+

@@ -45,7 +45,7 @@ def main(argv=None):
         target = resolve_lint_target(q_dir, path=args.path, level=args.level, subject=args.subject)
     except ValueError as e:
         parser.error(str(e))
-    return run_linter(target)
+    return run_linter(target, bank_root=q_dir)
 
 
 if __name__ == "__main__":

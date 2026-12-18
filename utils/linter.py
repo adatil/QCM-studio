@@ -106,18 +106,71 @@ def _canon_level(token):
     return text.strip().casefold()
 
 
-def _known_levels(filepath):
-    """Niveaux de la banque (``<banque>/<niveau>/<matière>/<thème>.tex``), ``None`` si indéterminable."""
-    subject_dir = os.path.dirname(os.path.abspath(filepath))
-    bank = os.path.dirname(os.path.dirname(subject_dir))
+def _find_bank_root(filepath):
+    """Trouve la racine de la banque contenant ``filepath``.
+
+    Gère l'arborescence par niveau (avec ou sans sous-dossiers de domaine, ex.
+    ``<banque>/1ere/maths/automatismes/calcul.tex``) ainsi que le rangement par
+    matière (``<banque>/maths/[automatismes/]calcul.tex``).
+    """
+    from pathlib import Path
+
+    from core.bank_levels import is_level_name, is_subject_root
+
+    path = Path(filepath).resolve()
+    parents = path.parents
+    # Rangement par niveau : <banque>/<niveau>/<matière>/[<domaine>/...]<thème>.tex
+    # <niveau> est au moins à parents[1] (parents[0] est la matière ou un domaine).
+    best_bank = None
+    for idx in range(1, min(len(parents) - 1, 6)):
+        cand = parents[idx]
+        parent = parents[idx + 1]
+        if is_level_name(cand.name):
+            best_bank = parent
+            if not is_subject_root(parent):
+                return best_bank
+    if best_bank is not None:
+        return best_bank
+    # Rangement par matière : <banque>/<matière>/[<domaine>/...]<thème>.tex
+    # Remonter tant que le parent est aussi une racine de matière (ex. maths/automatismes → maths).
+    subject_bank = None
+    for idx in range(0, min(len(parents) - 1, 5)):
+        cand = parents[idx]
+        if is_subject_root(cand):
+            subject_bank = parents[idx + 1]
+        elif subject_bank is not None:
+            return subject_bank
+    if subject_bank is not None:
+        return subject_bank
+    # Repli historique : <banque>/<niveau>/<matière>/<thème>.tex
+    if len(parents) >= 3:
+        return parents[2]
+    return None
+
+
+def _known_levels(filepath, bank_root=None):
+    """Niveaux de la banque (``<banque>/<niveau>/<matière>/[<domaine>/]<thème>.tex``), ``None`` si indéterminable."""
+    from pathlib import Path
+
+    from core.bank_levels import level_dirs
+
+    bank = None
+    if bank_root:
+        root_path = Path(bank_root).resolve()
+        if not filepath or Path(filepath).resolve().is_relative_to(root_path):
+            bank = root_path
+    if bank is None and filepath:
+        bank = _find_bank_root(filepath)
+    if bank is None:
+        return None
     try:
-        names = [n for n in os.listdir(bank) if os.path.isdir(os.path.join(bank, n))]
+        names = [n for n in level_dirs(bank) if not n.startswith(".")]
     except OSError:
         return None
     return {_canon_level(n) for n in names} or None
 
 
-def check_niveaux_tags(content, filepath=""):
+def check_niveaux_tags(content, filepath="", bank_root=None):
     """Valide les tags ``% niveaux: 2nde, 1ere, Terminale`` (banque multi-niveaux).
 
     Erreurs : syntaxe invalide (``:`` manquant, liste vide, séparateur autre que la virgule,
@@ -138,7 +191,7 @@ def check_niveaux_tags(content, filepath=""):
         if end != -1:
             spans.append((m_el.start(), end))
     first_element = spans[0][0] if spans else len(content)
-    known = _known_levels(filepath) if filepath else None
+    known = _known_levels(filepath, bank_root=bank_root) if (filepath or bank_root) else None
 
     header_count = 0
     per_block = {}
@@ -192,7 +245,7 @@ def check_niveaux_tags(content, filepath=""):
     return errors, warnings
 
 
-def check_file(filepath):
+def check_file(filepath, bank_root=None):
     errors = []
     warnings = []
     q_ids = []
@@ -268,7 +321,7 @@ def check_file(filepath):
         warnings.append(f"Found {raw_underscores} unprotected underscore(s) '_'. This often causes 'Missing $' errors in LaTeX.")
 
     # 6. Tags « % niveaux: » (banque multi-niveaux) — analysés sur le contenu brut (commentaires)
-    niv_errors, niv_warnings = check_niveaux_tags(content, filepath)
+    niv_errors, niv_warnings = check_niveaux_tags(content, filepath, bank_root=bank_root)
     errors.extend(niv_errors)
     warnings.extend(niv_warnings)
 
@@ -334,17 +387,21 @@ def _iter_tex_files(target):
                 yield os.path.join(root, file)
 
 
-def run_linter(base_dir=None):
+def run_linter(base_dir=None, bank_root=None):
     """Analyse un dossier (récursivement) ou un fichier .tex unique.
 
     ``base_dir`` absent : banque active (:func:`core.paths.bank_root`).
+    ``bank_root`` : racine explicite de la banque pour valider les tags ``% niveaux:``
+    (déduite automatiquement de chaque fichier si absente).
     Note : la détection des ID dupliqués ne couvre que la cible analysée ;
     ``scripts/linter.py --banque <racine>`` reste l'analyse globale de référence.
     """
     if base_dir is None:
-        from core.paths import bank_root
+        from core.paths import bank_root as default_bank_root
 
-        base_dir = os.fspath(bank_root())
+        base_dir = os.fspath(default_bank_root())
+        if bank_root is None:
+            bank_root = base_dir
     all_errors = {}
     all_warnings = {}
     global_ids = {}
@@ -359,7 +416,7 @@ def run_linter(base_dir=None):
 
     for filepath in _iter_tex_files(base_dir):
         total_files += 1
-        errors, warnings, ids = check_file(filepath)
+        errors, warnings, ids = check_file(filepath, bank_root=bank_root)
 
         total_questions += len(ids)
 
