@@ -85,6 +85,8 @@ DEFAULTS = {
         # Synchronisation WebDAV de la banque (Nuage / Nextcloud ; mot de passe dans core.secrets)
         "webdav_url": "",
         "webdav_username": "",
+        "webdav_levels": "",
+        "webdav_subjects": "",
     },
     "ui": {
         # Apparence de l'interface web (persistée côté serveur : survit au port aléatoire)
@@ -105,6 +107,8 @@ USER_CONFIG_KEYS = frozenset(
         "integrations.elea_url",
         "integrations.webdav_url",
         "integrations.webdav_username",
+        "integrations.webdav_levels",
+        "integrations.webdav_subjects",
         "ui.theme",
         "ui.density",
         "ui.first_run_done",

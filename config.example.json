@@ -29,7 +29,9 @@
   "integrations": {
     "elea_url": "",
     "webdav_url": "",
-    "webdav_username": ""
+    "webdav_username": "",
+    "webdav_levels": "",
+    "webdav_subjects": ""
   },
   "ui": {
     "theme": "light",

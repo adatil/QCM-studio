@@ -67,6 +67,8 @@
            data-elea-url="{{ user_cfg.elea_url }}"
            data-webdav-url="{{ user_cfg.webdav_url }}"
            data-webdav-username="{{ user_cfg.webdav_username }}"
+           data-webdav-levels="{{ user_cfg.webdav_levels }}"
+           data-webdav-subjects="{{ user_cfg.webdav_subjects }}"
            data-webdav-has-password="{{ '1' if user_cfg.webdav_has_password else '0' }}"
            data-webdav-password-masked="{{ user_cfg.webdav_password_masked }}">
     <h2 id="config-title" class="card__title">Dossiers &amp; intégrations</h2>
@@ -132,6 +134,20 @@
         <span>Identifiant WebDAV Nuage</span>
         <input type="text" class="input input--sm config-form__input" maxlength="200" autocomplete="off"
                spellcheck="false" placeholder="prenom.nom" x-model="webdavUsername">
+      </label>
+
+      <label class="config-form__field">
+        <span>Matières à synchroniser (facultatif)</span>
+        <input type="text" class="input input--sm config-form__input" maxlength="500" autocomplete="off"
+               spellcheck="false" placeholder="Toutes (ex. maths, snt)" x-model="webdavSubjects">
+        <span class="muted settings__hint">Vide = toutes les matières. Séparées par des virgules.</span>
+      </label>
+
+      <label class="config-form__field">
+        <span>Niveaux à synchroniser (facultatif)</span>
+        <input type="text" class="input input--sm config-form__input" maxlength="500" autocomplete="off"
+               spellcheck="false" placeholder="Tous (ex. 2nde, 1ere)" x-model="webdavLevels">
+        <span class="muted settings__hint">Vide = tous les niveaux. Séparés par des virgules.</span>
       </label>
 
       <div class="config-form__field">

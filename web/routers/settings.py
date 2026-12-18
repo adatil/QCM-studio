@@ -41,6 +41,8 @@ class UserConfigRequest(BaseModel):
     elea_url: str | None = Field(default=None, max_length=2000)
     webdav_url: str | None = Field(default=None, max_length=2000)
     webdav_username: str | None = Field(default=None, max_length=200)
+    webdav_levels: str | None = Field(default=None, max_length=500)
+    webdav_subjects: str | None = Field(default=None, max_length=500)
     theme: str | None = Field(default=None, max_length=20)
     density: str | None = Field(default=None, max_length=20)
     first_run_done: bool | None = None

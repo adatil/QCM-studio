@@ -375,6 +375,8 @@ CONFIG_FIELDS: dict[str, str] = {
     "elea_url": "integrations.elea_url",
     "webdav_url": "integrations.webdav_url",
     "webdav_username": "integrations.webdav_username",
+    "webdav_levels": "integrations.webdav_levels",
+    "webdav_subjects": "integrations.webdav_subjects",
     "theme": "ui.theme",
     "density": "ui.density",
     "first_run_done": "ui.first_run_done",
@@ -425,6 +427,8 @@ def get_user_configuration(workspace: Path | None = None, config_dir: Path | Non
         "elea_url": config.elea_url(),
         "webdav_url": str(config.get("integrations", "webdav_url", "") or ""),
         "webdav_username": str(config.get("integrations", "webdav_username", "") or ""),
+        "webdav_levels": str(config.get("integrations", "webdav_levels", "") or ""),
+        "webdav_subjects": str(config.get("integrations", "webdav_subjects", "") or ""),
         "webdav_has_password": bool(webdav_pw),
         "webdav_password_masked": secrets_mod.mask_secret(webdav_pw),
         "theme": prefs["theme"],
@@ -513,6 +517,12 @@ def save_user_configuration(payload: dict[str, Any], workspace: Path | None = No
             value = raw.strip()
             if len(value) > 200 or _has_control_chars(value):
                 raise SettingsError("Identifiant WebDAV invalide.")
+        elif field in ("webdav_levels", "webdav_subjects"):
+            if not isinstance(raw, str):
+                raise SettingsError(f"{field} : chaîne attendue.")
+            if len(raw) > 500 or _has_control_chars(raw):
+                raise SettingsError(f"{field} : valeur invalide.")
+            value = ", ".join(p.strip() for p in raw.split(",") if p.strip())
         elif field == "theme":
             if raw not in config.UI_THEMES:
                 raise SettingsError("Thème inconnu (light ou dark).")

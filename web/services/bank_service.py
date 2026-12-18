@@ -1325,6 +1325,8 @@ def sync_bank_webdav(
     if not url:
         raise BankError("Synchronisation WebDAV non configurée (réglez l'URL dans Paramètres).")
     username = str(config_mod.get("integrations", "webdav_username", "") or "").strip()
+    levels = str(config_mod.get("integrations", "webdav_levels", "") or "").strip()
+    subjects = str(config_mod.get("integrations", "webdav_subjects", "") or "").strip()
     password = secrets_mod.get_secret("webdav", config_dir=config_dir) or ""
     manifest_path = resolve_paths().cache_dir / "webdav_sync.json"
 
@@ -1335,6 +1337,8 @@ def sync_bank_webdav(
             username,
             password,
             manifest_path=manifest_path,
+            include_levels=levels,
+            include_subjects=subjects,
             transport=transport,
         )
     except WebDAVError as exc:

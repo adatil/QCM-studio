@@ -202,7 +202,13 @@ def _fake_studio(tmp_path, *, legacy):
 
 
 def test_defaults_include_integrations_and_ui():
-    assert config.DEFAULTS["integrations"] == {"elea_url": "", "webdav_url": "", "webdav_username": ""}
+    assert config.DEFAULTS["integrations"] == {
+        "elea_url": "",
+        "webdav_url": "",
+        "webdav_username": "",
+        "webdav_levels": "",
+        "webdav_subjects": "",
+    }
     assert config.DEFAULTS["ui"] == {"theme": "light", "density": "comfortable", "first_run_done": False}
     assert config.elea_url() == ""
     assert config.ui_preferences() == {"theme": "light", "density": "comfortable", "first_run_done": False}
@@ -213,7 +219,13 @@ def test_config_example_mentions_keyring_not_dotenv_for_api_keys():
         data = json.load(f)
     assert "trousseau" in data["_comment"] and "/parametres" in data["_comment"]
     assert "doit rester dans .env" not in data["_comment"]
-    assert data["integrations"] == {"elea_url": "", "webdav_url": "", "webdav_username": ""}
+    assert data["integrations"] == {
+        "elea_url": "",
+        "webdav_url": "",
+        "webdav_username": "",
+        "webdav_levels": "",
+        "webdav_subjects": "",
+    }
     assert data["ui"] == {"theme": "light", "density": "comfortable", "first_run_done": False}
 
 

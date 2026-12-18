@@ -260,3 +260,36 @@ def test_webdav_read_only_share_skips_pushes_and_pulls_updates(tmp_path: Path) -
     assert (bank / "2nde" / "snt" / "partage.tex").read_bytes() == b"% remote shared"
     assert (bank / "2nde" / "maths" / "perso.tex").read_text(encoding="utf-8") == "% local only"
 
+
+def test_webdav_selective_filter_by_subject_and_level(tmp_path: Path) -> None:
+    srv = _FakeWebDAV()
+    srv.put_remote("2nde/maths/automatismes/calc.tex", b"% 2nde maths")
+    srv.put_remote("1ere/maths/derivees.tex", b"% 1ere maths")
+    srv.put_remote("2nde/histoire/reperes.tex", b"% 2nde histoire")
+    srv.put_remote("nsi/listes.tex", b"% subject-root nsi")
+
+    bank = tmp_path / "banque"
+    (bank / "2nde" / "svt").mkdir(parents=True)
+    (bank / "2nde" / "svt" / "cellule.tex").write_text("% local svt", encoding="utf-8")
+
+    manifest = tmp_path / "cache" / "webdav_sync.json"
+    res = webdav_sync.sync_bank(
+        bank,
+        "https://nuage.exemple.fr/remote.php/dav/files/prof/QCM-Banque",
+        "prof",
+        "pw",
+        manifest_path=manifest,
+        include_levels="2nde",
+        include_subjects="maths",
+        transport=httpx.MockTransport(srv.handler),
+    )
+    assert res["ok"] is True
+    assert res["pulled"] == ["2nde/maths/automatismes/calc.tex"]
+    assert res["pushed"] == []
+    assert res["filtered_out"] == 4
+    assert (bank / "2nde" / "maths" / "automatismes" / "calc.tex").is_file()
+    assert not (bank / "1ere" / "maths" / "derivees.tex").exists()
+    assert not (bank / "2nde" / "histoire" / "reperes.tex").exists()
+    assert "2nde/svt/cellule.tex" not in srv.files
+
+

@@ -219,6 +219,8 @@
         eleaUrl: "",
         webdavUrl: "",
         webdavUsername: "",
+        webdavLevels: "",
+        webdavSubjects: "",
         webdavPassword: "",
         webdavHasPassword: false,
         webdavPasswordMasked: "",
@@ -238,6 +240,8 @@
           this.eleaUrl = ds.eleaUrl || "";
           this.webdavUrl = ds.webdavUrl || "";
           this.webdavUsername = ds.webdavUsername || "";
+          this.webdavLevels = ds.webdavLevels || "";
+          this.webdavSubjects = ds.webdavSubjects || "";
           this.webdavHasPassword = ds.webdavHasPassword === "1";
           this.webdavPasswordMasked = ds.webdavPasswordMasked || "";
         },
@@ -258,6 +262,8 @@
             elea_url: this.eleaUrl,
             webdav_url: this.webdavUrl,
             webdav_username: this.webdavUsername,
+            webdav_levels: this.webdavLevels,
+            webdav_subjects: this.webdavSubjects,
           })
             .then(function (data) {
               self.saving = false;
@@ -269,6 +275,8 @@
               self.eleaUrl = data.elea_url || "";
               self.webdavUrl = data.webdav_url || "";
               self.webdavUsername = data.webdav_username || "";
+              self.webdavLevels = data.webdav_levels || "";
+              self.webdavSubjects = data.webdav_subjects || "";
               self.warnings = data.warnings || [];
             })
             .catch(function (err) {

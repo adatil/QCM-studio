@@ -1,6 +1,6 @@
 [project]
 name = "qcm-studio"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "QCM Studio — Générateur et correcteur optique/IA autonome de QCM et réponses courtes"
 requires-python = ">=3.14"
 readme = "README.md"

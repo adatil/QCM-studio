@@ -22,14 +22,17 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Sequence
 from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
+from core.bank_levels import KNOWN_SUBJECTS, canon_subject
+
 __all__ = [
     "ALLOWED_EXTENSIONS",
     "WebDAVError",
+    "parse_filter_csv",
     "sync_bank",
     "test_connection",
     "validate_webdav_url",
@@ -80,6 +83,43 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def parse_filter_csv(raw: str | Sequence[str] | None, *, kind: str = "level") -> tuple[str, ...]:
+    """Normalise une liste (chaîne séparée par des virgules ou séquence) de niveaux ou matières."""
+    if raw is None:
+        return ()
+    items = raw.split(",") if isinstance(raw, str) else list(raw)
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        clean = str(item or "").strip()
+        if not clean:
+            continue
+        norm = canon_subject(clean) if kind == "subject" else clean.lower()
+        if norm and norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return tuple(out)
+
+
+def _matches_filters(relpath: str, allowed_levels: set[str], allowed_subjects: set[str]) -> bool:
+    if not allowed_levels and not allowed_subjects:
+        return True
+    parts = PurePosixPath(relpath).parts
+    if not parts:
+        return False
+    first_subj = canon_subject(parts[0])
+    if first_subj in KNOWN_SUBJECTS:
+        level, subject = "", first_subj
+    else:
+        level = parts[0].strip().lower()
+        subject = canon_subject(parts[1]) if len(parts) >= 2 else ""
+    if allowed_levels and level not in allowed_levels:
+        return False
+    if allowed_subjects and subject not in allowed_subjects:
+        return False
+    return True
 
 
 def _is_safe_relpath(relpath: str) -> bool:
@@ -292,6 +332,8 @@ def sync_bank(
     password: str,
     *,
     manifest_path: Path,
+    include_levels: Sequence[str] | str | None = None,
+    include_subjects: Sequence[str] | str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
     """Synchronisation bidirectionnelle incrémentale de ``bank_dir`` avec le dossier WebDAV."""
@@ -308,7 +350,11 @@ def sync_bank(
     skipped_push: list[str] = []
     conflicts: list[dict[str, str]] = []
     unchanged = 0
+    filtered_out = 0
     read_only = False
+
+    allowed_levels = set(parse_filter_csv(include_levels, kind="level"))
+    allowed_subjects = set(parse_filter_csv(include_subjects, kind="subject"))
 
     with httpx.Client(**_client_kwargs(username, password, transport)) as client:
         prop_resp = client.request(
@@ -331,6 +377,11 @@ def sync_bank(
         next_manifest: dict[str, dict[str, str]] = {}
 
         for rel in all_rels:
+            if not _matches_filters(rel, allowed_levels, allowed_subjects):
+                if rel in manifest:
+                    next_manifest[rel] = manifest[rel]
+                filtered_out += 1
+                continue
             rem = remote_files.get(rel)
             loc = local_files.get(rel)
             prev = manifest.get(rel, {})
@@ -468,4 +519,5 @@ def sync_bank(
         "read_only": read_only,
         "conflicts": conflicts,
         "unchanged": unchanged,
+        "filtered_out": filtered_out,
     }
