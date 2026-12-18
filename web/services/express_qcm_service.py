@@ -464,7 +464,12 @@ def run_express_qcm_job(
             if target_count > EXPRESS_BATCH_SIZE
             else eng
         )
-        prompt = ai_service.build_generation_prompt(
+        prompt_fn = (
+            ai_service.build_structured_json_prompt
+            if ai_service.should_use_structured_json(req["topic"], enriched_instructions)
+            else ai_service.build_generation_prompt
+        )
+        prompt = prompt_fn(
             req["topic"],
             clean_level,
             clean_subject,
@@ -527,8 +532,13 @@ def run_express_qcm_job(
                 truncated=truncated,
             )
 
-        latex = ai_service.sanitize_latex_code(str(raw or ""))
-        batch_cards = ai_service.parse_questions_into_cards(latex, clean_theme, existing_ids)[:remaining]
+        batch_cards = ai_service.parse_ai_response_into_cards(
+            str(raw or ""),
+            clean_theme,
+            existing_ids,
+            default_format=fmt,
+            level=clean_level,
+        )[:remaining]
         if not batch_cards:
             break
         added_in_batch = 0

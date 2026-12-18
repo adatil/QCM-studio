@@ -204,7 +204,12 @@ def generate_ai_questions_job(
             if target_count > AI_BATCH_SIZE
             else eng
         )
-        prompt = ai_service.build_generation_prompt(
+        prompt_fn = (
+            ai_service.build_structured_json_prompt
+            if ai_service.should_use_structured_json(req["topic"])
+            else ai_service.build_generation_prompt
+        )
+        prompt = prompt_fn(
             req["topic"],
             level,
             subject,
@@ -259,8 +264,13 @@ def generate_ai_questions_job(
         if reporter.cancelled():
             return {"ok": False, "cards": [], "engine": engine_info, "errors": ["Annulé"]}
 
-        latex = ai_service.sanitize_latex_code(str(raw or ""))
-        batch_cards = ai_service.parse_questions_into_cards(latex, theme, existing)[:remaining]
+        batch_cards = ai_service.parse_ai_response_into_cards(
+            str(raw or ""),
+            theme,
+            existing,
+            default_format=fmt,
+            level=level,
+        )[:remaining]
         if not batch_cards:
             break
         added_in_batch = 0

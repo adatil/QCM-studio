@@ -11,6 +11,7 @@ Conforme aux spécifications de CLAUDE.md :
 """
 
 import glob
+import json
 import os
 import re
 import shutil
@@ -407,11 +408,58 @@ def get_pedagogical_guidelines(level, subject, question_format="qcm", domain="")
             "- En Python : niveau initiation très simple (pas de listes, pas de boucles complexes)."
         )
 
-    if "histoire" in subj:
+    if "histoire" in subj or subj in ("hg", "geographie"):
         guidelines.append(
             "RÈGLES HISTOIRE-GÉOGRAPHIE :\n"
             "- Éviter absolument les anachronismes absurdes (pas de technologie moderne en Antiquité).\n"
-            "- Privilégier des distracteurs pédagogiques plausibles ou des contrastes historiques réels."
+            "- Privilégier des distracteurs pédagogiques plausibles ou des contrastes historiques réels (dates proches, acteurs contemporains, repères géographiques)."
+        )
+
+    if any(k in subj for k in ("physique", "chimie", "pc")):
+        guidelines.append(
+            "RÈGLES PHYSIQUE-CHIMIE :\n"
+            "- Toujours préciser les unités du Système International (SI) et un nombre cohérent de chiffres significatifs.\n"
+            "- Soigner les notations chimiques (indices/exposants, ex. $\\text{H}_2\\text{O}$, $\\text{Fe}^{2+}$) et les grandeurs physiques.\n"
+            "- Construire les distracteurs à partir d'erreurs classiques (oubli de conversion d'unité, inversion numérateur/dénominateur, facteur 10)."
+        )
+
+    if "svt" in subj:
+        guidelines.append(
+            "RÈGLES SVT :\n"
+            "- Employer un vocabulaire scientifique rigoureux (cellule, allèle, enzyme, subduction, etc.) sans formulation finaliste.\n"
+            "- Privilégier l'interprétation de protocoles expérimentaux (témoin vs expérience) et de données chiffrées."
+        )
+
+    if "ses" in subj:
+        guidelines.append(
+            "RÈGLES SES :\n"
+            "- Distinguer rigoureusement corrélation et causalité, valeur et volume, stock et flux.\n"
+            "- Appuyer les distracteurs sur des confusions économiques/sociologiques classiques."
+        )
+
+    if any(k in subj for k in ("francais", "lettre")):
+        guidelines.append(
+            "RÈGLES FRANÇAIS / LETTRES :\n"
+            "- Orthographe, ponctuation et accords irréprochables.\n"
+            "- S'appuyer sur des procédés littéraires, notions grammaticales ou citations courtes précises."
+        )
+
+    if "philo" in subj:
+        guidelines.append(
+            "RÈGLES PHILOSOPHIE :\n"
+            "- Formuler des distinctions conceptuelles rigoureuses (être/devoir-être, légal/légitime, liberté/licence, etc.) sans caricaturer les thèses des auteurs."
+        )
+
+    if "emc" in subj:
+        guidelines.append(
+            "RÈGLES EMC :\n"
+            "- Formulation neutre, factuelle et adossée aux principes républicains, aux institutions et aux textes officiels."
+        )
+
+    if any(k in subj for k in ("anglais", "espagnol", "allemand", "italien")):
+        guidelines.append(
+            "RÈGLES LANGUES VIVANTES :\n"
+            "- Rédiger l'énoncé et les choix dans la langue cible (ou en français uniquement pour les questions de compréhension), avec un lexique adapté au niveau CECRL."
         )
 
     if is_automatismes(subj, domain):
@@ -527,6 +575,304 @@ def _summarize_existing_questions(target_path, max_items=40):
                 merged.append(item)
         return merged[:max_items]
     return summaries
+
+
+def build_structured_json_prompt(
+    topic,
+    level,
+    subject,
+    theme_name,
+    count,
+    target_path="",
+    existing_ids=None,
+    doc_context="",
+    custom_instructions="",
+    question_format="qcm",
+    start_num_override=None,
+    already_generated=None,
+    domain="",
+):
+    """Construit un prompt demandant un tableau JSON structuré (Phase 7.3 — IA sans LaTeX).
+
+    Les objets retournés sont convertis en LaTeX sûr via :meth:`core.question_model.Question.to_latex`.
+    """
+    ascii_prefix = sanitize_theme_name(theme_name)
+    start_num = int(start_num_override) if start_num_override is not None else (
+        get_next_available_id_number(target_path, theme_name) if target_path else 1
+    )
+    pedagogical = get_pedagogical_guidelines(level, subject, question_format=question_format, domain=domain)
+    subject_label = f"{subject} ({domain})" if domain else subject
+    pedagogical_section = (
+        f"\nCONTRAINTES PÉDAGOGIQUES ({level} - {subject_label}) :\n{pedagogical}\n" if pedagogical else ""
+    )
+
+    existing_summaries = _summarize_existing_questions(target_path, max_items=35)
+    if already_generated:
+        for item in already_generated[-25:]:
+            if item not in existing_summaries:
+                existing_summaries.append(item)
+    existing_section = ""
+    if existing_summaries:
+        bullets = "\n".join(f"- {s}" for s in existing_summaries[-50:])
+        existing_section = (
+            "\nQUESTIONS DÉJÀ PRÉSENTES (NE PAS REPRODUIRE, VARIER LES ANGLES) :\n" + bullets + "\n"
+        )
+
+    doc_section = ""
+    if doc_context.strip():
+        doc_section = (
+            "\nEXTRAIT DU COURS FOURNI PAR LE PROFESSEUR :\n"
+            f"{doc_context}\n"
+            "(Utilise ce vocabulaire et ces notions, mais invente des questions INÉDITES.)\n"
+        )
+
+    instructions_section = (
+        f"\nCONSIGNES PARTICULIÈRES DU PROFESSEUR :\n{custom_instructions.strip()}\n"
+        if custom_instructions.strip()
+        else ""
+    )
+
+    if question_format == "short":
+        schema_example = f"""[
+  {{
+    "id": "{ascii_prefix}-{start_num:02d}",
+    "qtype": "short",
+    "stem": "Énoncé clair de la question...",
+    "short_answers": ["réponse attendue", "variante acceptée"],
+    "skill": "Compétence courte",
+    "diff": 2
+  }}
+]"""
+        format_rules = (
+            '- "qtype" : "short" (réponse courte ouverte, SANS "choices").\n'
+            '- "short_answers" : liste non vide de réponses acceptées (la 1re est la réponse de référence).'
+        )
+    else:
+        schema_example = f"""[
+  {{
+    "id": "{ascii_prefix}-{start_num:02d}",
+    "qtype": "qcm",
+    "stem": "Énoncé clair de la question...",
+    "choices": [
+      {{"text": "Bonne réponse", "correct": true}},
+      {{"text": "Distracteur plausible 1", "correct": false}},
+      {{"text": "Distracteur plausible 2", "correct": false}},
+      {{"text": "Distracteur plausible 3", "correct": false}}
+    ],
+    "skill": "Compétence courte",
+    "diff": 2
+  }}
+]"""
+        format_rules = (
+            '- "qtype" : "qcm" (1 seule bonne réponse) ou "questionmult" (plusieurs bonnes réponses possibles).\n'
+            '- "choices" : exactement 4 choix, dont 1 seul avec "correct": true pour "qcm" (ou >= 1 pour "questionmult").'
+        )
+
+    return f"""Tu es un enseignant expert en {subject_label} (niveau {level}).
+Génère exactement {count} question(s) originale(s) en français sur le thème : "{topic}".
+{pedagogical_section}{existing_section}{doc_section}{instructions_section}
+FORMAT DE SORTIE STRICT (JSON UNIQUEMENT, SANS LATEX STRUCTUREL) :
+- Réponds UNIQUEMENT par un tableau JSON valide (pas de texte avant ni après).
+- N'écris PAS de commandes LaTeX (\\begin, \\correctchoice, \\textbf, etc.) : écris du texte normal.
+- Tu peux utiliser **gras**, *italique*, `code` en ligne, des blocs ```python ... ``` si pertinent, et $...$ uniquement pour les formules mathématiques/chimiques.
+{format_rules}
+- "id" : commence à "{ascii_prefix}-{start_num:02d}" puis incrémente (lettres/chiffres/tirets uniquement, PAS de "_").
+- "skill" : compétence courte en français.
+- "diff" : entier de 1 (facile) à 5 (difficile).
+
+Exemple attendu :
+{schema_example}
+"""
+
+
+def _extract_json_array(raw_text: str) -> list[dict] | None:
+    text = (raw_text or "").strip()
+    if not text:
+        return None
+    # Retirer les éventuelles balises ```json ... ```
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
+    if fence:
+        text = fence.group(1).strip()
+    candidates = [text]
+    start, end = text.find("["), text.rfind("]")
+    if start != -1 and end > start:
+        candidates.append(text[start : end + 1])
+    obj_start, obj_end = text.find("{"), text.rfind("}")
+    if obj_start != -1 and obj_end > obj_start:
+        candidates.append(text[obj_start : obj_end + 1])
+
+    for cand in candidates:
+        try:
+            parsed = json.loads(cand)
+        except ValueError:
+            continue
+        if isinstance(parsed, list):
+            return [item for item in parsed if isinstance(item, dict)]
+        if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
+            return [item for item in parsed["questions"] if isinstance(item, dict)]
+    return None
+
+
+def parse_json_questions_into_cards(
+    raw_text: str,
+    target_theme: str,
+    existing_ids=None,
+    *,
+    default_format: str = "qcm",
+    level: str = "",
+) -> list[dict]:
+    """Convertit un tableau JSON structuré en cartes de relecture via ``Question.to_latex()``."""
+    from core.question_model import Choice, Question, QuestionModelError
+
+    items = _extract_json_array(raw_text)
+    if not items:
+        return []
+
+    ascii_prefix = sanitize_theme_name(target_theme)
+    all_used_ids = set(existing_ids or set())
+    next_num = 1
+    for qid in all_used_ids:
+        m_num = re.search(rf"^{re.escape(ascii_prefix)}-(\d+)$", qid)
+        if m_num:
+            try:
+                val = int(m_num.group(1))
+                if val >= next_num:
+                    next_num = val + 1
+            except ValueError:
+                pass
+
+    cards: list[dict] = []
+    qtype_aliases = {
+        "qcm": "qcm",
+        "single": "qcm",
+        "mcq": "qcm",
+        "question": "qcm",
+        "questionmult": "questionmult",
+        "multi": "questionmult",
+        "multiple": "questionmult",
+        "short": "short",
+        "court": "short",
+        "open": "short",
+        "libre": "short",
+    }
+
+    for item in items:
+        raw_id = str(item.get("id") or "").strip().replace("_", "-")
+        final_qid = raw_id
+        if not final_qid or final_qid in all_used_ids or not final_qid.startswith(ascii_prefix):
+            candidate = f"{ascii_prefix}-{next_num:02d}"
+            while candidate in all_used_ids:
+                next_num += 1
+                candidate = f"{ascii_prefix}-{next_num:02d}"
+            final_qid = candidate
+            next_num += 1
+        all_used_ids.add(final_qid)
+
+        raw_type = str(item.get("qtype") or item.get("type") or default_format).strip().lower()
+        qtype = qtype_aliases.get(raw_type, "short" if default_format == "short" else "qcm")
+
+        stem = str(item.get("stem") or item.get("question") or item.get("enonce") or "").strip()
+        skill = str(item.get("skill") or "").strip()
+        raw_diff = item.get("diff", item.get("difficulty"))
+        diff_val: int | None = None
+        if raw_diff not in (None, ""):
+            try:
+                d_int = int(raw_diff)
+                if 1 <= d_int <= 5:
+                    diff_val = d_int
+            except (TypeError, ValueError):
+                diff_val = None
+
+        levels = [level.strip()] if level and level.strip() else []
+        choices: list[Choice] = []
+        short_answers: list[str] = []
+
+        if qtype == "short":
+            raw_ans = item.get("short_answers") or item.get("answers") or item.get("answer") or []
+            if isinstance(raw_ans, str):
+                short_answers = [raw_ans.strip()] if raw_ans.strip() else []
+            elif isinstance(raw_ans, list):
+                short_answers = [str(a).strip() for a in raw_ans if str(a).strip()]
+        else:
+            raw_choices = item.get("choices") or []
+            if isinstance(raw_choices, list):
+                for ch in raw_choices:
+                    if isinstance(ch, dict):
+                        txt = str(ch.get("text") or ch.get("label") or "").strip()
+                        if txt:
+                            choices.append(Choice(text=txt, correct=bool(ch.get("correct"))))
+                    elif isinstance(ch, str) and ch.strip():
+                        choices.append(Choice(text=ch.strip(), correct=False))
+            if qtype == "qcm" and sum(1 for c in choices if c.correct) > 1:
+                qtype = "questionmult"
+
+        q = Question(
+            id=final_qid,
+            theme=ascii_prefix,
+            qtype=qtype,
+            stem=stem,
+            choices=choices,
+            short_answers=short_answers,
+            skill=skill,
+            levels=levels,
+            diff=diff_val,
+            origin="ia",
+        )
+        errs = q.errors()
+        if errs:
+            continue
+
+        try:
+            element_latex = q.to_latex()
+        except QuestionModelError:
+            continue
+
+        m_q = re.search(r"\\begin\{(question(?:mult)?)\}\{[^}]+\}[\s\S]*\\end\{\1\}", element_latex)
+        raw_block = m_q.group(0) if m_q else element_latex
+
+        cards.append(
+            {
+                "theme": target_theme,
+                "qid": final_qid,
+                "type": "short" if qtype == "short" else qtype,
+                "is_short": qtype == "short",
+                "raw_latex": raw_block,
+                "statement": stem,
+                "correct_choices": (
+                    short_answers if qtype == "short" else [c.text for c in choices if c.correct]
+                ),
+                "wrong_choices": [] if qtype == "short" else [c.text for c in choices if not c.correct],
+            }
+        )
+    return cards
+
+
+def should_use_structured_json(topic: str = "", custom_instructions: str = "") -> bool:
+    """Retourne ``True`` pour utiliser le mode JSON structuré (7.3), sauf demande de schéma TikZ/tkz-tab."""
+    combined = f"{topic} {custom_instructions}".lower()
+    return not any(kw in combined for kw in ("tikz", "tkz-tab", "tableau de variations"))
+
+
+def parse_ai_response_into_cards(
+    raw_text: str,
+    target_theme: str,
+    existing_ids=None,
+    *,
+    default_format: str = "qcm",
+    level: str = "",
+) -> list[dict]:
+    """Parse une réponse IA (JSON structuré Phase 7.3 en priorité, repli LaTeX automatique)."""
+    cards = parse_json_questions_into_cards(
+        raw_text,
+        target_theme,
+        existing_ids,
+        default_format=default_format,
+        level=level,
+    )
+    if cards:
+        return cards
+    latex = sanitize_latex_code(str(raw_text or ""))
+    return parse_questions_into_cards(latex, target_theme, existing_ids)
 
 
 def build_generation_prompt(
