@@ -77,10 +77,10 @@ Ouvrir QCM Studio aux collègues non familiers avec LaTeX (HG, SVT, SES, langues
 - [ ] **Stockage et partage de la banque dans le Nuage / Cloud** *(plan progressif)* :
   - [x] *Palier 1* : clé optionnelle `"banque_dir"` dans `config.json` (et `/parametres`) pour pointer `banque/` vers un dossier synchronisé (Nuage/Nextcloud, Syncthing) tout en gardant `studio.db`, `data/` et `evaluations/` locaux.
   - [x] *Palier 2* : connecteur WebDAV intégré (`core/webdav_sync.py`, `httpx` + `keyring`) dans `/banque` et `/parametres` pour synchroniser de façon incrémentale (`ETag`/`SHA-256`) avec Nuage / Nextcloud sur PC de lycée verrouillés (copie locale rapide + reconstruction incrémentale de `studio.db`, gestion `.conflit.*`, zéro donnée élève exposée).
-  - [ ] *Palier 3 (optionnel)* : banque partagée équipe (lecture seule) + perso, et bouton Pull/Push Git si `banque/` est un dépôt Git.
+  - [ ] *Palier 3 (optionnel)* : filtrage sélectif WebDAV (ne synchroniser que certains niveaux / matières choisis dans `/parametres` sans télécharger toute une base multi-disciplines), banque partagée équipe (lecture seule) + perso, et bouton Pull/Push Git si `banque/` est un dépôt Git.
 - [x] **Mode rapide de création de QCM sur un cours** : parcours express en une étape dans `/conception` (`core/course_extractor.py`, `web/services/express_qcm_service.py`, `/api/conception/express*`) : dépôt ou sélection d'un support de cours (PDF, TeX, TXT/MD, HTML, DOCX, ODT, PPTX ou extrait collé) → génération IA → validation linter/`pdflatex` + enrichissement automatique de la banque (`studio.db` + création/complément du thème `.tex`) + assemblage direct du sujet PDF prêt à imprimer.
 - [x] **Banque multi-niveaux (automatismes)** : tag optionnel `% niveaux: 2nde, 1ere, Terminale` (en-tête de fichier ou question) pour partager les questions d'automatismes entre plusieurs niveaux sans duplication, tout en conservant le repérage « Déjà posée » par `qid` dans `/conception` (`core/bank_levels.py`, validation dans le linter).
 - [ ] **Import MathALÉA (LaTeX AMC / générateur CoopMaths → QCM Studio)** : convertisseur (`tools/` ou `/banque` → *Import / Export*) pour importer des exercices exportés de MathALÉA ou générés par lots depuis le dépôt open-source CoopMaths (sélection par niveau/thème, filtrage `scripts/linter.py` + `pdflatex` compatible `qcm_engine.sty`, `CC-BY-SA-4.0` avec attribution CoopMaths).
 
 ---
-*Dernière mise à jour : 16 décembre 2026*
+*Dernière mise à jour : 18 décembre 2026*
