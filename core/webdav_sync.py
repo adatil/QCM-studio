@@ -19,10 +19,11 @@ import os
 import posixpath
 import tempfile
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, Sequence
+from typing import Any
 from urllib.parse import quote, unquote, urlparse
 
 import httpx
