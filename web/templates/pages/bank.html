@@ -21,6 +21,8 @@
                 title="Créer un lot de questions liées à un même document partagé">📄 Document partagé</button>
         <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
                 title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="toggleMathalea" :aria-expanded="maExpanded"
+                title="Parcourir le catalogue MathALÉA (CoopMaths) et importer des exercices AMC">🧮 MathALÉA</button>
         <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
                 title="Générer des questions par IA à partir d'un sujet ou d'un extrait de cours">✨ Générer IA</button>
         <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
@@ -483,6 +485,171 @@
         </li>
       </template>
     </ul>
+  </section>
+
+  <!-- Navigateur & importateur MathALÉA (CoopMaths) -->
+  <section class="bank-ai card stack" aria-labelledby="bank-ma-title" x-ref="mathaleaPanel" x-show="maOpen" x-cloak
+           @input="syncField" @change="syncField" @keydown.escape="closeMathalea">
+    <div class="conception__bar">
+      <h2 id="bank-ma-title" class="conception__heading">🧮 MathALÉA <span class="muted">(CoopMaths · CC-BY-SA-4.0)</span></h2>
+      <span class="cluster">
+        <button type="button" class="btn btn--sm btn--ghost" @click="refreshMathaleaCatalog" :disabled="maCatalogBusy"
+                x-text="maRefreshLabel">🔄 Actualiser</button>
+        <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer MathALÉA" @click="closeMathalea">✕</button>
+      </span>
+    </div>
+    <p class="muted" x-text="maCatalogStatus"></p>
+
+    <!-- 3 filtres simples -->
+    <div class="bank-grid">
+      <label class="field">
+        <span class="field__label">Niveau</span>
+        <select class="input input--sm" data-model="maFilterLevel" :value="maFilterLevel" @change="onMaLevelChange">
+          <option value="">Tous les niveaux</option>
+          <template x-for="lv in maLevelRows" :key="lv.code">
+            <option :value="lv.code" :selected="lv.selected" x-text="lv.label"></option>
+          </template>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Thème</span>
+        <select class="input input--sm" data-model="maFilterTheme" :value="maFilterTheme" @change="searchMathalea">
+          <option value="">Tous les thèmes</option>
+          <template x-for="th in maThemeRows" :key="th.code">
+            <option :value="th.code" :selected="th.selected" x-text="th.label"></option>
+          </template>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Rechercher</span>
+        <input type="search" class="input input--sm" maxlength="100" placeholder="ex. affine, pourcentage, 2F10…"
+               data-model="maFilterText" :value="maFilterText" @input.debounce.250ms="searchMathalea">
+      </label>
+    </div>
+
+    <!-- Vue 2 colonnes : liste à gauche, aperçu lisible des questions à droite -->
+    <div class="ma-layout">
+      <div class="stack">
+        <ul class="bank-results bank-results--compact" aria-label="Exercices MathALÉA" x-show="maHasExercises">
+          <template x-for="ex in maExerciseRows" :key="ex.key">
+            <li>
+              <button type="button" :class="ex.cls" :data-uuid="ex.uuid" :data-ref="ex.ref" @click="selectMathaleaExercise">
+                <span class="bank-results__head">
+                  <span class="bank-results__id" x-text="ex.titre"></span>
+                </span>
+                <span class="bank-results__head">
+                  <span class="badge num" x-text="ex.ref"></span>
+                  <span class="badge" x-text="ex.amcLabel"></span>
+                  <span class="bank-results__meta muted" x-text="ex.themeLabel"></span>
+                </span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <p class="empty-state" x-show="maShowEmptyHint" x-cloak>
+          Aucun exercice trouvé avec ces filtres.
+        </p>
+      </div>
+
+      <div class="stack">
+        <p class="empty-state" x-show="maNeedSelection" x-cloak>
+          Cliquez sur un exercice à gauche pour afficher immédiatement ses questions et les ajouter en 1 clic à votre banque.
+        </p>
+
+        <fieldset class="bank-fieldset stack" x-show="maCanConfigure" x-cloak>
+          <legend x-text="maSelectedLegend"></legend>
+          <div class="bank-grid">
+            <label class="field">
+              <span class="field__label">Niveau (banque)</span>
+              <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list"
+                     data-model="maTargetLevel" :value="maTargetLevel">
+            </label>
+            <label class="field">
+              <span class="field__label">Thème cible</span>
+              <input type="text" class="input input--sm" maxlength="99" placeholder="ex. fonctions-affines" list="bank-theme-list"
+                     data-model="maTargetTheme" :value="maTargetTheme">
+            </label>
+            <label class="field">
+              <span class="field__label">Variantes</span>
+              <input type="number" class="input input--sm" min="1" max="20" data-model="maCount" :value="maCount">
+            </label>
+          </div>
+          <div class="cluster">
+            <button type="button" class="btn btn--sm" @click="generateMathalea" :disabled="maBusy" x-text="maGenLabel">🔄 Autres variantes</button>
+            <button type="button" class="btn btn--sm btn--ghost" @click="cancelMathalea" x-show="maBusy" x-cloak>Annuler</button>
+            <button type="button" class="btn btn--primary btn--sm" @click="saveAllMathaleaCards" x-show="maCanSaveAll" x-cloak>+ Tout ajouter à la banque</button>
+          </div>
+        </fieldset>
+
+        <progress class="preview-progress" max="100" :value="maPct" x-show="maBusy"></progress>
+        <p class="muted preview-status" x-show="maMessage" x-text="maMessage" role="status"></p>
+
+        <ul class="ai-cards" aria-label="Questions MathALÉA prêtes à importer">
+          <template x-for="card in maCardList" :key="card.key">
+            <li :class="card.cls">
+              <div class="ai-card__head">
+                <span class="question-item__id" x-text="card.id"></span>
+                <span :class="card.badgeCls" x-text="card.status"></span>
+              </div>
+              <p class="ai-card__preview" x-text="card.statement"></p>
+              <ul class="ma-choices" x-show="card.hasChoices">
+                <template x-for="ch in card.choices" :key="ch.key">
+                  <li :class="ch.cls" x-text="ch.label"></li>
+                </template>
+              </ul>
+              <p class="muted" x-show="card.hasShortAnswer" x-text="card.shortLabel"></p>
+              <details>
+                <summary>Voir le LaTeX</summary>
+                <pre class="code-block ai-card__latex" x-text="card.latex"></pre>
+              </details>
+              <pre class="code-block code-block--error" x-show="card.hasError" x-text="card.error"></pre>
+              <div class="cluster">
+                <button type="button" class="btn btn--sm btn--primary" :data-key="card.key" @click="saveMathaleaCard"
+                        :disabled="card.saveDisabled" x-text="card.saveLabel">+ Ajouter à la banque</button>
+                <button type="button" class="btn btn--sm btn--ghost" :data-key="card.key" @click="editMathaleaCard"
+                        :disabled="card.editDisabled">✎ Éditer</button>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </div>
+
+    <details>
+      <summary>Options avancées (matière, type AMC, validation pdflatex, collage .tex hors-ligne)</summary>
+      <div class="bank-grid">
+        <label class="field">
+          <span class="field__label">Matière cible</span>
+          <input type="text" class="input input--sm" maxlength="60" placeholder="ex. maths" list="bank-subject-list"
+                 data-model="maTargetSubject" :value="maTargetSubject">
+        </label>
+        <label class="field">
+          <span class="field__label">Format</span>
+          <select class="input input--sm" data-model="maFilterType" :value="maFilterType" @change="searchMathalea">
+            <option value="">Tous compatibles</option>
+            <template x-for="tp in maTypeRows" :key="tp">
+              <option :value="tp" x-text="tp"></option>
+            </template>
+          </select>
+        </label>
+        <label class="check bank-grid__wide">
+          <input type="checkbox" data-model="maAmcOnly" :checked="maAmcOnly" @change="searchMathalea">
+          <span>Afficher uniquement les exercices compatibles AMC / QCM</span>
+        </label>
+        <label class="check bank-grid__wide">
+          <input type="checkbox" data-model="maValidate" :checked="maValidate">
+          <span>Valider la compilation LaTeX de chaque variante (bac à sable pdflatex, plus lent)</span>
+        </label>
+        <label class="field bank-grid__wide">
+          <span class="field__label">Coller un export .tex MathALÉA (mode hors-ligne)</span>
+          <textarea class="input" rows="3" data-model="maRawTex" :value="maRawTex"
+                    placeholder="Collez ici les blocs \element{...}{...} exportés depuis coopmaths.fr/alea…"></textarea>
+        </label>
+      </div>
+      <div class="cluster">
+        <button type="button" class="btn btn--sm" @click="convertMathaleaRawTex" :disabled="maBusy">⚡ Convertir le .tex collé</button>
+      </div>
+    </details>
   </section>
 
   <!-- Colonne droite : éditeur (métadonnées + formulaire visuel / LaTeX brut) -->

@@ -85,6 +85,7 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(raw)
+        os.chmod(tmp_name, 0o644)  # mkstemp crée en 0o600 : garder subjects.json lisible
         os.replace(tmp_name, path)
     except Exception:
         try:

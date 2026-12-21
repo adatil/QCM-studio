@@ -144,3 +144,82 @@ def test_api_shared_document_creates_linked_questions(tmp_path: Path, monkeypatc
     r_search = client.get("/api/banque/questions?theme=hg-ddhc")
     assert r_search.status_code == 200
     assert len(r_search.json()["questions"]) == 3
+
+
+def _shared_payload(**overrides: object) -> dict:
+    payload: dict = {
+        "doc_title": "Extrait",
+        "doc_text": "Texte support : la Révolution française commence en 1789.",
+        "doc_id": "doc-rev",
+        "new_file": {"level": "2nde", "subject": "histoire-geo", "theme": "hg-revolution"},
+        "questions": [
+            {"qtype": "qcm", "stem": "Année ?", "choices": [{"text": "1789", "correct": True}, {"text": "1815", "correct": False}]},
+            {"qtype": "qcm", "stem": "Pays ?", "choices": [{"text": "France", "correct": True}, {"text": "Espagne", "correct": False}]},
+            {"qtype": "short", "stem": "Siècle ?", "short_answers": ["XVIIIe"]},
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_shared_document_is_embedded_in_every_question(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.latex_engine import extract_balanced_block
+
+    client, bank = _make_client(tmp_path, monkeypatch)
+    res = client.post("/api/banque/document-partage", json=_shared_payload())
+    assert res.status_code == 200, res.text
+    content = (bank / "2nde" / "histoire-geo" / "hg-revolution.tex").read_text(encoding="utf-8")
+    blocks = []
+    pos = 0
+    while (start := content.find("\\element{", pos)) >= 0:
+        _, after_theme = extract_balanced_block(content, start + len("\\element"))
+        body, pos = extract_balanced_block(content, after_theme)
+        blocks.append(body)
+    assert len(blocks) == 3
+    # Un tirage aléatoire peut choisir n'importe quelle question : chacune porte le document.
+    for body in blocks:
+        assert "la Révolution française commence en 1789" in body
+        assert "Extrait" in body
+
+
+@pytest.mark.parametrize("doc_id", ["mauvais_id", "dyn-reserve"])
+def test_shared_document_invalid_id_returns_400(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc_id: str
+) -> None:
+    client, bank = _make_client(tmp_path, monkeypatch)
+    res = client.post("/api/banque/document-partage", json=_shared_payload(doc_id=doc_id))
+    assert res.status_code == 400, res.text
+    assert not (bank / "2nde" / "histoire-geo" / "hg-revolution.tex").exists()
+
+
+@pytest.mark.parametrize("doc_id", ["a_b", "x" * 118])
+def test_shared_document_service_raises_bank_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc_id: str
+) -> None:
+    from web.services import bank_service
+
+    _client, _bank = _make_client(tmp_path, monkeypatch)
+    payload = _shared_payload(doc_id=doc_id)  # 118 + « -q3 » > 120 caractères
+    with pytest.raises(bank_service.BankError):
+        bank_service.save_shared_document(
+            tmp_path,
+            doc_text=payload["doc_text"],
+            questions=payload["questions"],
+            doc_id=payload["doc_id"],
+            new_file=payload["new_file"],
+        )
+
+
+def test_subjects_json_is_world_readable(tmp_path: Path) -> None:
+    import os
+    import stat
+
+    bank = tmp_path / "banque"
+    bank.mkdir()
+    old_umask = os.umask(0o022)
+    try:
+        bank_subjects.upsert_subject(bank, "Physique", "Physique")
+    finally:
+        os.umask(old_umask)
+    mode = stat.S_IMODE((bank / "subjects.json").stat().st_mode)
+    assert mode == 0o644

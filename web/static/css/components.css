@@ -2558,6 +2558,44 @@ th[aria-sort="descending"] .th-sort {
   overflow-y: auto;
 }
 
+.bank-results--compact {
+  max-height: 420px;
+}
+
+.ma-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.35fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .ma-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ma-choices {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ma-choice {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--ink-line);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.ma-choice--ok {
+  border-color: var(--ok, #16a34a);
+  background: var(--ok-soft, rgba(22, 163, 74, 0.1));
+  font-weight: 600;
+}
+
 .bank-results__btn {
   display: flex;
   flex-direction: column;

@@ -103,6 +103,8 @@
     "qType", "stem", "rawLatex",
     "subjSlug", "subjLabel",
     "docRelpath", "docLevel", "docSubject", "docTheme", "docTitle", "docId", "docText",
+    "maFilterLevel", "maFilterTheme", "maFilterType", "maFilterText", "maAmcOnly",
+    "maTargetLevel", "maTargetSubject", "maTargetTheme", "maCount", "maValidate", "maRawTex",
   ];
   var AI_TARGET_FIELDS = ["aiLevelChoice", "aiSubjectChoice", "aiThemeChoice"];
 
@@ -166,10 +168,36 @@
     });
   }
 
+  function rewriteElementTheme(latex, theme) {
+    var clean = String(theme || "").trim();
+    if (!clean || !latex) {
+      return latex;
+    }
+    return String(latex).replace(/^(\s*\\element\s*\{)[^{}]*(\}\s*\{)/, "$1" + clean + "$2");
+  }
+
+  function safeMathaleaTheme(ex) {
+    var s = slugTheme((ex && (ex.theme_label || ex.theme_code || ("mathalea-" + ex.ref))) || "");
+    if (s.length > 32) {
+      var cut = s.slice(0, 32);
+      var lastDash = cut.lastIndexOf("-");
+      s = lastDash >= 12 ? cut.slice(0, lastDash) : cut;
+    }
+    s = s.replace(/-+$/, "");
+    if (!s) {
+      return "mathalea";
+    }
+    if (/\d$/.test(s)) {
+      return s + "-ma";
+    }
+    return s;
+  }
+
   document.addEventListener("alpine:init", function () {
     var Alpine = window.Alpine;
     var loupeSource = null; /* flux SSE hors de l'état réactif */
     var aiSource = null;
+    var maSource = null;
 
     Alpine.data("bankManager", function () {
       return {
@@ -285,6 +313,39 @@
         ],
         docMessage: "",
         docErrors: [],
+
+        maOpen: false,
+        _maAutoTried: false,
+        maCatalogBusy: false,
+        maCatalogLoaded: false,
+        maCatalogUpdatedAt: "",
+        maCatalogTotal: 0,
+        maLevels: [],
+        maThemes: [],
+        maTypes: [],
+        maExercises: [],
+        maFilterLevel: "",
+        maFilterTheme: "",
+        maFilterType: "",
+        maFilterText: "",
+        maAmcOnly: true,
+        maSelectedUuid: "",
+        maSelectedRef: "",
+        maSelectedTitle: "",
+        maSelectedQcmS3: false,
+        maTargetLevel: "2nde",
+        maTargetSubject: "maths",
+        maTargetTheme: "",
+        maCount: "3",
+        maValidate: true,
+        maRawTex: "",
+        maBusy: false,
+        _maGen: 0,
+        maJobId: "",
+        maPct: 0,
+        maMessage: "",
+        maCards: [],
+        maTarget: null,
 
         init: function () {
           this.loadAllFacets();
@@ -787,6 +848,12 @@
           if (this.mode === "visual") {
             body.question = this._questionPayload(true);
           } else {
+            if (this.isNewQuestion) {
+              var targetTheme = this._targetTheme();
+              if (targetTheme) {
+                this.rawLatex = rewriteElementTheme(this.rawLatex, targetTheme);
+              }
+            }
             body.latex = this.rawLatex;
             body.meta = {
               skill: this.metaSkill.trim(),
@@ -1586,6 +1653,366 @@
             fetchJson("/api/jobs/" + encodeURIComponent(this.aiJobId), { method: "DELETE" }).catch(function () {});
           }
         },
+
+        /* ------------------------------------------------ MathALÉA (CoopMaths) */
+        toggleMathalea: function () {
+          if (this.maOpen) {
+            this.closeMathalea();
+          } else {
+            this.maOpen = true;
+            if (this.fLevel) { this.maTargetLevel = this.fLevel; }
+            if (this.fSubject) { this.maTargetSubject = this.fSubject; }
+            if (this.fTheme) { this.maTargetTheme = this.fTheme; }
+            var self = this;
+            this._searchMathalea().then(function (loaded) {
+              if (loaded || self._maAutoTried || self.maCatalogBusy) { return null; }
+              /* Pas de téléchargement automatique sur coopmaths.fr si le verrou RGPD local est actif. */
+              return fetchJson("/api/confidentialite/etat")
+                .then(function (data) { return Boolean(data && data.local_uniquement); })
+                .catch(function () { return true; })
+                .then(function (localOnly) {
+                  if (localOnly) {
+                    self.maMessage = "Mode local verrouillé : catalogue CoopMaths non téléchargé. Collez un export .tex (options avancées).";
+                    return;
+                  }
+                  if (!self._maAutoTried && !self.maCatalogBusy) {
+                    self._maAutoTried = true;
+                    self.refreshMathaleaCatalog();
+                  }
+                });
+            });
+          }
+        },
+        closeMathalea: function () {
+          this.maOpen = false;
+        },
+        onMaLevelChange: function (event) {
+          this.syncField(event);
+          this.maFilterTheme = "";
+          this._searchMathalea();
+        },
+        refreshMathaleaCatalog: function () {
+          var self = this;
+          if (this.maCatalogBusy) { return; }
+          this.maCatalogBusy = true;
+          this.maMessage = "Chargement du catalogue CoopMaths…";
+          postJson("/api/banque/mathalea/catalogue/actualiser", {})
+            .then(function (res) {
+              self.maCatalogBusy = false;
+              self.maMessage = (res.amc_supported_count || 0) + " exercices compatibles prêts (" + (res.count || 0) + " au total).";
+              self._searchMathalea();
+            })
+            .catch(function (err) {
+              self.maCatalogBusy = false;
+              self.maMessage = (err && err.message) || "Impossible d'actualiser le catalogue MathALÉA.";
+            });
+        },
+        searchMathalea: function () {
+          this._pullFields(this.$refs.mathaleaPanel);
+          return this._searchMathalea();
+        },
+        _searchMathalea: function () {
+          var self = this;
+          var params = new window.URLSearchParams();
+          if (this.maFilterLevel) { params.set("level", this.maFilterLevel); }
+          if (this.maFilterTheme) { params.set("theme", this.maFilterTheme); }
+          if (this.maFilterType) { params.set("amc_type", this.maFilterType); }
+          if (this.maFilterText) { params.set("text", this.maFilterText); }
+          params.set("amc_only", this.maAmcOnly ? "true" : "false");
+          params.set("limit", "100");
+          return fetchJson("/api/banque/mathalea/catalogue?" + params.toString())
+            .then(function (data) {
+              if (!data) { return false; }
+              self.maCatalogLoaded = Boolean(data.loaded);
+              self.maCatalogUpdatedAt = data.updated_at || "";
+              self.maCatalogTotal = data.total || 0;
+              self.maLevels = data.levels || [];
+              self.maThemes = data.themes || [];
+              self.maTypes = data.amc_types || [];
+              self.maExercises = data.exercises || [];
+              return self.maCatalogLoaded;
+            })
+            .catch(function () { return false; });
+        },
+        selectMathaleaExercise: function (event) {
+          var el = event && event.currentTarget;
+          var uuid = el ? el.getAttribute("data-uuid") : "";
+          var ref = el ? el.getAttribute("data-ref") : "";
+          for (var i = 0; i < this.maExercises.length; i += 1) {
+            var ex = this.maExercises[i];
+            if (ex.uuid === uuid && ex.ref === ref) {
+              if (this.maBusy) {
+                this.cancelMathalea();
+                this._closeMaSource();
+                this._maGen += 1; /* invalide les callbacks du lancement précédent */
+                this.maBusy = false;
+                this.maJobId = "";
+              }
+              this.maSelectedUuid = ex.uuid;
+              this.maSelectedRef = ex.ref;
+              this.maSelectedTitle = ex.titre;
+              this.maSelectedQcmS3 = Boolean(ex.qcm_mode_s3);
+              if (ex.bank_level) { this.maTargetLevel = ex.bank_level; }
+              if (!this.maTargetSubject) { this.maTargetSubject = "maths"; }
+              this.maTargetTheme = safeMathaleaTheme(ex);
+              if (this.$refs.mathaleaPanel && typeof this.$refs.mathaleaPanel.querySelector === "function") {
+                var cntEl = this.$refs.mathaleaPanel.querySelector('[data-model="maCount"]');
+                if (cntEl) { this._pullField(cntEl); }
+              }
+              /* Un .tex collé auparavant ne doit jamais remplacer l'exercice cliqué. */
+              this._generateMathalea(false);
+              break;
+            }
+          }
+        },
+        _closeMaSource: function () {
+          if (maSource) {
+            maSource.close();
+            maSource = null;
+          }
+        },
+        /* « 🔄 Autres variantes » : toujours l'exercice sélectionné dans le catalogue. */
+        generateMathalea: function () {
+          this._pullFields(this.$refs.mathaleaPanel);
+          this._generateMathalea(false);
+        },
+        /* « ⚡ Convertir le .tex collé » : mode hors-ligne explicite. */
+        convertMathaleaRawTex: function () {
+          this._pullFields(this.$refs.mathaleaPanel);
+          this._generateMathalea(true);
+        },
+        _generateMathalea: function (useRaw) {
+          var self = this;
+          if (this.maBusy) { return; }
+          var rawTex = useRaw ? (this.maRawTex || "").trim() : "";
+          var count = parseInt(this.maCount || "3", 10);
+          var cleanTheme = slugTheme(this.maTargetTheme);
+          if (cleanTheme && /\d$/.test(cleanTheme)) {
+            cleanTheme = cleanTheme + "-ma";
+          }
+          this.maTargetTheme = cleanTheme;
+          var payload = {
+            uuid: useRaw ? "" : this.maSelectedUuid || "",
+            ref: this.maSelectedRef || "",
+            titre: this.maSelectedTitle || "",
+            level: (this.maTargetLevel || "").trim(),
+            subject: (this.maTargetSubject || "").trim(),
+            theme: cleanTheme,
+            count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), 20),
+            qcm_mode_s3: Boolean(this.maSelectedQcmS3),
+            validate_latex: Boolean(this.maValidate),
+            raw_tex: rawTex || null,
+          };
+          if (!payload.level || !payload.subject || !payload.theme) {
+            this.maMessage = "Renseignez le niveau, la matière et le thème cible.";
+            return;
+          }
+          if (useRaw && !payload.raw_tex) {
+            this.maMessage = "Collez d'abord un export .tex MathALÉA.";
+            return;
+          }
+          if (!useRaw && (!payload.uuid || !payload.ref)) {
+            this.maMessage = "Sélectionnez un exercice dans le catalogue ou collez un export .tex.";
+            return;
+          }
+          this._closeMaSource();
+          this._maGen += 1;
+          var gen = this._maGen;
+          this.maTarget = { level: payload.level, subject: payload.subject, theme: payload.theme };
+          this.maBusy = true;
+          this.maPct = 5;
+          this.maCards = [];
+          this.maMessage = "Démarrage de l'import MathALÉA…";
+          postJson("/api/banque/mathalea/generer", payload)
+            .then(function (res) {
+              if (gen !== self._maGen) {
+                /* Un autre lancement (clic rapide A → B) a pris le relais : on abandonne ce job. */
+                fetchJson("/api/jobs/" + encodeURIComponent(res.job_id), { method: "DELETE" }).catch(function () {});
+                return;
+              }
+              self.maJobId = res.job_id;
+              document.dispatchEvent(
+                new window.CustomEvent("amc:job", { detail: { id: res.job_id, label: res.label || "Import MathALÉA" } })
+              );
+              self._listenMathalea(res.job_id, gen);
+            })
+            .catch(function (err) {
+              if (gen !== self._maGen) { return; }
+              self.maBusy = false;
+              self.maMessage = (err && err.message) || "Impossible de lancer l'import MathALÉA.";
+            });
+        },
+        _listenMathalea: function (jobId, gen) {
+          var self = this;
+          var source = new window.EventSource("/api/jobs/" + encodeURIComponent(jobId) + "/events");
+          maSource = source;
+          function stale() {
+            if (gen === undefined || gen === self._maGen) { return false; }
+            source.close();
+            if (maSource === source) { maSource = null; }
+            return true;
+          }
+          function stop(message) {
+            source.close();
+            if (maSource === source) { maSource = null; }
+            if (stale()) { return; }
+            self.maBusy = false;
+            self.maJobId = "";
+            self.maMessage = message;
+          }
+          source.addEventListener("progress", function (event) {
+            if (stale()) { return; }
+            var data = parseEvent(event);
+            self.maPct = data.pct || self.maPct;
+            if (data.message) { self.maMessage = data.message; }
+          });
+          source.addEventListener("done", function (event) {
+            if (stale()) { return; }
+            var result = parseEvent(event).result || {};
+            self.maPct = 100;
+            self.maCards = (result.cards || []).map(function (card, i) {
+              return {
+                key: "ma-" + i + "::" + card.id,
+                id: card.id,
+                theme: card.theme,
+                latex: card.latex,
+                preview: card.preview,
+                statement: card.statement || card.preview || "",
+                choices: card.choices || [],
+                short_answer: card.short_answer || "",
+                valid: card.valid,
+                needsAnswer: Boolean(card.needs_answer),
+                error: card.error || "",
+                saved: false,
+                saving: false,
+                relpath: "",
+              };
+            });
+            stop(
+              result.ok
+                ? self.maCards.length + " question(s) prête(s) à relire / importer."
+                : (result.errors && result.errors[0]) || "Aucune question exploitable."
+            );
+          });
+          source.addEventListener("error", function (event) {
+            if (stale()) { return; }
+            if (event.data) { stop(parseEvent(event).error || "Erreur lors de l'import MathALÉA."); }
+          });
+          source.addEventListener("cancelled", function () {
+            if (stale()) { return; }
+            stop("Import MathALÉA annulé.");
+          });
+        },
+        cancelMathalea: function () {
+          if (this.maJobId) {
+            fetchJson("/api/jobs/" + encodeURIComponent(this.maJobId), { method: "DELETE" }).catch(function () {});
+          }
+        },
+        _maCard: function (event) {
+          var el = event && event.currentTarget;
+          var key = el ? el.getAttribute("data-key") : "";
+          for (var i = 0; i < this.maCards.length; i += 1) {
+            if (this.maCards[i].key === key) { return this.maCards[i]; }
+          }
+          return null;
+        },
+        _saveMaCard: function (card) {
+          if (!card || card.saved || card.saving || card.valid === false) {
+            return Promise.resolve(false);
+          }
+          var level = (this.maTargetLevel || (this.maTarget && this.maTarget.level) || "").trim();
+          var subject = (this.maTargetSubject || (this.maTarget && this.maTarget.subject) || "maths").trim();
+          var theme = slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
+          if (!level || !subject || !theme) {
+            card.error = "Renseignez le niveau, la matière et le thème cible.";
+            return Promise.resolve(false);
+          }
+          var self = this;
+          var latexToSave = rewriteElementTheme(card.latex, theme);
+          card.saving = true;
+          return postJson("/api/banque/mathalea/enregistrer", {
+            level: level,
+            subject: subject,
+            theme: theme,
+            latex: latexToSave,
+          })
+            .then(function (saved) {
+              card.saving = false;
+              card.saved = true;
+              card.relpath = saved.relpath;
+              return true;
+            })
+            .catch(function (err) {
+              card.saving = false;
+              card.error = (err && err.message) || "Enregistrement refusé.";
+              return false;
+            });
+        },
+        saveMathaleaCard: function (event) {
+          var self = this;
+          var card = this._maCard(event);
+          this._pullFields(this.$refs.mathaleaPanel);
+          this._saveMaCard(card).then(function (ok) {
+            if (ok) {
+              self.loadAllFacets();
+              self.loadFacets();
+              self._search(false);
+              self.maMessage = "Question « " + card.id + " » enregistrée dans " + card.relpath + ".";
+            }
+          });
+        },
+        saveAllMathaleaCards: function () {
+          var self = this;
+          var todo = this.maCards.filter(function (c) { return c.valid !== false && !c.saved && !c.saving; });
+          if (!todo.length) { return; }
+          this._pullFields(this.$refs.mathaleaPanel); /* une seule relecture du DOM pour tout le lot */
+          var okCount = 0;
+          todo.reduce(function (chain, card) {
+            return chain.then(function () {
+              return self._saveMaCard(card).then(function (ok) { if (ok) { okCount += 1; } });
+            });
+          }, Promise.resolve()).then(function () {
+            if (okCount > 0) {
+              self.loadAllFacets();
+              self.loadFacets();
+              self._search(false);
+            }
+            self.maMessage = okCount + " / " + todo.length + " question(s) enregistrée(s) dans la banque.";
+          });
+        },
+        editMathaleaCard: function (event) {
+          var card = this._maCard(event);
+          if (!card) { return; }
+          this._pullFields(this.$refs.mathaleaPanel);
+          var level = (this.maTargetLevel || (this.maTarget && this.maTarget.level) || "2nde").trim();
+          var subject = (this.maTargetSubject || (this.maTarget && this.maTarget.subject) || "maths").trim();
+          var theme = slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
+          this.newQuestion();
+          var existingRelpath = "";
+          var suffix = "/" + theme + ".tex";
+          var files = (this.allFacets && this.allFacets.files) || [];
+          for (var i = 0; i < files.length; i += 1) {
+            var rel = files[i].relpath || "";
+            if (rel === theme + ".tex" || rel.slice(-suffix.length) === suffix) {
+              existingRelpath = rel;
+              break;
+            }
+          }
+          if (existingRelpath) {
+            this.targetRelpath = existingRelpath;
+          } else {
+            this.newLevel = level;
+            this.newSubject = subject;
+            this.newTheme = theme;
+            this.targetRelpath = NEW_FILE;
+          }
+          this.rawLatex = rewriteElementTheme(card.latex, theme);
+          var lvlMatch = String(card.latex || "").match(/^[ \t]*%[ \t]*niveaux[ \t]*:[ \t]*([^\n]+)/im);
+          this.metaLevels = lvlMatch ? lvlMatch[1].trim() : level;
+          this.mode = "raw";
+          this.rawReason = "Import MathALÉA prêt à retoucher.";
+          this.closeMathalea();
+        },
         _aiCard: function (event) {
           var el = event && event.currentTarget;
           var key = el ? el.getAttribute("data-key") : "";
@@ -2005,6 +2432,111 @@
               choiceRows: (q.choices || []).map(function (c, ci) {
                 return { key: "dc-" + qi + "-" + ci, index: ci, text: c.text, correct: c.correct };
               }),
+            };
+          });
+        },
+        get maExpanded() {
+          return this.maOpen ? "true" : "false";
+        },
+        get maRefreshLabel() {
+          return this.maCatalogBusy ? "Chargement…" : "🔄 Actualiser";
+        },
+        get maCatalogStatus() {
+          if (this.maCatalogBusy && !this.maCatalogLoaded) {
+            return "Chargement initial du catalogue MathALÉA…";
+          }
+          if (!this.maCatalogLoaded) {
+            return "Catalogue non chargé. Cliquez sur « 🔄 Actualiser » pour récupérer les exercices CoopMaths.";
+          }
+          return this.maCatalogTotal + " exercice(s) trouvé(s) · cliquez sur un exercice pour voir des questions.";
+        },
+        get maLevelRows() {
+          var cur = this.maFilterLevel;
+          return (this.maLevels || []).map(function (lv) {
+            return { code: lv.code, label: lv.label, selected: lv.code === cur };
+          });
+        },
+        get maThemeRows() {
+          var cur = this.maFilterTheme;
+          return (this.maThemes || []).map(function (th) {
+            return { code: th.code, label: th.label, selected: th.code === cur };
+          });
+        },
+        get maTypeRows() {
+          return this.maTypes || [];
+        },
+        get maHasExercises() {
+          return (this.maExercises || []).length > 0;
+        },
+        get maShowEmptyHint() {
+          return this.maCatalogLoaded && !this.maHasExercises;
+        },
+        get maCanConfigure() {
+          return Boolean(this.maSelectedRef || (this.maRawTex && this.maRawTex.trim()));
+        },
+        get maNeedSelection() {
+          return !this.maCanConfigure && !this.maCards.length && !this.maBusy;
+        },
+        get maSelectedLegend() {
+          if (!this.maSelectedRef) { return "Import depuis .tex collé"; }
+          return this.maSelectedRef + " — " + this.maSelectedTitle;
+        },
+        get maExerciseRows() {
+          var selUuid = this.maSelectedUuid;
+          var selRef = this.maSelectedRef;
+          var labels = {
+            qcmMono: "QCM",
+            qcmMult: "QCM mult.",
+            AMCNum: "Réponse courte",
+            AMCOpen: "Réponse libre",
+          };
+          return (this.maExercises || []).map(function (ex, idx) {
+            var active = ex.uuid === selUuid && ex.ref === selRef;
+            return {
+              key: idx + "::" + ex.uuid + "::" + ex.ref,
+              uuid: ex.uuid,
+              ref: ex.ref,
+              titre: ex.titre,
+              amcLabel: labels[ex.amc_type] || ex.amc_type || "QCM",
+              themeLabel: ex.theme_label || ex.theme_code,
+              cls: active ? "bank-results__btn bank-results__btn--active" : "bank-results__btn",
+            };
+          });
+        },
+        get maGenLabel() {
+          return this.maBusy ? "Chargement…" : "🔄 Autres variantes";
+        },
+        get maCanSaveAll() {
+          return this.maCards.some(function (c) { return c.valid !== false && !c.saved; });
+        },
+        get maCardList() {
+          return this.maCards.map(function (c) {
+            var ok = c.valid !== false;
+            var choices = (c.choices || []).map(function (ch, ci) {
+              return {
+                key: c.key + "::ch-" + ci,
+                label: (ch.correct ? "✓ " : "○ ") + ch.text,
+                cls: ch.correct ? "ma-choice ma-choice--ok" : "ma-choice",
+              };
+            });
+            return {
+              key: c.key,
+              id: c.id,
+              statement: c.statement || c.preview,
+              choices: choices,
+              hasChoices: choices.length > 0,
+              hasShortAnswer: Boolean(c.short_answer),
+              shortLabel: c.short_answer ? "Réponse attendue : " + c.short_answer : "",
+              latex: c.latex,
+              error: c.error,
+              hasError: Boolean(c.error),
+              saved: c.saved,
+              saveDisabled: c.saved || c.saving || !ok,
+              editDisabled: c.saving,
+              saveLabel: c.saved ? "✓ Ajoutée" : c.saving ? "Ajout…" : "+ Ajouter à la banque",
+              status: c.saved ? "Ajoutée" : ok ? "Prête" : c.needsAnswer ? "À compléter" : "Incompatible",
+              cls: ok ? "ai-card" : "ai-card ai-card--bad",
+              badgeCls: c.saved ? "badge badge--ok" : ok ? "badge badge--ok" : "badge badge--ko",
             };
           });
         },

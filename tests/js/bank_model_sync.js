@@ -54,10 +54,20 @@ function container(children) {
   });
 }
 
-function loadFactory(calls) {
+function loadFactory(calls, overrides) {
   let factory = null;
   let initCb = null;
+  let maJobSeq = 0;
+  calls.sources = [];
   function respond(url) {
+    const ov = overrides || {};
+    for (const prefix of Object.keys(ov)) {
+      if (url.startsWith(prefix)) return typeof ov[prefix] === "function" ? ov[prefix](url) : ov[prefix];
+    }
+    if (url === "/api/banque/mathalea/generer") {
+      maJobSeq += 1;
+      return { job_id: "ma-job-" + maJobSeq, label: "Import MathALÉA" };
+    }
     if (url.startsWith("/api/banque/facettes")) return ALL_FACETS;
     if (url.startsWith("/api/banque/questions")) return { questions: [], total: 0 };
     if (url === "/api/banque/ia/generer") return { job_id: "job-1", label: "IA" };
@@ -78,8 +88,21 @@ function loadFactory(calls) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
     },
     EventSource: class {
-      addEventListener() {}
-      close() {}
+      constructor(url) {
+        this.url = url;
+        this.closed = false;
+        this.listeners = {};
+        calls.sources.push(this);
+      }
+      addEventListener(type, cb) {
+        this.listeners[type] = cb;
+      }
+      close() {
+        this.closed = true;
+      }
+      emit(type, payload) {
+        if (this.listeners[type]) this.listeners[type]({ data: JSON.stringify(payload) });
+      }
     },
     CustomEvent: class {
       constructor(type, init) {
@@ -108,9 +131,9 @@ function loadFactory(calls) {
   return factory;
 }
 
-function makeComponent(refs) {
+function makeComponent(refs, overrides) {
   const calls = [];
-  const comp = loadFactory(calls)();
+  const comp = loadFactory(calls, overrides)();
   comp.$refs = refs || {};
   comp.$nextTick = (fn) => fn();
   comp.allFacets = ALL_FACETS;
@@ -333,7 +356,164 @@ const scenarios = {
       ["2nde/hg/hg-rome.tex"]
     );
   },
+
+  async selectMathaleaExerciseDoesNotPullStaleDom() {
+    const mathaleaPanel = container([
+      control("maTargetLevel", "2nde"),
+      control("maTargetSubject", "maths"),
+      control("maTargetTheme", ""),
+      control("maCount", "3"),
+      control("maValidate", false, { type: "checkbox" }),
+      control("maRawTex", ""),
+    ]);
+    const { comp, calls } = makeComponent({ mathaleaPanel });
+    comp.maExercises = [
+      {
+        uuid: "5df06",
+        ref: "1A-A01-1",
+        titre: "Amérique du Nord Spécialité",
+        theme_code: "1A",
+        theme_label: "Sujets 2026",
+        bank_level: "1ere",
+      },
+    ];
+    comp.selectMathaleaExercise({
+      currentTarget: element({ "data-uuid": "5df06", "data-ref": "1A-A01-1" }),
+    });
+    await flush();
+    const gen = calls.find((c) => c.url === "/api/banque/mathalea/generer");
+    assert.ok(gen, "la génération MathALÉA doit partir dès le clic");
+    assert.equal(gen.body.level, "1ere");
+    assert.equal(gen.body.theme, "sujets-2026-ma");
+    assert.doesNotMatch(gen.body.theme, /\d$/);
+  },
+
+  /* Élevé 1 : validation pdflatex activée par défaut. */
+  async mathaleaValidateDefaultsToTrue() {
+    const { comp, calls } = makeComponent({ mathaleaPanel: container([control("maCount", "2")]) });
+    assert.equal(comp.maValidate, true);
+    comp.maExercises = [maExercise("aaa11", "2F10-1")];
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "aaa11", "data-ref": "2F10-1" }) });
+    await flush();
+    const gen = calls.find((c) => c.url === "/api/banque/mathalea/generer");
+    assert.equal(gen.body.validate_latex, true);
+  },
+
+  /* Élevé 4 : clic rapide A → B, la réponse/les évènements de A ne doivent jamais écraser B. */
+  async mathaleaRapidClicksIgnoreStaleJob() {
+    const { comp, calls } = makeComponent({ mathaleaPanel: container([control("maCount", "2")]) });
+    comp.maExercises = [maExercise("aaa11", "EXA"), maExercise("bbb22", "EXB")];
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "aaa11", "data-ref": "EXA" }) });
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "bbb22", "data-ref": "EXB" }) });
+    await flush();
+    const gens = calls.filter((c) => c.url === "/api/banque/mathalea/generer");
+    assert.deepEqual(gens.map((c) => c.body.ref), ["EXA", "EXB"]);
+    assert.ok(
+      calls.some((c) => c.url === "/api/jobs/ma-job-1"),
+      "le job périmé A doit être annulé (DELETE)"
+    );
+    assert.equal(comp.maJobId, "ma-job-2");
+    assert.equal(calls.sources.length, 1, "un seul flux SSE (celui de B)");
+    assert.match(calls.sources[0].url, /ma-job-2/);
+
+    // Lancement C après ouverture du flux B : les évènements tardifs de B sont ignorés.
+    const sourceB = calls.sources[0];
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "aaa11", "data-ref": "EXA" }) });
+    await flush();
+    assert.equal(sourceB.closed, true);
+    sourceB.emit("done", { result: { ok: true, cards: [{ id: "stale-b", valid: true }] } });
+    assert.equal(comp.maCards.length, 0, "les cartes de B (périmé) ne doivent pas s'afficher");
+    assert.equal(comp.maBusy, true, "le lancement courant reste en cours");
+    const sourceC = calls.sources[calls.sources.length - 1];
+    sourceC.emit("done", { result: { ok: true, cards: [{ id: "fresh-c", valid: true }] } });
+    assert.deepEqual(plain(comp.maCards.map((c) => c.id)), ["fresh-c"]);
+    assert.equal(comp.maBusy, false);
+  },
+
+  /* Moyen 6 : un .tex collé ne remplace jamais l'exercice cliqué ; le bouton dédié l'envoie. */
+  async mathaleaClickIgnoresPastedTexButConvertSendsIt() {
+    const pasted = "\\element{x}{\\begin{question}{q}a\\end{question}}";
+    const mathaleaPanel = container([
+      control("maTargetLevel", "2nde"),
+      control("maTargetSubject", "maths"),
+      control("maTargetTheme", "fonctions"),
+      control("maCount", "2"),
+      control("maRawTex", pasted),
+    ]);
+    const { comp, calls } = makeComponent({ mathaleaPanel });
+    comp.maRawTex = pasted;
+    comp.maExercises = [maExercise("aaa11", "2F10-1")];
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "aaa11", "data-ref": "2F10-1" }) });
+    await flush();
+    let gen = calls.filter((c) => c.url === "/api/banque/mathalea/generer").pop();
+    assert.equal(gen.body.raw_tex, null);
+    assert.equal(gen.body.uuid, "aaa11");
+
+    calls.sources[0].emit("done", { result: { ok: true, cards: [] } });
+    comp.convertMathaleaRawTex();
+    await flush();
+    gen = calls.filter((c) => c.url === "/api/banque/mathalea/generer").pop();
+    assert.equal(gen.body.raw_tex, pasted);
+    assert.equal(gen.body.uuid, "");
+  },
+
+  /* Mineur : pas d'actualisation distante automatique du catalogue si le verrou RGPD est actif. */
+  async toggleMathaleaRespectsLocalOnlyLock() {
+    const { comp, calls } = makeComponent(
+      { mathaleaPanel: container([]) },
+      {
+        "/api/banque/mathalea/catalogue?": { loaded: false },
+        "/api/confidentialite/etat": { local_uniquement: true },
+      }
+    );
+    comp.toggleMathalea();
+    await flush();
+    assert.ok(calls.some((c) => c.url === "/api/confidentialite/etat"));
+    assert.ok(!calls.some((c) => c.url === "/api/banque/mathalea/catalogue/actualiser"));
+    assert.match(comp.maMessage, /local/i);
+  },
+
+  async toggleMathaleaAutoRefreshesWhenAllowed() {
+    const { comp, calls } = makeComponent(
+      { mathaleaPanel: container([]) },
+      { "/api/banque/mathalea/catalogue?": { loaded: false } }
+    );
+    comp.toggleMathalea();
+    await flush();
+    assert.ok(calls.some((c) => c.url === "/api/banque/mathalea/catalogue/actualiser"));
+  },
+
+  /* Mineur : « Tout ajouter » relit le DOM une seule fois (pas à chaque carte). */
+  async saveAllMathaleaCardsPullsDomOnce() {
+    const mathaleaPanel = container([
+      control("maTargetLevel", "2nde"),
+      control("maTargetSubject", "maths"),
+      control("maTargetTheme", "fonctions"),
+    ]);
+    const { comp, calls } = makeComponent({ mathaleaPanel }, {
+      "/api/banque/mathalea/enregistrer": { relpath: "2nde/maths/fonctions.tex" },
+    });
+    let pulls = 0;
+    const orig = comp._pullFields;
+    comp._pullFields = function (root) {
+      if (root === mathaleaPanel) pulls += 1;
+      return orig.call(this, root);
+    };
+    comp.maCards = ["a", "b", "c"].map((id) => ({
+      key: "k-" + id, id, theme: "fonctions", latex: "\\element{fonctions}{x}", valid: true, saved: false, saving: false,
+    }));
+    comp.saveAllMathaleaCards();
+    await flush();
+    await flush();
+    assert.equal(pulls, 1);
+    assert.equal(calls.filter((c) => c.url === "/api/banque/mathalea/enregistrer").length, 3);
+    assert.ok(comp.maCards.every((c) => c.saved));
+  },
 };
+
+function maExercise(uuid, ref) {
+  return { uuid, ref, titre: "Exercice " + ref, theme_code: "2F1", theme_label: "Fonctions", bank_level: "2nde" };
+}
 
 (async () => {
   const only = process.argv[2];

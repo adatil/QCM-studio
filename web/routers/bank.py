@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from web.services import bank_service as svc
-from web.services import conception_service, question_ai_service
+from web.services import conception_service, mathalea_service, question_ai_service
 from web.services.bank_service import BankError
 from web.services.conception_service import AIRemoteBlockedError, ConceptionError
 
@@ -143,6 +143,32 @@ class SharedDocumentRequest(BaseModel):
     diff: int | None = Field(default=None, ge=1, le=5)
     skill: str = Field(default="", max_length=120)
     questions: list[SharedDocQuestionInput] = Field(min_length=2, max_length=10)
+
+
+class MathaleaGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    uuid: str = Field(default="", max_length=40)
+    ref: str = Field(default="", max_length=60)
+    titre: str = Field(default="", max_length=200)
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    count: int = Field(default=3, ge=1, le=mathalea_service.MATHALEA_MAX_COUNT)
+    seed: str = Field(default="", max_length=32)
+    qcm_mode_s3: bool = False
+    # Compilation pdflatex de chaque carte avant import (désactivable explicitement, ex. tests).
+    validate_latex: bool = True
+    raw_tex: str | None = Field(default=None, max_length=mathalea_service.MATHALEA_RAW_MAX)
+
+
+class MathaleaSaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: str = Field(min_length=1, max_length=100)
+    subject: str = Field(min_length=1, max_length=100)
+    theme: str = Field(min_length=1, max_length=100)
+    latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
 
 
 def _base_dir(request: Request) -> Path:
@@ -510,5 +536,89 @@ async def api_save_shared_document(request: Request, body: SharedDocumentRequest
         diff=body.diff,
         skill=body.skill,
         questions=[q.model_dump() for q in body.questions],
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+# --------------------------------------------------------------------------- MathALÉA (CoopMaths)
+
+
+@router.get("/api/banque/mathalea/catalogue")
+async def api_mathalea_catalog(
+    level: str = "",
+    theme: str = "",
+    text: str = "",
+    amc_only: bool = True,
+    amc_type: str = "",
+    limit: int = 100,
+) -> JSONResponse:
+    data = await run_in_threadpool(
+        mathalea_service.browse_catalog,
+        level=level,
+        theme=theme,
+        text=text,
+        amc_only=amc_only,
+        amc_type=amc_type,
+        limit=limit,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/mathalea/catalogue/actualiser")
+async def api_mathalea_refresh(request: Request) -> JSONResponse:
+    try:
+        data = await run_in_threadpool(
+            mathalea_service.refresh_catalog,
+            request.app.state.privacy_state,
+        )
+    except AIRemoteBlockedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Impossible de joindre CoopMaths : {exc}") from exc
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/mathalea/generer", status_code=202)
+async def api_mathalea_generate(request: Request, payload: MathaleaGenerateRequest) -> JSONResponse:
+    base = _base_dir(request)
+    privacy_state = request.app.state.privacy_state
+    options = payload.model_dump()
+    try:
+        mathalea_service.check_mathalea_request(
+            base,
+            privacy_state,
+            uuid=payload.uuid,
+            ref=payload.ref,
+            level=payload.level,
+            subject=payload.subject,
+            theme=payload.theme,
+            count=payload.count,
+            raw_tex=payload.raw_tex,
+            seed=payload.seed,
+        )
+    except AIRemoteBlockedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ConceptionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    label = f"Import MathALÉA ({payload.ref or 'export .tex'})"
+    job_id = request.app.state.job_manager.submit(
+        mathalea_service.generate_mathalea_job,
+        base,
+        privacy_state,
+        label=label,
+        **options,
+    )
+    return JSONResponse({"job_id": job_id, "label": label}, status_code=202, headers=NO_STORE)
+
+
+@router.post("/api/banque/mathalea/enregistrer")
+async def api_mathalea_save(request: Request, payload: MathaleaSaveRequest) -> JSONResponse:
+    data = await _call(
+        mathalea_service.save_mathalea_card,
+        _base_dir(request),
+        level=payload.level,
+        subject=payload.subject,
+        theme=payload.theme,
+        latex=payload.latex,
     )
     return JSONResponse(data, headers=NO_STORE)

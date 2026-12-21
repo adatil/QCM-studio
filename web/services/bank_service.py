@@ -848,7 +848,16 @@ def save_shared_document(
     except QuestionModelError as exc:
         raise BankError(f"Nom de fichier incompatible : {exc}") from exc
 
-    base_id = validate_id(doc_id) if doc_id and doc_id.strip() else validate_id(f"{theme}-doc-{uuid.uuid4().hex[:6]}")
+    try:
+        base_id = (
+            validate_id(doc_id.strip())
+            if doc_id and doc_id.strip()
+            else validate_id(f"{theme[:100]}-doc-{uuid.uuid4().hex[:6]}")
+        )
+        # Les suffixes « -qN » (N ≤ 10) ne doivent pas faire dépasser la limite de 120 caractères.
+        validate_id(f"{base_id}-q{len(questions)}")
+    except QuestionModelError as exc:
+        raise BankError(f"Identifiant du document invalide : {exc}") from exc
     existing_ids = _bank_question_ids(bank)
     clean_title = " ".join(str(doc_title or "").split())[:100]
     title_suffix = f" ({clean_title})" if clean_title else ""
@@ -859,16 +868,17 @@ def save_shared_document(
     snip_dir = _snippets_dir(path)
 
     for idx, raw_q in enumerate(questions, start=1):
-        qid = validate_id(f"{base_id}-q{idx}")
+        qid = f"{base_id}-q{idx}"
+        if not isinstance(raw_q, dict):
+            raise BankError(f"La question {idx} est mal formée.")
         if qid in existing_ids or qid in qids:
             raise BankError(f"Identifiant déjà utilisé : {qid}.")
         q_stem_raw = str(raw_q.get("stem") or "").strip()
         if not q_stem_raw:
             raise BankError(f"La question {idx} doit avoir un énoncé.")
-        if idx == 1:
-            full_stem = f"**Document{title_suffix}**\n\n{clean_doc}\n\n{q_stem_raw}"
-        else:
-            full_stem = f"*D'après le document{title_suffix} :*\n\n{q_stem_raw}"
+        # Chaque question embarque le document : un tirage aléatoire (``/conception``) peut
+        # sélectionner n'importe quelle question du lot, elle doit donc rester autonome.
+        full_stem = f"**Document{title_suffix}**\n\n{clean_doc}\n\n{q_stem_raw}"
 
         q_dict = {
             "id": qid,
