@@ -101,6 +101,8 @@
     "aiThemeChoice", "aiThemeCustom", "aiTopic", "aiValidate",
     "targetRelpath", "newLevel", "newSubject", "newTheme", "qId", "metaSkill", "metaLevels", "metaDiff",
     "qType", "stem", "rawLatex",
+    "subjSlug", "subjLabel",
+    "docRelpath", "docLevel", "docSubject", "docTheme", "docTitle", "docId", "docText",
   ];
   var AI_TARGET_FIELDS = ["aiLevelChoice", "aiSubjectChoice", "aiThemeChoice"];
 
@@ -260,6 +262,29 @@
         zipLevel: "",
         zipSubject: "",
         zipTheme: "",
+
+        subjectsOpen: false,
+        subjBusy: false,
+        subjSlug: "",
+        subjLabel: "",
+        subjMessage: "",
+        subjectItems: [],
+
+        docOpen: false,
+        docBusy: false,
+        docRelpath: "",
+        docLevel: "",
+        docSubject: "",
+        docTheme: "",
+        docTitle: "",
+        docId: "",
+        docText: "",
+        docQuestions: [
+          { qtype: "qcm", stem: "", choices: [{ text: "", correct: true }, { text: "", correct: false }, { text: "", correct: false }], shortAnswer: "" },
+          { qtype: "qcm", stem: "", choices: [{ text: "", correct: true }, { text: "", correct: false }, { text: "", correct: false }], shortAnswer: "" },
+        ],
+        docMessage: "",
+        docErrors: [],
 
         init: function () {
           this.loadAllFacets();
@@ -534,10 +559,11 @@
             this.qId = id;
           }
           var isShort = this.qType === "short";
+          var apiQtype = this.qType === "truefalse" ? "qcm" : this.qType;
           return {
             id: id,
             theme: theme,
-            qtype: this.qType,
+            qtype: apiQtype,
             stem: this.stem,
             choices: isShort ? [] : this.choices.slice(),
             short_answers: isShort ? this.answers.slice() : [],
@@ -550,6 +576,17 @@
         /* Saisie dans l'éditeur (évènement utilisateur) : relit le formulaire puis rafraîchit l'aperçu LaTeX. */
         onFormInput: function () {
           this._pullFields(this.$refs.editorForm);
+          this._refreshPreview();
+        },
+        onQTypeChange: function () {
+          this._pullFields(this.$refs.editorForm);
+          if (this.qType === "truefalse") {
+            var firstCorrect = !(this.choices[1] && this.choices[1].correct && !(this.choices[0] && this.choices[0].correct));
+            this.choices = [
+              { text: "Vrai", correct: firstCorrect },
+              { text: "Faux", correct: !firstCorrect },
+            ];
+          }
           this._refreshPreview();
         },
         _refreshPreview: function () {
@@ -961,6 +998,189 @@
         },
         closeIo: function () {
           this.ioOpen = false;
+        },
+
+        /* ------------------------------------------------ matières (subjects.json) */
+        toggleSubjects: function () {
+          if (this.subjectsOpen) {
+            this.closeSubjects();
+          } else {
+            this.subjectsOpen = true;
+            this.loadSubjects();
+          }
+        },
+        closeSubjects: function () {
+          this.subjectsOpen = false;
+        },
+        loadSubjects: function () {
+          var self = this;
+          fetchJson("/api/banque/matieres")
+            .then(function (data) {
+              self.subjectItems = (data && data.subjects) || [];
+            })
+            .catch(function () {});
+        },
+        saveSubject: function () {
+          this._pullFields(this.$refs.subjectsPanel);
+          var slug = this.subjSlug.trim();
+          var label = this.subjLabel.trim();
+          if (!slug) {
+            this.subjMessage = "Saisissez un identifiant de matière (ex. biologie-cellulaire).";
+            return;
+          }
+          var self = this;
+          this.subjBusy = true;
+          this.subjMessage = "";
+          postJson("/api/banque/matieres", { slug: slug, label: label })
+            .then(function (res) {
+              self.subjBusy = false;
+              self.subjSlug = "";
+              self.subjLabel = "";
+              self.subjMessage = "Matière enregistrée : " + (res.subject ? res.subject.label : slug);
+              self.loadSubjects();
+              self.loadAllFacets();
+              self.loadFacets();
+            })
+            .catch(function (err) {
+              self.subjBusy = false;
+              self.subjMessage = (err && err.message) || "Impossible d'enregistrer la matière.";
+            });
+        },
+        deleteSubject: function (event) {
+          var el = event && event.currentTarget;
+          var slug = el ? el.getAttribute("data-slug") : "";
+          if (!slug) {
+            return;
+          }
+          var self = this;
+          this.subjBusy = true;
+          window.fetch("/api/banque/matieres/" + encodeURIComponent(slug), { method: "DELETE" })
+            .then(function (r) {
+              if (!r.ok) {
+                throw new Error("Suppression impossible.");
+              }
+              return r.json();
+            })
+            .then(function () {
+              self.subjBusy = false;
+              self.subjMessage = "Matière retirée de subjects.json : " + slug;
+              self.loadSubjects();
+              self.loadAllFacets();
+              self.loadFacets();
+            })
+            .catch(function (err) {
+              self.subjBusy = false;
+              self.subjMessage = (err && err.message) || "Suppression impossible.";
+            });
+        },
+
+        /* ------------------------------------------------ QCM sur document partagé */
+        toggleDoc: function () {
+          if (this.docOpen) {
+            this.closeDoc();
+          } else {
+            this.docOpen = true;
+            if (!this.docLevel && this.fLevel) { this.docLevel = this.fLevel; }
+            if (!this.docSubject && this.fSubject) { this.docSubject = this.fSubject; }
+          }
+        },
+        closeDoc: function () {
+          this.docOpen = false;
+        },
+        addDocQuestion: function () {
+          if (this.docQuestions.length >= 10) { return; }
+          this.docQuestions.push({
+            qtype: "qcm",
+            stem: "",
+            choices: [{ text: "", correct: true }, { text: "", correct: false }, { text: "", correct: false }],
+            shortAnswer: "",
+          });
+        },
+        removeDocQuestion: function (event) {
+          var idx = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          if (this.docQuestions.length > 2 && !isNaN(idx)) {
+            this.docQuestions.splice(idx, 1);
+          }
+        },
+        onDocQType: function (event) {
+          var idx = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          var q = this.docQuestions[idx];
+          if (!q) { return; }
+          q.qtype = event.currentTarget.value || "qcm";
+          if (q.qtype === "truefalse") {
+            q.choices = [{ text: "Vrai", correct: true }, { text: "Faux", correct: false }];
+          } else if (q.qtype !== "short" && (!q.choices || !q.choices.length)) {
+            q.choices = [{ text: "", correct: true }, { text: "", correct: false }];
+          }
+        },
+        onDocQStem: function (event) {
+          var idx = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          if (this.docQuestions[idx]) {
+            this.docQuestions[idx].stem = event.currentTarget.value;
+          }
+        },
+        onDocChoiceCorrect: function (event) {
+          var qi = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          var ci = parseInt(event.currentTarget.getAttribute("data-doc-c"), 10);
+          var q = this.docQuestions[qi];
+          if (q && q.choices[ci]) {
+            q.choices[ci].correct = Boolean(event.currentTarget.checked);
+          }
+        },
+        onDocChoiceText: function (event) {
+          var qi = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          var ci = parseInt(event.currentTarget.getAttribute("data-doc-c"), 10);
+          var q = this.docQuestions[qi];
+          if (q && q.choices[ci]) {
+            q.choices[ci].text = event.currentTarget.value;
+          }
+        },
+        onDocShortAnswer: function (event) {
+          var qi = parseInt(event.currentTarget.getAttribute("data-doc-q"), 10);
+          if (this.docQuestions[qi]) {
+            this.docQuestions[qi].shortAnswer = event.currentTarget.value;
+          }
+        },
+        saveSharedDocument: function () {
+          this._pullFields(this.$refs.docPanel);
+          var self = this;
+          this.docBusy = true;
+          this.docMessage = "";
+          this.docErrors = [];
+          var payload = {
+            doc_title: this.docTitle.trim(),
+            doc_text: this.docText.trim(),
+            doc_id: this.docId.trim(),
+            relpath: this.docRelpath || null,
+            new_file: this.docRelpath ? null : {
+              level: this.docLevel.trim(),
+              subject: this.docSubject.trim(),
+              theme: this.docTheme.trim(),
+            },
+            questions: this.docQuestions.map(function (q) {
+              var isShort = q.qtype === "short";
+              return {
+                qtype: q.qtype === "truefalse" ? "qcm" : q.qtype,
+                stem: q.stem.trim(),
+                choices: isShort ? [] : (q.choices || []).map(function (c) {
+                  return { text: c.text.trim(), correct: Boolean(c.correct) };
+                }),
+                short_answers: isShort && q.shortAnswer.trim() ? [q.shortAnswer.trim()] : [],
+              };
+            }),
+          };
+          postJson("/api/banque/document-partage", payload)
+            .then(function (res) {
+              self.docBusy = false;
+              self.docMessage = res.count + " question(s) enregistrée(s) dans " + res.relpath + " (" + res.qids.join(", ") + ").";
+              self.loadAllFacets();
+              self.loadFacets();
+              self.search();
+            })
+            .catch(function (err) {
+              self.docBusy = false;
+              self.docErrors = (err && err.errors && err.errors.length) ? err.errors : [err.message || "Enregistrement impossible."];
+            });
         },
         exportCsv: function () {
           this._pullFields(this.$refs.filters);
@@ -1746,6 +1966,47 @@
         },
         get noZipExport() {
           return !this.zipExportRelpath || this.ioBusy;
+        },
+        get subjectsExpanded() {
+          return this.subjectsOpen ? "true" : "false";
+        },
+        get subjectItemRows() {
+          return this.subjectItems || [];
+        },
+        get docExpanded() {
+          return this.docOpen ? "true" : "false";
+        },
+        get docIsNewTarget() {
+          return !this.docRelpath;
+        },
+        get docCantRemove() {
+          return this.docQuestions.length <= 2;
+        },
+        get docFull() {
+          return this.docQuestions.length >= 10;
+        },
+        get hasDocErrors() {
+          return this.docErrors.length > 0;
+        },
+        get docErrorRows() {
+          return rows(this.docErrors, "doc");
+        },
+        get docQuestionRows() {
+          return this.docQuestions.map(function (q, qi) {
+            return {
+              key: "dq-" + qi,
+              index: qi,
+              title: "Question " + (qi + 1),
+              qtype: q.qtype,
+              stem: q.stem,
+              isChoice: q.qtype !== "short",
+              isShort: q.qtype === "short",
+              shortAnswer: q.shortAnswer || "",
+              choiceRows: (q.choices || []).map(function (c, ci) {
+                return { key: "dc-" + qi + "-" + ci, index: ci, text: c.text, correct: c.correct };
+              }),
+            };
+          });
         },
       };
     });

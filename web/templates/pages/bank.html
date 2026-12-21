@@ -15,6 +15,10 @@
       <span class="cluster">
         <button type="button" class="btn btn--sm btn--ghost" @click="syncWebdav" :disabled="syncingWebdav"
                 title="Synchroniser la banque avec Nuage / Nextcloud (WebDAV)" x-text="syncWebdavLabel">☁️ Synchro</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="toggleSubjects" :aria-expanded="subjectsExpanded"
+                title="Gérer la liste des matières personnalisées (subjects.json)">🏷️ Matières</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="toggleDoc" :aria-expanded="docExpanded"
+                title="Créer un lot de questions liées à un même document partagé">📄 Document partagé</button>
         <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
                 title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
         <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
@@ -119,6 +123,141 @@
   </aside>
 
   <div class="bank-page__main">
+  <!-- Gestion personnalisée des matières (subjects.json) -->
+  <section class="bank-ai card stack" aria-labelledby="bank-subjects-title" x-ref="subjectsPanel" x-show="subjectsOpen" x-cloak
+           @input="syncField" @change="syncField" @keydown.escape="closeSubjects">
+    <div class="conception__bar">
+      <h2 id="bank-subjects-title" class="conception__heading">🏷️ Matières de la banque (<code>subjects.json</code>)</h2>
+      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer Matières" @click="closeSubjects">✕</button>
+    </div>
+    <div class="bank-grid">
+      <label class="field">
+        <span class="field__label">Identifiant (slug)</span>
+        <input type="text" class="input input--sm" maxlength="60" placeholder="ex. biologie-cellulaire"
+               data-model="subjSlug" :value="subjSlug">
+      </label>
+      <label class="field">
+        <span class="field__label">Nom affiché</span>
+        <input type="text" class="input input--sm" maxlength="80" placeholder="ex. Biologie cellulaire"
+               data-model="subjLabel" :value="subjLabel">
+      </label>
+      <div class="field">
+        <span class="field__label">&nbsp;</span>
+        <button type="button" class="btn btn--primary btn--sm" :disabled="subjBusy" @click="saveSubject">Enregistrer la matière</button>
+      </div>
+    </div>
+    <p class="muted" x-show="subjMessage" x-text="subjMessage" role="status"></p>
+    <ul class="bank-results" aria-label="Matières disponibles">
+      <template x-for="sb in subjectItemRows" :key="sb.slug">
+        <li class="cluster">
+          <span class="badge num" x-text="sb.slug"></span>
+          <span x-text="sb.label"></span>
+          <span class="muted" x-show="sb.custom">(personnalisée)</span>
+          <button type="button" class="icon-btn icon-btn--sm" x-show="sb.custom" :data-slug="sb.slug"
+                  aria-label="Supprimer cette matière personnalisée" @click="deleteSubject">✕</button>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  <!-- QCM sur document partagé -->
+  <section class="bank-ai card stack" aria-labelledby="bank-doc-title" x-ref="docPanel" x-show="docOpen" x-cloak
+           @input="syncField" @change="syncField" @keydown.escape="closeDoc">
+    <div class="conception__bar">
+      <h2 id="bank-doc-title" class="conception__heading">📄 QCM sur document partagé</h2>
+      <button type="button" class="icon-btn icon-btn--sm" aria-label="Fermer Document partagé" @click="closeDoc">✕</button>
+    </div>
+    <p class="muted">
+      Saisissez un texte ou support commun une seule fois, puis ajoutez 2 à 10 questions liées.
+      Elles seront enregistrées dans le même thème avec des identifiants séquentiels.
+    </p>
+    <div class="bank-grid">
+      <label class="field bank-grid__wide">
+        <span class="field__label">Fichier cible</span>
+        <select class="input input--sm" data-model="docRelpath" :value="docRelpath">
+          <option value="">— Nouveau thème… —</option>
+          <template x-for="fl in fileOptionRows" :key="fl.relpath">
+            <option :value="fl.relpath" x-text="fl.relpath"></option>
+          </template>
+        </select>
+      </label>
+      <label class="field" x-show="docIsNewTarget">
+        <span class="field__label">Niveau</span>
+        <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list"
+               data-model="docLevel" :value="docLevel">
+      </label>
+      <label class="field" x-show="docIsNewTarget">
+        <span class="field__label">Matière</span>
+        <input type="text" class="input input--sm" maxlength="60" placeholder="ex. histoire-geo" list="bank-subject-list"
+               data-model="docSubject" :value="docSubject">
+      </label>
+      <label class="field" x-show="docIsNewTarget">
+        <span class="field__label">Thème (nom du fichier)</span>
+        <input type="text" class="input input--sm" maxlength="99" placeholder="ex. hg-revolution"
+               data-model="docTheme" :value="docTheme">
+      </label>
+      <label class="field">
+        <span class="field__label">Titre du document (facultatif)</span>
+        <input type="text" class="input input--sm" maxlength="100" placeholder="ex. Texte 1 — La Déclaration de 1789"
+               data-model="docTitle" :value="docTitle">
+      </label>
+      <label class="field">
+        <span class="field__label">Préfixe d'identifiant (facultatif)</span>
+        <input type="text" class="input input--sm" maxlength="80" placeholder="généré si vide"
+               data-model="docId" :value="docId">
+      </label>
+      <label class="field bank-grid__wide">
+        <span class="field__label">Contenu du document partagé</span>
+        <textarea class="input bank-stem" rows="5" maxlength="3000" data-model="docText" :value="docText"
+                  placeholder="Collez ici le texte, l'énoncé commun ou le code partagé…"></textarea>
+      </label>
+    </div>
+
+    <div class="stack">
+      <template x-for="dq in docQuestionRows" :key="dq.key">
+        <fieldset class="bank-fieldset stack">
+          <legend x-text="dq.title"></legend>
+          <div class="cluster">
+            <select class="input input--sm" :value="dq.qtype" :data-doc-q="dq.index" @change="onDocQType">
+              <option value="qcm">QCM (réponse unique)</option>
+              <option value="truefalse">Vrai / Faux</option>
+              <option value="questionmult">QCM (réponses multiples)</option>
+              <option value="short">Réponse courte</option>
+            </select>
+            <button type="button" class="icon-btn icon-btn--sm" :data-doc-q="dq.index"
+                    aria-label="Retirer cette question" @click="removeDocQuestion" :disabled="docCantRemove">✕</button>
+          </div>
+          <textarea class="input input--sm" rows="2" maxlength="2000" :value="dq.stem" :data-doc-q="dq.index"
+                    placeholder="Question posée sur le document…" @input="onDocQStem"></textarea>
+          <div class="stack" x-show="dq.isChoice">
+            <template x-for="dc in dq.choiceRows" :key="dc.key">
+              <div class="bank-choice">
+                <input type="checkbox" :checked="dc.correct" :data-doc-q="dq.index" :data-doc-c="dc.index" @change="onDocChoiceCorrect">
+                <input type="text" class="input input--sm" maxlength="600" :value="dc.text" :data-doc-q="dq.index" :data-doc-c="dc.index"
+                       @input="onDocChoiceText">
+              </div>
+            </template>
+          </div>
+          <div class="stack" x-show="dq.isShort">
+            <input type="text" class="input input--sm" maxlength="600" :value="dq.shortAnswer" :data-doc-q="dq.index"
+                   placeholder="Réponse courte attendue" @input="onDocShortAnswer">
+          </div>
+        </fieldset>
+      </template>
+    </div>
+
+    <div class="cluster">
+      <button type="button" class="btn btn--sm btn--ghost" @click="addDocQuestion" :disabled="docFull">+ Ajouter une question</button>
+      <button type="button" class="btn btn--primary btn--sm" @click="saveSharedDocument" :disabled="docBusy">Enregistrer le lot</button>
+    </div>
+    <p class="muted" x-show="docMessage" x-text="docMessage" role="status"></p>
+    <ul class="bank-errors" role="alert" x-show="hasDocErrors">
+      <template x-for="er in docErrorRows" :key="er.key">
+        <li x-text="er.text"></li>
+      </template>
+    </ul>
+  </section>
+
   <!-- Import / Export & Partage de thèmes (.zip) -->
   <section class="bank-ai card stack" aria-labelledby="bank-io-title" x-ref="ioPanel" x-show="ioOpen" x-cloak
            @input="syncField" @change="syncField" @keydown.escape="closeIo">
@@ -430,8 +569,9 @@
         <legend>Question</legend>
         <label class="field">
           <span class="field__label">Format</span>
-          <select class="input input--sm" data-model="qType" :value="qType">
+          <select class="input input--sm" data-model="qType" :value="qType" @change="onQTypeChange">
             <option value="qcm">QCM — une seule bonne réponse</option>
+            <option value="truefalse">Vrai / Faux — choix Vrai et Faux pré-remplis</option>
             <option value="questionmult">QCM — plusieurs bonnes réponses (♣ ajouté automatiquement)</option>
             <option value="short">Réponse courte</option>
           </select>

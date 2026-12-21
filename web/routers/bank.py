@@ -113,6 +113,38 @@ class AISaveRequest(BaseModel):
     latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
 
 
+class SubjectInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str = Field(min_length=1, max_length=80)
+    label: str = Field(default="", max_length=80)
+
+
+class SharedDocQuestionInput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    qtype: Literal["qcm", "questionmult", "short"] = "qcm"
+    stem: str = Field(min_length=1, max_length=2000)
+    choices: list[ChoiceInput] = Field(default_factory=list, max_length=12)
+    short_answers: list[str] = Field(default_factory=list, max_length=8)
+    skill: str = Field(default="", max_length=120)
+    diff: int | None = Field(default=None, ge=1, le=5)
+
+
+class SharedDocumentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_title: str = Field(default="", max_length=100)
+    doc_text: str = Field(min_length=1, max_length=3000)
+    doc_id: str = Field(default="", max_length=100)
+    relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    new_file: NewFileInput | None = None
+    levels: list[str] = Field(default_factory=list, max_length=12)
+    diff: int | None = Field(default=None, ge=1, le=5)
+    skill: str = Field(default="", max_length=120)
+    questions: list[SharedDocQuestionInput] = Field(min_length=2, max_length=10)
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -440,5 +472,43 @@ async def api_webdav_sync(request: Request) -> JSONResponse:
         _base_dir(request),
         config_dir=getattr(request.app.state, "config_dir", None),
         transport=getattr(request.app.state, "webdav_transport", None),
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.get("/api/banque/matieres")
+async def api_list_subjects(request: Request) -> JSONResponse:
+    items = await _call(svc.list_subjects, _base_dir(request))
+    return JSONResponse({"subjects": items}, headers=NO_STORE)
+
+
+@router.post("/api/banque/matieres")
+async def api_save_subject(request: Request, body: SubjectInput) -> JSONResponse:
+    item = await _call(svc.save_subject, _base_dir(request), body.slug, body.label)
+    return JSONResponse({"subject": item}, headers=NO_STORE)
+
+
+@router.delete("/api/banque/matieres/{slug}")
+async def api_delete_subject(request: Request, slug: str) -> JSONResponse:
+    removed = await _call(svc.remove_subject, _base_dir(request), slug)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Matière personnalisée introuvable.")
+    return JSONResponse({"deleted": slug}, headers=NO_STORE)
+
+
+@router.post("/api/banque/document-partage")
+async def api_save_shared_document(request: Request, body: SharedDocumentRequest) -> JSONResponse:
+    data = await _call(
+        svc.save_shared_document,
+        _base_dir(request),
+        doc_title=body.doc_title,
+        doc_text=body.doc_text,
+        doc_id=body.doc_id,
+        relpath=body.relpath,
+        new_file=body.new_file.model_dump() if body.new_file else None,
+        levels=body.levels,
+        diff=body.diff,
+        skill=body.skill,
+        questions=[q.model_dump() for q in body.questions],
     )
     return JSONResponse(data, headers=NO_STORE)

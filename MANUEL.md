@@ -51,7 +51,7 @@ Sous Linux, `data/`, `scans/`, `evaluations/` et `logs/` sont créés en `0700` 
 
 ### Navigation
 
-- **Rail de navigation** : *Conception*, *Correction*, *Suivi*, *Classes*, *Paramètres*.
+- **Rail de navigation** : *Conception*, *Banque*, *Correction*, *Suivi*, *Classes*, *Paramètres*.
 - **`Ctrl+K`** : palette de commandes pour sauter d'un écran à l'autre.
 - **Badge RGPD** (en haut à droite) : affiche `100 % local` ou l'état des moteurs distants ; un clic ouvre le tiroir *Confidentialité* avec le journal des appels sortants.
 
@@ -168,6 +168,9 @@ La banque de questions (`banque/`) est composée uniquement de fichiers `.tex`, 
 Le panneau **📥 Import / Export** de `/banque` permet de gérer votre banque sans LaTeX :
 - **Import / Export CSV, XLSX, Aiken, GIFT** : téléchargez un gabarit CSV, importez un tableur CSV/XLSX (avec prévisualisation avant écriture) ou un texte au format **Aiken / GIFT** simplifié, ou exportez vos questions en CSV (protégé contre l'injection de formules).
 - **Images dans les questions** : déposez une image (**PNG**, **JPG** ou **PDF 1 page**) dans l'éditeur visuel (suppression automatique des métadonnées EXIF, avertissement noir & blanc pour l'impression/scan).
+- **Gabarit Vrai / Faux** : dans l'éditeur visuel, choisissez le format *Vrai / Faux* pour pré-remplir automatiquement les deux choix et cocher la bonne réponse en un clic.
+- **QCM sur document partagé** : le bouton **📄 Document partagé** permet de saisir un texte ou support commun une seule fois puis d'y rattacher 2 à 10 questions (QCM, Vrai/Faux, réponses courtes), enregistrées dans le même thème avec des identifiants séquentiels.
+- **Matières personnalisées (`subjects.json`)** : le bouton **🏷️ Matières** permet d'ajouter, renommer ou retirer des disciplines dans `<banque>/subjects.json` (synchronisé avec votre banque).
 - **Partage de thème (`.zip`)** : exportez un thème complet avec ses extraits de code et images en `.zip`, et importez-le dans une autre banque (détection automatique des doublons d'identifiants).
 
 ### 3.5d Mode rapide : Express QCM depuis un cours (`/conception`)

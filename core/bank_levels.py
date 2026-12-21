@@ -159,6 +159,10 @@ def is_subject_root(path: str | Path) -> bool:
         return False
     if _canon(path.name) in KNOWN_SUBJECTS or _canon(path.name) in SUBJECT_ALIASES:
         return True  # alias : ancienne banque ``<banque>/automatismes/…`` non encore migrée
+    from core.bank_subjects import subject_slugs
+
+    if _canon(path.name) in subject_slugs(path.parent):
+        return True
     return any(p.is_file() for p in path.glob("*.tex"))
 
 

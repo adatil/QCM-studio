@@ -37,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from core import bank_levels, studio_db
+from core import bank_levels, bank_subjects, studio_db
 from core.latex_engine import extract_balanced_block
 from core.paths import bank_root
 from core.question_import_export import (
@@ -77,8 +77,12 @@ __all__ = [
     "facets",
     "get_question",
     "import_theme_zip",
+    "list_subjects",
     "preview_import",
+    "remove_subject",
     "save_question",
+    "save_shared_document",
+    "save_subject",
     "search",
     "upload_image",
 ]
@@ -361,8 +365,40 @@ def facets(
         subject=subject or None,
         theme=theme or None,
     )
+    bank_dir = _bank(base_dir)
+    if not level and not theme and not subject:
+        existing = list(data.get("subjects") or [])
+        custom_slugs = [it["slug"] for it in bank_subjects.load_custom_subjects(bank_dir)]
+        data["subjects"] = sorted(set(existing) | set(custom_slugs), key=str.casefold)
+    data["subject_items"] = bank_subjects.list_subjects(bank_dir, list(data.get("subjects") or []))
     data["diff_range"] = list(range(DIFF_MIN, DIFF_MAX + 1))
     return data
+
+
+def list_subjects(base_dir: Path) -> list[dict[str, Any]]:
+    """Liste les matières (catalogue par défaut + matières découvertes + ``subjects.json``)."""
+    bank_dir = _bank(base_dir)
+    discovered: list[str] = []
+    idx = _index(base_dir)
+    if idx is not None:
+        discovered = list((idx.bank_facets() or {}).get("subjects") or [])
+    return bank_subjects.list_subjects(bank_dir, discovered)
+
+
+def save_subject(base_dir: Path, slug_or_name: str, label: str = "") -> dict[str, str]:
+    """Ajoute ou met à jour une matière personnalisée dans ``<banque>/subjects.json``."""
+    try:
+        return bank_subjects.upsert_subject(_bank(base_dir), slug_or_name, label)
+    except ValueError as exc:
+        raise BankError(str(exc)) from exc
+
+
+def remove_subject(base_dir: Path, slug: str) -> bool:
+    """Supprime une matière personnalisée de ``<banque>/subjects.json``."""
+    try:
+        return bank_subjects.delete_subject(_bank(base_dir), slug)
+    except ValueError as exc:
+        raise BankError(str(exc)) from exc
 
 
 def search(
@@ -771,6 +807,120 @@ def save_question(
         "snippets": pending,
         "warnings": warnings,
         "preview": _preview_target(cls, levels, theme, qid),
+    }
+
+
+def save_shared_document(
+    base_dir: Path,
+    *,
+    doc_text: str,
+    questions: list[dict[str, Any]],
+    doc_title: str = "",
+    doc_id: str = "",
+    relpath: str | None = None,
+    new_file: dict[str, Any] | None = None,
+    levels: list[str] | None = None,
+    diff: int | None = None,
+    skill: str = "",
+) -> dict[str, Any]:
+    """Enregistre un lot de questions liées à un même document (texte/support partagé)."""
+    clean_doc = str(doc_text or "").strip()
+    if not clean_doc:
+        raise BankError("Le texte du document partagé est obligatoire.")
+    if len(clean_doc) > 3000:
+        raise BankError("Le texte du document partagé ne doit pas dépasser 3000 caractères.")
+    if not isinstance(questions, list) or not 2 <= len(questions) <= 10:
+        raise BankError("Un QCM sur document partagé doit contenir entre 2 et 10 questions.")
+
+    bank = _bank(base_dir)
+    if relpath:
+        path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+        rel = relpath
+        content = path.read_text(encoding="utf-8", errors="replace")
+    elif new_file:
+        rel, path, cls = _new_file_target(bank, new_file)
+        content = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    else:
+        raise BankError("Indiquez un fichier cible ou créez un nouveau thème.")
+    theme = cls["theme"]
+    try:
+        validate_theme(theme)
+    except QuestionModelError as exc:
+        raise BankError(f"Nom de fichier incompatible : {exc}") from exc
+
+    base_id = validate_id(doc_id) if doc_id and doc_id.strip() else validate_id(f"{theme}-doc-{uuid.uuid4().hex[:6]}")
+    existing_ids = _bank_question_ids(bank)
+    clean_title = " ".join(str(doc_title or "").split())[:100]
+    title_suffix = f" ({clean_title})" if clean_title else ""
+
+    blocks: list[str] = []
+    qids: list[str] = []
+    all_snippets: dict[str, str] = {}
+    snip_dir = _snippets_dir(path)
+
+    for idx, raw_q in enumerate(questions, start=1):
+        qid = validate_id(f"{base_id}-q{idx}")
+        if qid in existing_ids or qid in qids:
+            raise BankError(f"Identifiant déjà utilisé : {qid}.")
+        q_stem_raw = str(raw_q.get("stem") or "").strip()
+        if not q_stem_raw:
+            raise BankError(f"La question {idx} doit avoir un énoncé.")
+        if idx == 1:
+            full_stem = f"**Document{title_suffix}**\n\n{clean_doc}\n\n{q_stem_raw}"
+        else:
+            full_stem = f"*D'après le document{title_suffix} :*\n\n{q_stem_raw}"
+
+        q_dict = {
+            "id": qid,
+            "theme": theme,
+            "qtype": raw_q.get("qtype") or "qcm",
+            "stem": full_stem,
+            "choices": raw_q.get("choices") or [],
+            "short_answers": raw_q.get("short_answers") or [],
+            "skill": str(raw_q.get("skill") or skill or "").strip(),
+            "levels": raw_q.get("levels") if raw_q.get("levels") is not None else (levels or []),
+            "diff": raw_q.get("diff") if raw_q.get("diff") is not None else diff,
+            "origin": ORIGIN_EDITOR,
+        }
+        try:
+            q_obj = Question.from_dict(q_dict)
+            block = q_obj.to_latex()
+            snips = q_obj.snippets()
+        except QuestionModelError as exc:
+            raise BankError(f"Question {idx} : {exc}") from exc
+        for s_name, s_code in snips.items():
+            if _read_snippet(snip_dir, s_name) is not None:
+                raise BankError(f"Le bloc de code « {s_name} » existe déjà dans snippets/.")
+            all_snippets[s_name] = s_code
+        blocks.append(block)
+        qids.append(qid)
+
+    joined = "\n\n".join(blocks)
+    if content.strip():
+        new_content = f"{content.rstrip()}\n\n{joined}\n"
+    else:
+        title = theme.replace("-", " ").strip().capitalize()
+        new_content = f"% Banque de questions — {title}\n\n{joined}\n"
+
+    errors, warnings = _lint(new_content, bank, rel, all_snippets)
+    if errors:
+        old_errors = set(_lint(content, bank, rel)[0]) if content.strip() else set()
+        fresh = [e for e in errors if e not in old_errors]
+        if fresh:
+            raise BankError("Validation refusée par le linter.", fresh)
+
+    for s_name, s_code in all_snippets.items():
+        _atomic_write(snip_dir / f"{s_name}.py", s_code)
+    _atomic_write(path, new_content)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "relpath": rel,
+        "theme": theme,
+        "doc_id": base_id,
+        "qids": qids,
+        "count": len(qids),
+        "warnings": warnings,
     }
 
 
