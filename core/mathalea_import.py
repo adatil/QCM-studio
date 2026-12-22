@@ -49,6 +49,11 @@ _NOTATION_RE = re.compile(r"\\notation\s*\{")
 _CHOICE_RE = re.compile(r"\\(correctchoice|wrongchoice)\s*\{")
 _AMCNUM_RE = re.compile(r"\\AMCnumericChoices\s*\{")
 _ENUM_BLOCK_RE = re.compile(r"\\begin\{enumerate\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{enumerate\}")
+_ENONCE_INDICATIVE_RE = re.compile(
+    r"\\begin\{question\}\{[^{}]*\}\s*\\QuestionIndicative(?:\{\}|(?![A-Za-z]))\s*([\s\S]*?)\\end\{question\}"
+)
+_AMC_NO_NUM_RE = re.compile(r"\\def\\AMCbeginQuestion#1#2\{\}\s*(?:\\AMCquestionNumberfalse\b\s*)?")
+_TIKZPICTURE_RE = re.compile(r"\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}")
 
 
 def _norm_ws(s: str) -> str:
@@ -64,6 +69,8 @@ def _extract_amcopen_answer(explain_tex: str) -> str:
     if not explain_tex:
         return ""
     clean_src = _HTML_TAG_RE.sub("", explain_tex)
+    has_tikz = bool(_TIKZPICTURE_RE.search(clean_src))
+    clean_src = _TIKZPICTURE_RE.sub("", clean_src)
     candidates: list[str] = []
     pos = 0
     while pos < len(clean_src):
@@ -86,6 +93,8 @@ def _extract_amcopen_answer(explain_tex: str) -> str:
         return rich[-1][:140]
     if candidates:
         return candidates[-1][:140]
+    if has_tikz:
+        return ""
 
     lines = [
         " ".join(ln.split()).strip()
@@ -353,6 +362,30 @@ def _next_qid(theme: str, ref_slug: str, idx: int, used: set[str]) -> tuple[str,
         cur += 1
 
 
+def _unwrap_mathalea_enonce(body: str) -> tuple[str, str]:
+    """Déplie l'enveloppe ``\\begin{question}{...Enonce} \\QuestionIndicative{}...\\end{question}`` si une vraie question suit."""
+    m = _ENONCE_INDICATIVE_RE.search(body)
+    if not m or not _QUESTION_ENV_RE.search(body, m.end()):
+        return "", body
+    intro = m.group(1).strip()
+    rest = body[: m.start()] + body[m.end() :]
+    rest = _AMC_NO_NUM_RE.sub("", rest)
+    return intro, rest
+
+
+def _clean_amc_macros(text: str) -> tuple[str, list[str]]:
+    """Nettoie les macros propres à AMC/MathALÉA et extrait les blocs ``\\explain{...}``."""
+    work = _MULTICOLS_BEGIN_RE.sub("", text)
+    work = _MULTICOLS_END_RE.sub("", work)
+    work = work.replace(r"\lastchoices", "")
+    work = work.replace(r"\euro", "€")
+    work = _unwrap_macro_arg(work, "num")
+    work = _unwrap_macro_arg(work, "np")
+    work, _ = _strip_macro_arg(work, "AMClabel", num_args=1)
+    work, explains = _strip_macro_arg(work, "explain", num_args=1)
+    return work, explains
+
+
 def _convert_single_block(
     body: str,
     *,
@@ -362,24 +395,31 @@ def _convert_single_block(
     levels: list[str],
     skill: str = "",
 ) -> dict[str, Any]:
-    reason = forbidden_reason(body)
+    intro_raw, body_work = _unwrap_mathalea_enonce(body)
+    if intro_raw:
+        reason = forbidden_reason(intro_raw)
+        if reason:
+            return _err_card(qid, theme, ref, "qcm", reason)
+    reason = forbidden_reason(body_work)
     if reason:
         return _err_card(qid, theme, ref, "qcm", reason)
 
-    # Nettoyer les macros propres à AMC/MathALÉA
-    work = _MULTICOLS_BEGIN_RE.sub("", body)
-    work = _MULTICOLS_END_RE.sub("", work)
-    work = work.replace(r"\lastchoices", "")
-    work = work.replace(r"\euro", "€")
-    work = _unwrap_macro_arg(work, "num")
-    work = _unwrap_macro_arg(work, "np")
-    work, _ = _strip_macro_arg(work, "AMClabel", num_args=1)
-    work, explains = _strip_macro_arg(work, "explain", num_args=1)
+    work, explains = _clean_amc_macros(body_work)
+    intro_clean = _clean_amc_macros(intro_raw)[0].strip() if intro_raw else ""
 
-    m_env = _QUESTION_ENV_RE.search(work)
-    if not m_env:
+    env_matches = list(_QUESTION_ENV_RE.finditer(work))
+    if not env_matches:
         return _err_card(qid, theme, ref, "qcm", "Bloc question non reconnu (ni question, ni questionmult, ni questionmultx).")
+    if len(env_matches) > 1:
+        return _err_card(
+            qid,
+            theme,
+            ref,
+            "qcm",
+            "Exercice MathALÉA hybride à plusieurs sous-questions dans un même bloc non pris en charge.",
+        )
 
+    m_env = env_matches[0]
     env_name = m_env.group(1)
     inner_start = m_env.end()
     end_tag = f"\\end{{{env_name}}}"
@@ -387,7 +427,19 @@ def _convert_single_block(
     if inner_end < inner_start:
         return _err_card(qid, theme, ref, "qcm", f"Balise fermante {end_tag} manquante.")
     inner = work[inner_start:inner_end].strip()
-    # Revérification après dépliage de \\num / \\np et suppression des macros AMC.
+    outer_prefix = work[: m_env.start()].strip()
+
+    prefix_parts = [p for p in (intro_clean, outer_prefix) if p]
+    prefix = "\n\n".join(prefix_parts)
+    if prefix:
+        prefix_plain = _norm_ws(latex_to_plain_display(prefix))
+        inner_head = re.split(r"\\begin\{(?:reponseshoriz|reponses|choiceshoriz|choices)\}", inner, maxsplit=1)[0]
+        inner_plain = _norm_ws(latex_to_plain_display(inner_head))
+        if prefix_plain and prefix_plain not in inner_plain:
+            inner = re.sub(r"^(?:\\par\s*)+", "", inner)
+            inner = f"{prefix}\n\n{inner}".strip()
+
+    # Revérification après dépliage de \\num / \\np, préfixe et suppression des macros AMC.
     reason = forbidden_reason(inner)
     if reason:
         return _err_card(qid, theme, ref, "qcm", reason)
@@ -437,6 +489,7 @@ def _convert_single_block(
         if reason:
             return _err_card(qid, theme, ref, "short", reason)
         statement = latex_to_plain_display(stem).strip()[:1200]
+        empty_stmt = not statement.strip()
         return {
             "id": qid,
             "theme": theme,
@@ -447,8 +500,13 @@ def _convert_single_block(
             "short_answer": latex_to_plain_display(expected).strip()[:200],
             "format": "short",
             "ref": ref,
-            "valid": True,
-            "error": "",
+            "valid": not empty_stmt,
+            "needs_answer": empty_stmt,
+            "error": (
+                "Énoncé vide après conversion MathALÉA : complétez l'énoncé via « ✎ Éditer » avant d'enregistrer."
+                if empty_stmt
+                else ""
+            ),
         }
 
     # Cas 2 : AMCOpen (\notation{...})
@@ -457,6 +515,7 @@ def _convert_single_block(
         extracted = _extract_amcopen_answer(explains[0]) if explains else ""
         expected = " ".join(_PLAIN_SPACING_RE.sub(" ", extracted).split())
         has_answer = bool(expected)
+        has_tikz_explain = any(_TIKZPICTURE_RE.search(ex) for ex in explains)
         if not has_answer:
             expected = AMCOPEN_PLACEHOLDER
         latex_block = (
@@ -471,6 +530,27 @@ def _convert_single_block(
         if reason:
             return _err_card(qid, theme, ref, "short", reason)
         statement = latex_to_plain_display(stem).strip()[:1200]
+        empty_stmt = not statement.strip()
+        if not has_answer:
+            err_msg = (
+                "Réponse attendue graphique (tableau/figure) non extractible en réponse courte : "
+                "vérifiez ou saisissez la réponse via « ✎ Éditer » avant d'enregistrer."
+                if has_tikz_explain
+                else (
+                    "Réponse attendue introuvable dans l'export MathALÉA : saisissez ou vérifiez "
+                    "la réponse via « ✎ Éditer » avant d'enregistrer."
+                )
+            )
+            valid_open = False
+            needs_ans = True
+        elif empty_stmt:
+            err_msg = "Énoncé vide après conversion MathALÉA : complétez l'énoncé via « ✎ Éditer » avant d'enregistrer."
+            valid_open = False
+            needs_ans = True
+        else:
+            err_msg = ""
+            valid_open = True
+            needs_ans = False
         return {
             "id": qid,
             "theme": theme,
@@ -481,14 +561,9 @@ def _convert_single_block(
             "short_answer": expected,
             "format": "short",
             "ref": ref,
-            "valid": has_answer,
-            "needs_answer": not has_answer,
-            "error": ""
-            if has_answer
-            else (
-                "Réponse attendue introuvable dans l'export MathALÉA : saisissez ou vérifiez "
-                "la réponse via « ✎ Éditer » avant d'enregistrer."
-            ),
+            "valid": valid_open,
+            "needs_answer": needs_ans,
+            "error": err_msg,
         }
 
     # Cas 3 : QCM (question ou questionmult avec reponses / choices)
@@ -518,6 +593,7 @@ def _convert_single_block(
         return _err_card(qid, theme, ref, "qcm", reason)
     stem_part = qcm_body.split(r"\begin{choices", 1)[0]
     statement = latex_to_plain_display(stem_part).strip()[:1200]
+    empty_stmt = not statement.strip()
     return {
         "id": qid,
         "theme": theme,
@@ -528,8 +604,13 @@ def _convert_single_block(
         "short_answer": "",
         "format": "qcm",
         "ref": ref,
-        "valid": True,
-        "error": "",
+        "valid": not empty_stmt,
+        "needs_answer": empty_stmt,
+        "error": (
+            "Énoncé vide après conversion MathALÉA : complétez l'énoncé via « ✎ Éditer » avant d'enregistrer."
+            if empty_stmt
+            else ""
+        ),
     }
 
 

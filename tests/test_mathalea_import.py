@@ -899,3 +899,146 @@ def test_dependent_subquestion_from_enumerate_is_flagged() -> None:
     assert len(ind_cards) == 2
     assert ind_cards[0]["valid"] is True
     assert ind_cards[1]["valid"] is True
+
+
+def test_2f21_6_enonce_wrapper_preamble_and_tikz_amcopen(tmp_path: Path) -> None:
+    tex = r"""
+\element{2F216S123}{Dresser le tableau de variations de la fonction $u$ définie sur $[-1\,;\,1]$ par : $u(x)=-3-3x$.
+
+\begin{question}{2F216S123/A-10}\AMClabel{2F216S123/A-10}
+    \par
+    \explain{Comme $a=-3<0$, la fonction $u$ est strictement décroissante.
+\begin{tikzpicture}[baseline, scale=0.75]
+    \tkzTabInit[lgt=3]{ $x$ / 2, $u(x)$ / 3}{ $-1$, $1$}
+    \tkzTabVar{ +/${\color[HTML]{F15929}\boldsymbol{0}}$, -/${\color[HTML]{F15929}\boldsymbol{-6}}$}
+\end{tikzpicture}}
+    \notation{3}[false][true]
+  \end{question}
+}
+\element{2F216S123}{
+  \begin{question}{2F216S123/A-21Enonce} \QuestionIndicative{}Déterminer le sens de variation de la fonction $h$ définie sur $\mathbb R$ par : $h(x)=-3-8x$.
+ \end{question}
+\def\AMCbeginQuestion#1#2{}\AMCquestionNumberfalse
+\begin{question}{2F216S123/A-11}\AMClabel{2F216S123/A-11}
+    Déterminer le sens de variation de la fonction $h$ définie sur $\mathbb R$ par : $h(x)=-3-8x$.
+
+    \begin{reponseshoriz}
+      \bonne{$h$ est décroissante sur $\mathbb R$.}
+      \mauvaise{$h$ est croissante sur $\mathbb R$.}
+    \end{reponseshoriz}
+  \end{question}
+}
+\element{2F216S123}{
+  \begin{question}{2F216S123/A-22Enonce} \QuestionIndicative{}Déterminer le sens de variation de la fonction $f$ définie sur $\mathbb R$ par : $f(x)=\dfrac{-2+10x}{3}$.
+ \end{question}
+\def\AMCbeginQuestion#1#2{}\AMCquestionNumberfalse
+\begin{question}{2F216S123/A-12}\AMClabel{2F216S123/A-12}
+    Déterminer le sens de variation de la fonction $f$ définie sur $\mathbb R$ par : $f(x)=\dfrac{-2+10x}{3}$.
+
+    \begin{reponseshoriz}
+      \bonne{$f$ est croissante sur $\mathbb R$.}
+      \mauvaise{$f$ est décroissante sur $\mathbb R$.}
+    \end{reponseshoriz}
+  \end{question}
+}
+"""
+    cards = mathalea_import.convert_amc_tex(tex, theme="evolutions-variations", ref="2F21-6")
+    assert len(cards) == 3
+
+    c0 = cards[0]
+    assert c0["format"] == "short"
+    assert c0["statement"].startswith("Dresser le tableau de variations")
+    assert c0["valid"] is False
+    assert c0["needs_answer"] is True
+    assert c0["short_answer"] == mathalea_import.AMCOPEN_PLACEHOLDER
+    assert "Éditer" in c0["error"]
+    assert c0["latex"] and "Dresser le tableau de variations" in c0["latex"]
+
+    for qcard in cards[1:]:
+        assert qcard["valid"] is True, qcard["error"]
+        assert qcard["format"] == "qcm"
+        assert qcard["statement"].count("Déterminer le sens de variation") == 1
+        assert len(qcard["choices"]) == 2
+        assert r"\QuestionIndicative" not in qcard["latex"]
+        assert r"\AMCbeginQuestion" not in qcard["latex"]
+
+    tex_file = tmp_path / "evolutions-variations.tex"
+    tex_file.write_text("\n\n".join(c["latex"] for c in cards[1:]) + "\n", encoding="utf-8")
+    errors, _warnings, _qids = linter.check_file(str(tex_file))
+    assert errors == []
+
+
+def test_enonce_wrapper_prepends_distinct_context() -> None:
+    tex = r"""
+\element{ma}{
+  \begin{question}{qEnonce} \QuestionIndicative{}Soit $f$ la fonction définie sur $\mathbb R$ par $f(x)=2x+1$.
+  \end{question}
+\def\AMCbeginQuestion#1#2{}\AMCquestionNumberfalse
+\begin{question}{q1}
+    Calculer $f(3)$.
+    \begin{reponses}
+      \bonne{$7$}
+      \mauvaise{$6$}
+    \end{reponses}
+  \end{question}
+}
+"""
+    cards = mathalea_import.convert_amc_tex(tex, theme="fonctions", ref="2F10-1")
+    assert len(cards) == 1
+    assert cards[0]["valid"] is True
+    assert "Soit f la fonction" in cards[0]["statement"]
+    assert "Calculer f(3)" in cards[0]["statement"]
+    assert "Soit $f$ la fonction" in cards[0]["latex"]
+    assert "Calculer $f(3)$" in cards[0]["latex"]
+
+
+def test_hybrid_multi_question_element_and_security_guards() -> None:
+    hybrid_tex = r"""
+\element{ma}{
+  \begin{question}{qEnonce} \QuestionIndicative{}Voici un tableau.
+  \end{question}
+\def\AMCbeginQuestion#1#2{}\AMCquestionNumberfalse
+\begin{questionmultx}{q1}
+    Question A.
+    \AMCnumericChoices{1}{digits=1,decimals=0,sign=false}
+  \end{questionmultx}
+\begin{questionmultx}{q2}
+    Question B.
+    \AMCnumericChoices{2}{digits=1,decimals=0,sign=false}
+  \end{questionmultx}
+}
+"""
+    cards = mathalea_import.convert_amc_tex(hybrid_tex, theme="fonctions", ref="2F11-1")
+    assert len(cards) == 1
+    assert cards[0]["valid"] is False
+    assert "hybride" in cards[0]["error"].lower()
+
+    isolated_indic = r"\element{ma}{\begin{question}{q1}\QuestionIndicative{}Seule.\end{question}}"
+    c_ind = mathalea_import.convert_amc_tex(isolated_indic, theme="t", ref="r1")
+    assert c_ind[0]["valid"] is False
+    assert "interdite" in c_ind[0]["error"].lower()
+    assert c_ind[0]["latex"] == ""
+
+    evil_def = r"""
+\element{ma}{
+  \begin{question}{qEnonce}\QuestionIndicative{}Intro.\end{question}
+  \def\evil{1}
+  \begin{question}{q1}Q?\begin{reponses}\bonne{a}\mauvaise{b}\end{reponses}\end{question}
+}
+"""
+    c_def = mathalea_import.convert_amc_tex(evil_def, theme="t", ref="r2")
+    assert c_def[0]["valid"] is False
+    assert "interdite" in c_def[0]["error"].lower()
+    assert c_def[0]["latex"] == ""
+
+    evil_input = r"""
+\element{ma}{
+  \begin{question}{qEnonce}\QuestionIndicative{}\input{secret}\end{question}
+  \def\AMCbeginQuestion#1#2{}\AMCquestionNumberfalse
+  \begin{question}{q1}Q?\begin{reponses}\bonne{a}\mauvaise{b}\end{reponses}\end{question}
+}
+"""
+    c_inp = mathalea_import.convert_amc_tex(evil_input, theme="t", ref="r3")
+    assert c_inp[0]["valid"] is False
+    assert "interdite" in c_inp[0]["error"].lower()
+    assert c_inp[0]["latex"] == ""
