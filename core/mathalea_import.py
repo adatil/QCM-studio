@@ -48,6 +48,11 @@ _MULTICOLS_END_RE = re.compile(r"\\end\{multicols\}\s*")
 _NOTATION_RE = re.compile(r"\\notation\s*\{")
 _CHOICE_RE = re.compile(r"\\(correctchoice|wrongchoice)\s*\{")
 _AMCNUM_RE = re.compile(r"\\AMCnumericChoices\s*\{")
+_ENUM_BLOCK_RE = re.compile(r"\\begin\{enumerate\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{enumerate\}")
+
+
+def _norm_ws(s: str) -> str:
+    return " ".join(str(s or "").split())
 _DECIMALS_RE = re.compile(r"\bdecimals\s*=\s*(\d+)")
 _TPOINT_START_RE = re.compile(r"\bTpoint\s*=\s*\{")
 _HIGHLIGHT_RE = re.compile(r"\{\s*(?:\\bfseries\s*)?\\color(?:\[[^\]]*\])?\{[^{}]*\}")
@@ -554,6 +559,7 @@ def convert_amc_tex(
     cur_idx = max(1, int(start_index or 1))
     clean_levels = [" ".join(str(lv).split()) for lv in (levels or []) if str(lv).strip()]
     cards: list[dict[str, Any]] = []
+    prev_enum_texts: list[str] = []
 
     for body in bodies:
         qid, cur_idx = _next_qid(clean_theme, slug_ref, cur_idx, used)
@@ -565,5 +571,25 @@ def convert_amc_tex(
             levels=clean_levels,
             skill=skill,
         )
+        enum_matches = list(_ENUM_BLOCK_RE.finditer(body))
+        if card.get("valid"):
+            stmt_norm = _norm_ws(card.get("statement", ""))
+            if len(stmt_norm) >= 20 and any(stmt_norm in prev for prev in prev_enum_texts):
+                card["valid"] = False
+                card["needs_answer"] = True
+                card["error"] = (
+                    "Sous-question dépendante de l'énoncé précédent dans MathALÉA : "
+                    "complétez l'énoncé via « ✎ Éditer » avant ajout."
+                )
+            elif any(len(re.findall(r"\\item\b", m.group(1))) >= 2 for m in enum_matches):
+                card["valid"] = False
+                card["needs_answer"] = True
+                card["error"] = (
+                    "Exercice MathALÉA à plusieurs sous-questions (a, b…) : "
+                    "vérifiez l'énoncé via « ✎ Éditer » avant ajout."
+                )
+        for m in enum_matches:
+            prev_enum_texts.append(_norm_ws(latex_to_plain_display(m.group(1))))
+            prev_enum_texts.append(_norm_ws(m.group(1)))
         cards.append(card)
     return cards

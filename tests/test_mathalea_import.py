@@ -834,3 +834,68 @@ def test_generate_job_returns_cancelled_when_fetch_interrupted(
     )
     assert res["ok"] is False and res["errors"] == ["Import annulé."]
     assert seen["cb"] == rep.cancelled
+
+
+def test_dependent_subquestion_from_enumerate_is_flagged() -> None:
+    dependent_tex = r"""
+\element{ma}{
+  \begin{question}{2I118A10}
+    Une entreprise compte $120$ salariés répartis en techniciens et employés.
+    \begin{enumerate}[label=\textbf{\alph*)}]
+      \item Calculer la proportion des techniciens parmi les salariés.
+      \item La proportion des techniciens parmi les salariés est égale à $\dfrac{3}{4}$. Calculer la proportion des employés parmi les salariés, sous forme d'un pourcentage.
+    \end{enumerate}
+    \begin{reponseshoriz}
+      \bonne{$25\,\%$}
+      \mauvaise{$75\,\%$}
+      \mauvaise{$34\,\%$}
+    \end{reponseshoriz}
+  \end{question}
+}
+\element{ma}{
+  \begin{question}{2I118A11}
+    La proportion des techniciens parmi les salariés est égale à $\dfrac{3}{4}$. Calculer la proportion des employés parmi les salariés, sous forme d'un pourcentage.
+    \begin{reponseshoriz}
+      \bonne{$25\,\%$}
+      \mauvaise{$75\,\%$}
+      \mauvaise{$34\,\%$}
+    \end{reponseshoriz}
+  \end{question}
+}
+"""
+    cards = mathalea_import.convert_amc_tex(dependent_tex, theme="proportions-pourcentages", ref="2I11-8")
+    assert len(cards) == 2
+    assert cards[0]["valid"] is False
+    assert cards[0]["needs_answer"] is True
+    assert cards[0]["latex"]
+    assert "sous-questions" in cards[0]["error"]
+
+    assert cards[1]["valid"] is False
+    assert cards[1]["needs_answer"] is True
+    assert cards[1]["latex"]
+    assert "dépendante" in cards[1]["error"]
+
+    independent_tex = r"""
+\element{ma}{
+  \begin{question}{Q1}
+    Calculer $2 + 3$.
+    \begin{reponses}
+      \bonne{$5$}
+      \mauvaise{$6$}
+    \end{reponses}
+  \end{question}
+}
+\element{ma}{
+  \begin{question}{Q2}
+    Calculer $4 \times 5$.
+    \begin{reponses}
+      \bonne{$20$}
+      \mauvaise{$9$}
+    \end{reponses}
+  \end{question}
+}
+"""
+    ind_cards = mathalea_import.convert_amc_tex(independent_tex, theme="calcul-mental", ref="2N10-1")
+    assert len(ind_cards) == 2
+    assert ind_cards[0]["valid"] is True
+    assert ind_cards[1]["valid"] is True
