@@ -198,6 +198,7 @@ def test_decode_and_parse_referentiel2022fr() -> None:
                         "amc": {"isActive": False, "type": ""},
                         "qcm": {"isActive": True, "type": ""},
                         "pasUniquementQcm": {"isActive": True, "type": ""},
+                        "aleatoire": {"isActive": True, "type": ""},
                     },
                 }
             }
@@ -211,6 +212,7 @@ def test_decode_and_parse_referentiel2022fr() -> None:
                     "features": {
                         "amc": {"isActive": True, "type": "AMCNum"},
                         "qcm": {"isActive": False, "type": ""},
+                        "aleatoire": {"isActive": False, "type": ""},
                     },
                 }
             }
@@ -225,12 +227,14 @@ def test_decode_and_parse_referentiel2022fr() -> None:
     by_ref = {it["ref"]: it for it in items}
     assert by_ref["1A-A01-1"]["supported"] is True
     assert by_ref["1A-A01-1"]["qcm_mode_s3"] is True
+    assert by_ref["1A-A01-1"]["aleatoire"] is True
     assert by_ref["1A-A01-1"]["amc_type"] == "qcmMono"
     assert by_ref["1A-A01-1"]["theme_label"] == "Automatismes"
     assert by_ref["1A-A01-1"]["bank_level"] == "1ere"
     assert by_ref["TSA1"]["bank_level"] == "Terminale"
     assert by_ref["TSA1"]["amc_type"] == "AMCNum"
     assert by_ref["TSA1"]["qcm_mode_s3"] is False
+    assert by_ref["TSA1"]["aleatoire"] is False
 
 
 def test_amcopen_extracts_highlighted_conclusion_and_strips_par() -> None:

@@ -540,6 +540,7 @@
                 <span class="bank-results__head">
                   <span class="badge num" x-text="ex.ref"></span>
                   <span class="badge" x-text="ex.amcLabel"></span>
+                  <span class="badge" x-show="ex.isFixed" title="Valeurs figées (exercice non aléatoire)">Fixe</span>
                   <span class="bank-results__meta muted" x-text="ex.themeLabel"></span>
                 </span>
               </button>
@@ -559,23 +560,38 @@
         <fieldset class="bank-fieldset stack" x-show="maCanConfigure" x-cloak>
           <legend x-text="maSelectedLegend"></legend>
           <div class="bank-grid">
-            <label class="field">
+            <label class="field bank-grid__wide">
+              <span class="field__label">Fichier de destination</span>
+              <select class="input input--sm" data-model="maTargetRelpath" :value="maTargetRelpath" @change="onMaTargetRelpathChange">
+                <template x-for="fl in maFileOptionRows" :key="fl.relpath">
+                  <option :value="fl.relpath" :selected="fl.selected" x-text="fl.relpath"></option>
+                </template>
+                <option value="__new__" :selected="maTargetIsNew">➕ Nouveau fichier…</option>
+              </select>
+            </label>
+            <label class="field" x-show="maTargetIsNew">
               <span class="field__label">Niveau (banque)</span>
               <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list"
                      data-model="maTargetLevel" :value="maTargetLevel">
             </label>
-            <label class="field">
+            <label class="field" x-show="maTargetIsNew">
               <span class="field__label">Thème cible</span>
               <input type="text" class="input input--sm" maxlength="99" placeholder="ex. fonctions-affines" list="bank-theme-list"
                      data-model="maTargetTheme" :value="maTargetTheme">
             </label>
-            <label class="field">
-              <span class="field__label">Variantes</span>
+            <label class="field bank-grid__wide">
+              <span class="field__label">Compétence (% skill:)</span>
+              <input type="text" class="input input--sm" maxlength="120" list="bank-skill-list"
+                     placeholder="ex. Calculer un taux d'évolution" data-model="maTargetSkill" :value="maTargetSkill">
+            </label>
+            <label class="field" title="Nombre de questions demandées (ignoré par MathALÉA sur les sujets complets à nombre fixe)">
+              <span class="field__label">Nb questions</span>
               <input type="number" class="input input--sm" min="1" max="20" data-model="maCount" :value="maCount">
             </label>
           </div>
+          <p class="muted" x-text="maTargetSummary"></p>
           <div class="cluster">
-            <button type="button" class="btn btn--sm" @click="generateMathalea" :disabled="maBusy" x-text="maGenLabel">🔄 Autres variantes</button>
+            <button type="button" class="btn btn--sm" @click="generateMathalea" :disabled="maRegenDisabled" x-text="maGenLabel">🔄 Autres variantes</button>
             <button type="button" class="btn btn--sm btn--ghost" @click="cancelMathalea" x-show="maBusy" x-cloak>Annuler</button>
             <button type="button" class="btn btn--primary btn--sm" @click="saveAllMathaleaCards" x-show="maCanSaveAll" x-cloak>+ Tout ajouter à la banque</button>
           </div>

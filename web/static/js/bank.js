@@ -104,7 +104,7 @@
     "subjSlug", "subjLabel",
     "docRelpath", "docLevel", "docSubject", "docTheme", "docTitle", "docId", "docText",
     "maFilterLevel", "maFilterTheme", "maFilterType", "maFilterText", "maAmcOnly",
-    "maTargetLevel", "maTargetSubject", "maTargetTheme", "maCount", "maValidate", "maRawTex",
+    "maTargetRelpath", "maTargetLevel", "maTargetSubject", "maTargetTheme", "maTargetSkill", "maCount", "maValidate", "maRawTex",
   ];
   var AI_TARGET_FIELDS = ["aiLevelChoice", "aiSubjectChoice", "aiThemeChoice"];
 
@@ -333,9 +333,12 @@
         maSelectedRef: "",
         maSelectedTitle: "",
         maSelectedQcmS3: false,
+        maSelectedFixed: false,
+        maTargetRelpath: NEW_FILE,
         maTargetLevel: "2nde",
         maTargetSubject: "maths",
         maTargetTheme: "",
+        maTargetSkill: "",
         maCount: "3",
         maValidate: true,
         maRawTex: "",
@@ -1744,24 +1747,67 @@
               if (this.maBusy) {
                 this.cancelMathalea();
                 this._closeMaSource();
-                this._maGen += 1; /* invalide les callbacks du lancement précédent */
                 this.maBusy = false;
                 this.maJobId = "";
               }
+              this._maGen += 1;
+              var gen = this._maGen;
               this.maSelectedUuid = ex.uuid;
               this.maSelectedRef = ex.ref;
               this.maSelectedTitle = ex.titre;
               this.maSelectedQcmS3 = Boolean(ex.qcm_mode_s3);
+              this.maSelectedFixed = ex.aleatoire === false;
               if (ex.bank_level) { this.maTargetLevel = ex.bank_level; }
               if (!this.maTargetSubject) { this.maTargetSubject = "maths"; }
+              this.maTargetRelpath = NEW_FILE;
               this.maTargetTheme = safeMathaleaTheme(ex);
+              this.maTargetSkill = ex.titre || "";
               if (this.$refs.mathaleaPanel && typeof this.$refs.mathaleaPanel.querySelector === "function") {
                 var cntEl = this.$refs.mathaleaPanel.querySelector('[data-model="maCount"]');
                 if (cntEl) { this._pullField(cntEl); }
               }
-              /* Un .tex collé auparavant ne doit jamais remplacer l'exercice cliqué. */
-              this._generateMathalea(false);
+              var self = this;
+              postJson("/api/banque/mathalea/suggerer", {
+                ref: ex.ref || "",
+                titre: ex.titre || "",
+                theme_code: ex.theme_code || "",
+                theme_label: ex.theme_label || "",
+                bank_level: ex.bank_level || "2nde",
+              })
+                .then(function (sug) {
+                  if (gen !== self._maGen) { return; }
+                  if (sug) {
+                    if (sug.matched && sug.relpath) {
+                      self.maTargetRelpath = sug.relpath;
+                    } else {
+                      self.maTargetRelpath = NEW_FILE;
+                    }
+                    if (sug.level) { self.maTargetLevel = sug.level; }
+                    if (sug.subject) { self.maTargetSubject = sug.subject; }
+                    if (sug.theme) { self.maTargetTheme = sug.theme; }
+                    if (sug.skill !== undefined) { self.maTargetSkill = sug.skill; }
+                  }
+                  self._generateMathalea(false, gen);
+                })
+                .catch(function () {
+                  if (gen !== self._maGen) { return; }
+                  self._generateMathalea(false, gen);
+                });
               break;
+            }
+          }
+        },
+        onMaTargetRelpathChange: function (event) {
+          this.syncField(event);
+          if (this.maTargetRelpath && this.maTargetRelpath !== NEW_FILE) {
+            var files = (this.allFacets && this.allFacets.files) || [];
+            for (var i = 0; i < files.length; i += 1) {
+              if (files[i].relpath === this.maTargetRelpath) {
+                if (files[i].level_home) { this.maTargetLevel = files[i].level_home; }
+                if (files[i].subject) { this.maTargetSubject = files[i].subject; }
+                if (files[i].theme) { this.maTargetTheme = files[i].theme; }
+                break;
+              }
             }
           }
         },
@@ -1781,13 +1827,16 @@
           this._pullFields(this.$refs.mathaleaPanel);
           this._generateMathalea(true);
         },
-        _generateMathalea: function (useRaw) {
+        _generateMathalea: function (useRaw, forcedGen) {
           var self = this;
           if (this.maBusy) { return; }
           var rawTex = useRaw ? (this.maRawTex || "").trim() : "";
           var count = parseInt(this.maCount || "3", 10);
-          var cleanTheme = slugTheme(this.maTargetTheme);
-          if (cleanTheme && /\d$/.test(cleanTheme)) {
+          var isExisting = Boolean(this.maTargetRelpath && this.maTargetRelpath !== NEW_FILE);
+          var cleanTheme = isExisting
+            ? this.maTargetRelpath.split("/").pop().replace(/\.tex$/, "")
+            : slugTheme(this.maTargetTheme);
+          if (!isExisting && cleanTheme && /\d$/.test(cleanTheme)) {
             cleanTheme = cleanTheme + "-ma";
           }
           this.maTargetTheme = cleanTheme;
@@ -1798,6 +1847,8 @@
             level: (this.maTargetLevel || "").trim(),
             subject: (this.maTargetSubject || "").trim(),
             theme: cleanTheme,
+            relpath: isExisting ? this.maTargetRelpath : null,
+            skill: (this.maTargetSkill || "").trim(),
             count: isNaN(count) ? 3 : Math.min(Math.max(count, 1), 20),
             qcm_mode_s3: Boolean(this.maSelectedQcmS3),
             validate_latex: Boolean(this.maValidate),
@@ -1816,9 +1867,14 @@
             return;
           }
           this._closeMaSource();
-          this._maGen += 1;
-          var gen = this._maGen;
-          this.maTarget = { level: payload.level, subject: payload.subject, theme: payload.theme };
+          var gen = forcedGen !== undefined ? forcedGen : ++this._maGen;
+          this.maTarget = {
+            level: payload.level,
+            subject: payload.subject,
+            theme: payload.theme,
+            relpath: payload.relpath,
+            skill: payload.skill,
+          };
           this.maBusy = true;
           this.maPct = 5;
           this.maCards = [];
@@ -1920,9 +1976,14 @@
           if (!card || card.saved || card.saving || card.valid === false) {
             return Promise.resolve(false);
           }
+          var isExisting = Boolean(this.maTargetRelpath && this.maTargetRelpath !== NEW_FILE);
+          var relpath = isExisting ? this.maTargetRelpath : (this.maTarget && this.maTarget.relpath) || null;
           var level = (this.maTargetLevel || (this.maTarget && this.maTarget.level) || "").trim();
           var subject = (this.maTargetSubject || (this.maTarget && this.maTarget.subject) || "maths").trim();
-          var theme = slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
+          var theme = relpath
+            ? relpath.split("/").pop().replace(/\.tex$/, "")
+            : slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
+          var skill = (this.maTargetSkill || (this.maTarget && this.maTarget.skill) || "").trim();
           if (!level || !subject || !theme) {
             card.error = "Renseignez le niveau, la matière et le thème cible.";
             return Promise.resolve(false);
@@ -1934,6 +1995,8 @@
             level: level,
             subject: subject,
             theme: theme,
+            relpath: relpath,
+            skill: skill,
             latex: latexToSave,
           })
             .then(function (saved) {
@@ -1984,18 +2047,23 @@
           var card = this._maCard(event);
           if (!card) { return; }
           this._pullFields(this.$refs.mathaleaPanel);
+          var isExisting = Boolean(this.maTargetRelpath && this.maTargetRelpath !== NEW_FILE);
+          var existingRelpath = isExisting ? this.maTargetRelpath : "";
           var level = (this.maTargetLevel || (this.maTarget && this.maTarget.level) || "2nde").trim();
           var subject = (this.maTargetSubject || (this.maTarget && this.maTarget.subject) || "maths").trim();
-          var theme = slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
+          var theme = existingRelpath
+            ? existingRelpath.split("/").pop().replace(/\.tex$/, "")
+            : slugTheme(this.maTargetTheme || card.theme || (this.maTarget && this.maTarget.theme) || "");
           this.newQuestion();
-          var existingRelpath = "";
-          var suffix = "/" + theme + ".tex";
-          var files = (this.allFacets && this.allFacets.files) || [];
-          for (var i = 0; i < files.length; i += 1) {
-            var rel = files[i].relpath || "";
-            if (rel === theme + ".tex" || rel.slice(-suffix.length) === suffix) {
-              existingRelpath = rel;
-              break;
+          if (!existingRelpath) {
+            var suffix = "/" + theme + ".tex";
+            var files = (this.allFacets && this.allFacets.files) || [];
+            for (var i = 0; i < files.length; i += 1) {
+              var rel = files[i].relpath || "";
+              if (rel === theme + ".tex" || rel.slice(-suffix.length) === suffix) {
+                existingRelpath = rel;
+                break;
+              }
             }
           }
           if (existingRelpath) {
@@ -2009,6 +2077,7 @@
           this.rawLatex = rewriteElementTheme(card.latex, theme);
           var lvlMatch = String(card.latex || "").match(/^[ \t]*%[ \t]*niveaux[ \t]*:[ \t]*([^\n]+)/im);
           this.metaLevels = lvlMatch ? lvlMatch[1].trim() : level;
+          this.metaSkill = (this.maTargetSkill || (this.maTarget && this.maTarget.skill) || "").trim();
           this.mode = "raw";
           this.rawReason = "Import MathALÉA prêt à retoucher.";
           this.closeMathalea();
@@ -2474,6 +2543,24 @@
         get maCanConfigure() {
           return Boolean(this.maSelectedRef || (this.maRawTex && this.maRawTex.trim()));
         },
+        get maTargetIsNew() {
+          return !this.maTargetRelpath || this.maTargetRelpath === NEW_FILE;
+        },
+        get maFileOptionRows() {
+          var cur = this.maTargetRelpath;
+          return (this.allFacets.files || []).map(function (fl) {
+            return { relpath: fl.relpath, selected: fl.relpath === cur };
+          });
+        },
+        get maTargetSummary() {
+          if (this.maTargetRelpath && this.maTargetRelpath !== NEW_FILE) {
+            return "📁 Ajout dans le fichier existant : " + this.maTargetRelpath;
+          }
+          var lvl = (this.maTargetLevel || "2nde").trim();
+          var subj = (this.maTargetSubject || "maths").trim();
+          var th = (this.maTargetTheme || "mathalea").trim();
+          return "✨ Création d'un nouveau fichier : " + lvl + "/" + subj + "/" + th + ".tex";
+        },
         get maNeedSelection() {
           return !this.maCanConfigure && !this.maCards.length && !this.maBusy;
         },
@@ -2498,13 +2585,18 @@
               ref: ex.ref,
               titre: ex.titre,
               amcLabel: labels[ex.amc_type] || ex.amc_type || "QCM",
+              isFixed: ex.aleatoire === false,
               themeLabel: ex.theme_label || ex.theme_code,
               cls: active ? "bank-results__btn bank-results__btn--active" : "bank-results__btn",
             };
           });
         },
+        get maRegenDisabled() {
+          return this.maBusy || this.maSelectedFixed;
+        },
         get maGenLabel() {
-          return this.maBusy ? "Chargement…" : "🔄 Autres variantes";
+          if (this.maBusy) { return "Chargement…"; }
+          return this.maSelectedFixed ? "Exercice fixe" : "🔄 Autres variantes";
         },
         get maCanSaveAll() {
           return this.maCards.some(function (c) { return c.valid !== false && !c.saved; });

@@ -145,6 +145,16 @@ class SharedDocumentRequest(BaseModel):
     questions: list[SharedDocQuestionInput] = Field(min_length=2, max_length=10)
 
 
+class MathaleaSuggestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(default="", max_length=60)
+    titre: str = Field(default="", max_length=200)
+    theme_code: str = Field(default="", max_length=60)
+    theme_label: str = Field(default="", max_length=200)
+    bank_level: str = Field(default="2nde", max_length=40)
+
+
 class MathaleaGenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -154,6 +164,8 @@ class MathaleaGenerateRequest(BaseModel):
     level: str = Field(min_length=1, max_length=100)
     subject: str = Field(min_length=1, max_length=100)
     theme: str = Field(min_length=1, max_length=100)
+    relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    skill: str = Field(default="", max_length=120)
     count: int = Field(default=3, ge=1, le=mathalea_service.MATHALEA_MAX_COUNT)
     seed: str = Field(default="", max_length=32)
     qcm_mode_s3: bool = False
@@ -168,6 +180,8 @@ class MathaleaSaveRequest(BaseModel):
     level: str = Field(min_length=1, max_length=100)
     subject: str = Field(min_length=1, max_length=100)
     theme: str = Field(min_length=1, max_length=100)
+    relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    skill: str = Field(default="", max_length=120)
     latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
 
 
@@ -578,6 +592,20 @@ async def api_mathalea_refresh(request: Request) -> JSONResponse:
     return JSONResponse(data, headers=NO_STORE)
 
 
+@router.post("/api/banque/mathalea/suggerer")
+async def api_mathalea_suggest(request: Request, payload: MathaleaSuggestRequest) -> JSONResponse:
+    data = await run_in_threadpool(
+        mathalea_service.suggest_classification,
+        _base_dir(request),
+        ref=payload.ref,
+        titre=payload.titre,
+        theme_code=payload.theme_code,
+        theme_label=payload.theme_label,
+        bank_level=payload.bank_level,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
 @router.post("/api/banque/mathalea/generer", status_code=202)
 async def api_mathalea_generate(request: Request, payload: MathaleaGenerateRequest) -> JSONResponse:
     base = _base_dir(request)
@@ -619,6 +647,8 @@ async def api_mathalea_save(request: Request, payload: MathaleaSaveRequest) -> J
         level=payload.level,
         subject=payload.subject,
         theme=payload.theme,
+        relpath=payload.relpath,
+        skill=payload.skill,
         latex=payload.latex,
     )
     return JSONResponse(data, headers=NO_STORE)

@@ -355,6 +355,7 @@ def _convert_single_block(
     qid: str,
     ref: str,
     levels: list[str],
+    skill: str = "",
 ) -> dict[str, Any]:
     reason = forbidden_reason(body)
     if reason:
@@ -392,6 +393,9 @@ def _convert_single_block(
     ]
     if ref:
         meta_lines.append(f"% mathalea-ref: {ref}")
+    clean_skill = " ".join(str(skill or "").split())[:120]
+    if clean_skill:
+        meta_lines.append(f"% skill: {clean_skill}")
     if levels:
         meta_lines.append(f"% niveaux: {', '.join(levels)}")
     meta_block = "\n".join(f"    {ln}" for ln in meta_lines)
@@ -530,6 +534,7 @@ def convert_amc_tex(
     theme: str,
     ref: str = "",
     levels: list[str] | None = None,
+    skill: str = "",
     existing_ids: set[str] | None = None,
     start_index: int = 1,
 ) -> list[dict[str, Any]]:
@@ -558,6 +563,7 @@ def convert_amc_tex(
             qid=qid,
             ref=clean_ref,
             levels=clean_levels,
+            skill=skill,
         )
         cards.append(card)
     return cards

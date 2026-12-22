@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from core import ai_service, bank_levels, mathalea_client, mathalea_import
+from core import ai_service, bank_levels, mathalea_classifier, mathalea_client, mathalea_import
 from core.paths import bank_root
 from web.routers.privacy import RemoteCallBlockedError
 from web.services import bank_service, conception_service, question_ai_service
@@ -25,6 +25,7 @@ __all__ = [
     "generate_mathalea_job",
     "refresh_catalog",
     "save_mathalea_card",
+    "suggest_classification",
 ]
 
 MATHALEA_MAX_COUNT = 20
@@ -97,6 +98,35 @@ def browse_catalog(
         amc_only=amc_only,
         amc_type=amc_type,
         limit=limit,
+    )
+
+
+def suggest_classification(
+    base_dir: Path,
+    *,
+    ref: str = "",
+    titre: str = "",
+    theme_code: str = "",
+    theme_label: str = "",
+    bank_level: str = "2nde",
+) -> dict[str, Any]:
+    """Propose le fichier cible et la compétence d'après les fichiers existants de la banque."""
+    try:
+        fac = bank_service.facets(base_dir)
+    except Exception:
+        fac = {}
+    bank_files = list(fac.get("files") or [])
+    existing_skills = [str(s.get("label") or "") for s in (fac.get("skills") or []) if isinstance(s, dict)]
+    return mathalea_classifier.suggest_target(
+        {
+            "ref": ref,
+            "titre": titre,
+            "theme_code": theme_code,
+            "theme_label": theme_label,
+            "bank_level": bank_level,
+        },
+        bank_files,
+        existing_skills,
     )
 
 
@@ -188,9 +218,12 @@ def generate_mathalea_job(
     qcm_mode_s3: bool = False,
     validate_latex: bool = True,
     raw_tex: str | None = None,
+    relpath: str | None = None,
+    skill: str = "",
 ) -> dict[str, Any]:
     """Tâche de fond : récupère (ou lit), convertit et valide les questions MathALÉA."""
     base = Path(base_dir).resolve()
+    effective_theme = Path(relpath).stem if relpath else theme
     req = check_mathalea_request(
         base,
         privacy_state,
@@ -198,7 +231,7 @@ def generate_mathalea_job(
         ref=ref,
         level=level,
         subject=subject,
-        theme=theme,
+        theme=effective_theme,
         count=count,
         raw_tex=raw_tex,
         seed=seed,
@@ -251,6 +284,7 @@ def generate_mathalea_job(
         theme=clean_theme,
         ref=clean_ref,
         levels=[level] if level else None,
+        skill=skill,
         existing_ids=existing,
     )
     if not cards:
@@ -292,6 +326,26 @@ def generate_mathalea_job(
     }
 
 
+def _inject_skill_tag(latex: str, skill: str) -> str:
+    clean_skill = " ".join(str(skill or "").split())[:120]
+    if not clean_skill:
+        return latex
+    if re.search(r"^[ \t]*%[ \t]*(?:skill|comp[eé]tence|tag)[ \t]*:", latex, re.IGNORECASE | re.MULTILINE):
+        return re.sub(
+            r"^([ \t]*%[ \t]*(?:skill|comp[eé]tence|tag)[ \t]*:)[^\n]*",
+            rf"\g<1> {clean_skill}",
+            latex,
+            count=1,
+            flags=re.IGNORECASE | re.MULTILINE,
+        )
+    return re.sub(
+        r"(\\begin\{question(?:mult)?\}\{[^{}]*\}\s*\n)",
+        rf"\g<1>    % skill: {clean_skill}\n",
+        latex,
+        count=1,
+    )
+
+
 def save_mathalea_card(
     base_dir: Path,
     *,
@@ -299,9 +353,25 @@ def save_mathalea_card(
     subject: str,
     theme: str,
     latex: str,
+    relpath: str | None = None,
+    skill: str = "",
 ) -> dict[str, Any]:
-    """Enregistre une carte MathALÉA validée dans la banque active (crée niveau/matière si besoin)."""
+    """Enregistre une carte MathALÉA validée dans la banque active (fichier existant ou nouveau)."""
     base = Path(base_dir).resolve()
+    bank = bank_root(base).resolve()
+    latex_with_skill = _inject_skill_tag(str(latex or ""), skill)
+
+    if relpath:
+        path, _cls = bank_service._resolve_relpath(bank, relpath, must_exist=True)
+        clean_theme = path.stem
+        rewritten = re.sub(
+            r"^(\s*\\element\s*\{)[^{}]*(\}\s*\{)",
+            rf"\g<1>{clean_theme}\g<2>",
+            latex_with_skill,
+            count=1,
+        )
+        return bank_service.save_question(base, mode="raw", relpath=relpath, latex=rewritten)
+
     try:
         clean_level = conception_service._validate_name(level, "Niveau")
         clean_subject = conception_service._validate_name(subject, "Matière")
@@ -316,14 +386,13 @@ def save_mathalea_card(
     rewritten = re.sub(
         r"^(\s*\\element\s*\{)[^{}]*(\}\s*\{)",
         rf"\g<1>{clean_theme}\g<2>",
-        str(latex or ""),
+        latex_with_skill,
         count=1,
     )
-    bank = bank_root(base).resolve()
     native = bank_levels.native_theme_files(bank, clean_level, clean_subject, clean_theme)
     if native:
-        relpath = native[0].resolve().relative_to(bank).as_posix()
-        return bank_service.save_question(base, mode="raw", relpath=relpath, latex=rewritten)
+        found_rel = native[0].resolve().relative_to(bank).as_posix()
+        return bank_service.save_question(base, mode="raw", relpath=found_rel, latex=rewritten)
     direct = bank / clean_level / clean_subject / f"{clean_theme}.tex"
     if direct.is_file():
         return bank_service.save_question(

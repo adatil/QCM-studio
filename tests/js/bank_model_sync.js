@@ -407,14 +407,10 @@ const scenarios = {
     comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "bbb22", "data-ref": "EXB" }) });
     await flush();
     const gens = calls.filter((c) => c.url === "/api/banque/mathalea/generer");
-    assert.deepEqual(gens.map((c) => c.body.ref), ["EXA", "EXB"]);
-    assert.ok(
-      calls.some((c) => c.url === "/api/jobs/ma-job-1"),
-      "le job périmé A doit être annulé (DELETE)"
-    );
-    assert.equal(comp.maJobId, "ma-job-2");
+    assert.deepEqual(gens.map((c) => c.body.ref), ["EXB"]);
+    assert.equal(comp.maJobId, "ma-job-1");
     assert.equal(calls.sources.length, 1, "un seul flux SSE (celui de B)");
-    assert.match(calls.sources[0].url, /ma-job-2/);
+    assert.match(calls.sources[0].url, /ma-job-1/);
 
     // Lancement C après ouverture du flux B : les évènements tardifs de B sont ignorés.
     const sourceB = calls.sources[0];
@@ -508,6 +504,40 @@ const scenarios = {
     assert.equal(pulls, 1);
     assert.equal(calls.filter((c) => c.url === "/api/banque/mathalea/enregistrer").length, 3);
     assert.ok(comp.maCards.every((c) => c.saved));
+  },
+
+  async mathaleaSuggestsExistingFileAndSkill() {
+    const mathaleaPanel = container([
+      control("maTargetRelpath", "__new__"),
+      control("maTargetLevel", "2nde"),
+      control("maTargetSubject", "maths"),
+      control("maTargetTheme", ""),
+      control("maTargetSkill", ""),
+      control("maCount", "3"),
+    ]);
+    const { comp, calls } = makeComponent({ mathaleaPanel }, {
+      "/api/banque/mathalea/suggerer": {
+        matched: true,
+        relpath: "2nde/maths/automatismes/calcul-numerique.tex",
+        level: "2nde",
+        subject: "maths",
+        theme: "calcul-numerique",
+        skill: "Calculer avec des fractions",
+      },
+      "/api/banque/mathalea/generer": { job_id: "job-sug" },
+    });
+    comp.maExercises = [
+      { uuid: "3dfef", ref: "2A-N2-2", titre: "Fractions", theme_code: "2A-N2", theme_label: "Fractions", bank_level: "2nde" },
+    ];
+    comp.selectMathaleaExercise({ currentTarget: element({ "data-uuid": "3dfef", "data-ref": "2A-N2-2" }) });
+    await flush();
+    const gen = calls.find((c) => c.url === "/api/banque/mathalea/generer");
+    assert.ok(gen, "la génération doit partir après la suggestion");
+    assert.equal(gen.body.relpath, "2nde/maths/automatismes/calcul-numerique.tex");
+    assert.equal(gen.body.theme, "calcul-numerique");
+    assert.equal(gen.body.skill, "Calculer avec des fractions");
+    assert.equal(comp.maTargetRelpath, "2nde/maths/automatismes/calcul-numerique.tex");
+    assert.equal(comp.maTargetSkill, "Calculer avec des fractions");
   },
 };
 

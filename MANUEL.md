@@ -171,7 +171,7 @@ Le panneau **📥 Import / Export** de `/banque` permet de gérer votre banque s
 - **Gabarit Vrai / Faux** : dans l'éditeur visuel, choisissez le format *Vrai / Faux* pour pré-remplir automatiquement les deux choix et cocher la bonne réponse en un clic.
 - **QCM sur document partagé** : le bouton **📄 Document partagé** permet de saisir un texte ou support commun une seule fois puis d'y rattacher 2 à 10 questions (QCM, Vrai/Faux, réponses courtes), enregistrées dans le même thème avec des identifiants séquentiels.
 - **Matières personnalisées (`subjects.json`)** : le bouton **🏷️ Matières** permet d'ajouter, renommer ou retirer des disciplines dans `<banque>/subjects.json` (synchronisé avec votre banque).
-- **Navigateur & importateur MathALÉA (CoopMaths)** : le bouton **🧮 MathALÉA** permet de parcourir le référentiel CoopMaths en local (cache indexé), de générer des variantes AMC en 1 clic (ou de coller un export `.tex` hors-ligne), de les convertir et valider au bac à sable `pdflatex` avant de les enregistrer dans votre banque (`CC-BY-SA-4.0`).
+- **Navigateur & importateur MathALÉA (CoopMaths)** : le bouton **🧮 MathALÉA** permet de parcourir le référentiel CoopMaths en local (cache indexé, badge **`Fixe`** sur les exercices non aléatoires), de générer des variantes AMC en 1 clic (ou de coller un export `.tex` hors-ligne), avec classement automatique dans les fichiers existants de votre banque, pré-remplissage de la compétence (`% skill:`) et validation `pdflatex` (`CC-BY-SA-4.0`).
 - **Partage de thème (`.zip`)** : exportez un thème complet avec ses extraits de code et images en `.zip`, et importez-le dans une autre banque (détection automatique des doublons d'identifiants).
 
 ### 3.5d Mode rapide : Express QCM depuis un cours (`/conception`)

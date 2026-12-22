@@ -226,9 +226,11 @@ def parse_referentiel(
                 amc_feat = features.get("amc") if isinstance(features.get("amc"), dict) else {}
                 qcm_feat = features.get("qcm") if isinstance(features.get("qcm"), dict) else {}
                 pas_uniq = features.get("pasUniquementQcm") if isinstance(features.get("pasUniquementQcm"), dict) else {}
+                alea_feat = features.get("aleatoire") if isinstance(features.get("aleatoire"), dict) else {}
                 amc_active = bool(amc_feat.get("isActive"))
                 qcm_active = bool(qcm_feat.get("isActive"))
                 qcm_mode_s3 = bool(qcm_active and pas_uniq.get("isActive"))
+                aleatoire = bool(alea_feat.get("isActive", True))
                 amc_type = str(amc_feat.get("type") or ("qcmMono" if qcm_active else "")).strip()
                 amc = amc_active or qcm_active
                 supported = bool((amc_active and amc_type in SUPPORTED_AMC_TYPES) or qcm_active)
@@ -236,6 +238,7 @@ def parse_referentiel(
                 tags = node.get("tags") if isinstance(node.get("tags"), dict) else {}
                 amc = bool(tags.get("amc"))
                 qcm_mode_s3 = False
+                aleatoire = True
                 amc_type = str(tags.get("amcType") or "").strip()
                 supported = bool(amc and amc_type in SUPPORTED_AMC_TYPES)
 
@@ -253,6 +256,7 @@ def parse_referentiel(
                     "amc": amc,
                     "amc_type": amc_type,
                     "qcm_mode_s3": qcm_mode_s3,
+                    "aleatoire": aleatoire,
                     "supported": supported,
                 }
             )
