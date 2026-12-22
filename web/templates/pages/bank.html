@@ -29,7 +29,12 @@
       </span>
     </div>
 
-    <form class="bank-filters" x-ref="filters" @submit.prevent="search" @change="onFilterChange">
+    <div class="seg" role="tablist" aria-label="Mode d'exploration">
+      <button type="button" role="tab" :class="filtersTabClass" :aria-selected="filtersTabSelected" @click="toFiltersTab">🔍 Filtres</button>
+      <button type="button" role="tab" :class="treeTabClass" :aria-selected="treeTabSelected" @click="toTreeTab">📁 Thèmes</button>
+    </div>
+
+    <form class="bank-filters" x-ref="filters" x-show="isFiltersTab" @submit.prevent="search" @change="onFilterChange">
       <label class="field">
         <span class="field__label">Niveau</span>
         <select class="input input--sm" x-ref="fLevelSelect" data-model="fLevel" :value="fLevel">
@@ -101,12 +106,59 @@
       </div>
     </form>
 
+    <div class="bank-tree stack" x-show="isTreeTab" x-cloak>
+      <p class="empty-state" x-show="noTreeGroups" x-cloak>Aucun thème indexé dans la banque.</p>
+      <template x-for="grp in treeGroups" :key="grp.key">
+        <details class="bank-tree__group" open>
+          <summary class="bank-tree__level" x-text="grp.label"></summary>
+          <div class="bank-tree__subjects">
+            <template x-for="sub in grp.subjects" :key="sub.key">
+              <div class="bank-tree__subject">
+                <div class="bank-tree__subhead muted" x-text="sub.label"></div>
+                <ul class="bank-tree__files">
+                  <template x-for="fl in sub.files" :key="fl.relpath">
+                    <li>
+                      <button type="button" :class="fl.cls" :data-relpath="fl.relpath" @click="selectTreeFile">
+                        <span x-text="fl.label"></span>
+                        <span class="badge num" x-text="fl.countLabel"></span>
+                      </button>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+          </div>
+        </details>
+      </template>
+      <div class="bank-tree__actions cluster" x-show="hasSelectedTreeFile" x-cloak>
+        <button type="button" class="btn btn--sm btn--ghost" @click="openRenameThemeModal">✏️ Renommer</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="openMergeThemeModal">🔀 Fusionner…</button>
+        <button type="button" class="btn btn--sm btn--ghost" @click="confirmDeleteTheme"
+                :disabled="selectedTreeDeleteDisabled"
+                title="Supprimer ce fichier thème (uniquement s'il est vide)">🗑️ Supprimer</button>
+      </div>
+    </div>
+
     <p class="code-block code-block--error" x-show="searchError" x-text="searchError" role="alert" x-cloak></p>
     <p class="empty-state" x-show="noResults" x-cloak>Aucune question ne correspond à ces critères.</p>
 
+    <div class="bank-bulk-bar" x-show="hasResults" x-cloak>
+      <div class="cluster">
+        <button type="button" class="btn btn--sm btn--ghost" @click="toggleSelectAll" x-text="selectAllLabel">Tout sélectionner</button>
+        <span class="muted" x-show="hasSelection" x-text="selectionCountLabel"></span>
+      </div>
+      <div class="cluster" x-show="hasSelection" x-cloak>
+        <button type="button" class="btn btn--sm" @click="openBulkTagModal">🏷️ Tagger</button>
+        <button type="button" class="btn btn--sm" @click="openBulkMoveModal">📦 Déplacer</button>
+        <button type="button" class="btn btn--sm btn--danger" @click="confirmBulkDelete">🗑️ Supprimer</button>
+      </div>
+    </div>
+
     <ul class="bank-results" aria-label="Questions trouvées">
       <template x-for="row in resultRows" :key="row.key">
-        <li>
+        <li class="bank-results__row">
+          <input type="checkbox" class="bank-results__check" :checked="row.selected" :data-key="row.key"
+                 :aria-label="row.selectLabel" @change="toggleSelectRow">
           <button type="button" :class="row.cls" :data-relpath="row.relpath" :data-qid="row.qid" @click="openFromList">
             <span class="bank-results__head">
               <span class="bank-results__id num" x-text="row.qid"></span>
@@ -847,6 +899,9 @@
                 title="Ajouter une image PNG/JPG/PDF 1 page dans snippets/ et insérer son appel LaTeX">🖼️ Insérer une image</button>
         <input type="file" accept=".png,.jpg,.jpeg,.pdf" hidden x-ref="imageInput" @change="onImageSelected">
         <button type="button" class="btn btn--sm" @click="openLoupe" :disabled="noLoupe">🔎 Aperçu PDF (loupe)</button>
+        <button type="button" class="btn btn--sm btn--ghost" x-show="isEditing" :disabled="busy" @click="duplicateCurrent">📋 Dupliquer</button>
+        <button type="button" class="btn btn--sm btn--ghost" x-show="isEditing" :disabled="busy" @click="openMoveCurrentModal">📦 Déplacer…</button>
+        <button type="button" class="btn btn--sm btn--danger" x-show="isEditing" :disabled="busy" @click="confirmDeleteCurrent">🗑️ Supprimer</button>
       </div>
     </form>
 
@@ -886,5 +941,118 @@
       <option :value="sb"></option>
     </template>
   </datalist>
+
+  <!-- Modale de confirmation destructive native -->
+  <dialog class="bank-dialog" x-ref="confirmDialog" aria-labelledby="bank-confirm-title" @close="onConfirmDialogClose">
+    <div class="bank-dialog__body stack">
+      <h1 id="bank-confirm-title" class="conception__heading" x-text="confirmTitle"></h1>
+      <p x-text="confirmText"></p>
+      <p class="code-block code-block--error" x-show="dialogError" x-text="dialogError" role="alert" x-cloak></p>
+      <div class="cluster bank-dialog__actions">
+        <button type="button" class="btn btn--sm btn--ghost" autofocus @click="cancelConfirmDialog" :disabled="confirmBusy">Annuler</button>
+        <button type="button" class="btn btn--sm btn--danger" @click="submitConfirmDialog" :disabled="confirmBusy">Supprimer</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modale d'actions (déplacer, tagger par lot, renommer/fusionner un thème) -->
+  <dialog class="bank-dialog" x-ref="actionDialog" aria-labelledby="bank-action-title" @close="onActionDialogClose" @input="syncField" @change="syncField">
+    <form class="bank-dialog__body stack" x-ref="actionDialogForm" @submit.prevent="submitActionDialog">
+      <h1 id="bank-action-title" class="conception__heading" x-text="dialogTitle"></h1>
+
+      <!-- Déplacement (question unique ou lot) -->
+      <div class="stack" x-show="isDlgMove" x-cloak>
+        <label class="field">
+          <span class="field__label">Thème de destination</span>
+          <select class="input input--sm" data-model="dlgTargetRelpath" :value="dlgTargetRelpath">
+            <option value="">— Choisir un fichier —</option>
+            <template x-for="fl in dlgFileOptionRows" :key="fl.relpath">
+              <option :value="fl.relpath" :selected="fl.selected" x-text="fl.relpath"></option>
+            </template>
+            <option value="__new__">➕ Nouveau thème…</option>
+          </select>
+        </label>
+        <div class="bank-grid" x-show="dlgIsNewFile" x-cloak>
+          <label class="field">
+            <span class="field__label">Niveau</span>
+            <input type="text" class="input input--sm" maxlength="40" placeholder="ex. 2nde" list="bank-level-list" data-model="dlgNewLevel" :value="dlgNewLevel">
+          </label>
+          <label class="field">
+            <span class="field__label">Matière</span>
+            <input type="text" class="input input--sm" maxlength="60" placeholder="ex. maths" list="bank-subject-list" data-model="dlgNewSubject" :value="dlgNewSubject">
+          </label>
+          <label class="field">
+            <span class="field__label">Thème</span>
+            <input type="text" class="input input--sm" maxlength="99" placeholder="ex. fonctions" data-model="dlgNewTheme" :value="dlgNewTheme">
+          </label>
+        </div>
+      </div>
+
+      <!-- Tagger par lot -->
+      <div class="stack" x-show="isDlgBulkTag" x-cloak>
+        <p class="muted">Cochez uniquement les métadonnées à mettre à jour (laisser vide pour effacer le tag).</p>
+        <label class="check">
+          <input type="checkbox" data-model="dlgSetSkill" :checked="dlgSetSkill">
+          <span>Compétence (% skill:)</span>
+        </label>
+        <input type="text" class="input input--sm" maxlength="120" list="bank-skill-list" placeholder="ex. Calcul fractionnaire"
+               data-model="dlgSkill" :value="dlgSkill" :disabled="dlgSkillDisabled">
+
+        <label class="check">
+          <input type="checkbox" data-model="dlgSetLevels" :checked="dlgSetLevels">
+          <span>Niveaux (% niveaux:)</span>
+        </label>
+        <input type="text" class="input input--sm" maxlength="200" placeholder="ex. 2nde, 1ere"
+               data-model="dlgLevels" :value="dlgLevels" :disabled="dlgLevelsDisabled">
+
+        <label class="check">
+          <input type="checkbox" data-model="dlgSetDiff" :checked="dlgSetDiff">
+          <span>Difficulté (% diff:)</span>
+        </label>
+        <select class="input input--sm" data-model="dlgDiff" :value="dlgDiff" :disabled="dlgDiffDisabled">
+          <option value="">— (aucune)</option>
+          <option value="1">1 — très facile</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5 — très difficile</option>
+        </select>
+      </div>
+
+      <!-- Renommer un thème -->
+      <div class="stack" x-show="isDlgRenameTheme" x-cloak>
+        <p class="muted" x-text="selectedTreeLabel"></p>
+        <label class="field">
+          <span class="field__label">Nouveau nom du thème (slug sans .tex)</span>
+          <input type="text" class="input input--sm" maxlength="99" placeholder="ex. fonctions-affines"
+                 data-model="dlgRenameTheme" :value="dlgRenameTheme">
+        </label>
+      </div>
+
+      <!-- Fusionner un thème -->
+      <div class="stack" x-show="isDlgMergeTheme" x-cloak>
+        <p class="muted" x-text="selectedTreeLabel"></p>
+        <label class="field">
+          <span class="field__label">Thème cible</span>
+          <select class="input input--sm" data-model="dlgMergeTarget" :value="dlgMergeTarget">
+            <option value="">— Choisir un thème cible —</option>
+            <template x-for="fl in dlgMergeTargetRows" :key="fl.relpath">
+              <option :value="fl.relpath" :selected="fl.selected" x-text="fl.relpath"></option>
+            </template>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" data-model="dlgMergeDelete" :checked="dlgMergeDelete">
+          <span>Supprimer le fichier source après fusion</span>
+        </label>
+      </div>
+
+      <p class="code-block code-block--error" x-show="dialogError" x-text="dialogError" role="alert" x-cloak></p>
+      <div class="cluster bank-dialog__actions">
+        <button type="button" class="btn btn--sm btn--ghost" @click="cancelActionDialog" :disabled="dialogBusy">Annuler</button>
+        <button type="submit" class="btn btn--sm btn--primary" :disabled="dialogBusy">Appliquer</button>
+      </div>
+    </form>
+  </dialog>
 </div>
 {% endblock %}

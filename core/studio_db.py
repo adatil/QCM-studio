@@ -939,9 +939,18 @@ class StudioDB:
                 )
             ]
             files = [
-                {k: r[k] for k in ("relpath", "layout", "level_home", "subject", "domain", "theme")}
+                {
+                    **{k: r[k] for k in ("relpath", "layout", "level_home", "subject", "domain", "theme")},
+                    "count": int(r["count"]),
+                }
                 for r in conn.execute(
-                    "SELECT relpath, layout, level_home, subject, domain, theme FROM bank_files ORDER BY relpath"
+                    "SELECT f.relpath, f.layout, f.level_home, f.subject, f.domain, f.theme,"
+                    " COUNT(q.id) AS count"
+                    " FROM bank_files f"
+                    " LEFT JOIN questions q"
+                    "   ON q.relpath = f.relpath AND q.dynamic = 0 AND q.qid IS NOT NULL"
+                    " GROUP BY f.relpath"
+                    " ORDER BY f.relpath"
                 )
             ]
             skills = [

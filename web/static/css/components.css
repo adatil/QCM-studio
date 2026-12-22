@@ -2744,3 +2744,128 @@ th[aria-sort="descending"] .th-sort {
   background: var(--ko-soft);
   color: var(--ko);
 }
+
+.bank-results__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+}
+
+.bank-results__check {
+  margin: 0;
+  align-self: center;
+}
+
+.bank-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-soft, rgba(148, 163, 184, 0.08));
+}
+
+.bank-tree__group {
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  padding: 4px 8px;
+}
+
+.bank-tree__level {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.bank-tree__subjects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.bank-tree__subhead {
+  font-size: var(--fs-xs, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.bank-tree__files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bank-tree__file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  cursor: pointer;
+}
+
+.bank-tree__file:hover,
+.bank-tree__file:focus-visible {
+  border-color: var(--accent, currentColor);
+}
+
+.bank-tree__file--active {
+  border-color: var(--accent, currentColor);
+  background: var(--accent-soft, rgba(37, 99, 235, 0.08));
+  font-weight: 600;
+}
+
+.bank-tree__actions {
+  padding-top: 4px;
+  border-top: 1px solid var(--ink-line);
+}
+
+dialog.bank-dialog {
+  padding: 0;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-card, #fff);
+  color: inherit;
+  max-width: min(520px, 94vw);
+  width: 100%;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+
+dialog.bank-dialog[open] {
+  display: block;
+}
+
+dialog.bank-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.bank-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.bank-dialog__body {
+  padding: var(--space-4, 16px);
+}
+
+.bank-dialog__actions {
+  justify-content: flex-end;
+}

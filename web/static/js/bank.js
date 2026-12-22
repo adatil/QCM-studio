@@ -105,6 +105,9 @@
     "docRelpath", "docLevel", "docSubject", "docTheme", "docTitle", "docId", "docText",
     "maFilterLevel", "maFilterTheme", "maFilterType", "maFilterText", "maAmcOnly",
     "maTargetRelpath", "maTargetLevel", "maTargetSubject", "maTargetTheme", "maTargetSkill", "maCount", "maValidate", "maRawTex",
+    "dlgTargetRelpath", "dlgNewLevel", "dlgNewSubject", "dlgNewTheme",
+    "dlgSetSkill", "dlgSkill", "dlgSetLevels", "dlgLevels", "dlgSetDiff", "dlgDiff",
+    "dlgRenameTheme", "dlgMergeTarget", "dlgMergeDelete",
   ];
   var AI_TARGET_FIELDS = ["aiLevelChoice", "aiSubjectChoice", "aiThemeChoice"];
 
@@ -219,6 +222,31 @@
         searched: false,
         searchError: "",
         syncingWebdav: false,
+        explorerTab: "filters",
+        treeSelectedRelpath: "",
+        selectedKeys: [],
+
+        dialogKind: "",
+        dialogTitle: "",
+        dialogError: "",
+        dialogBusy: false,
+        dlgTargetRelpath: "",
+        dlgNewLevel: "",
+        dlgNewSubject: "",
+        dlgNewTheme: "",
+        dlgSetSkill: false,
+        dlgSkill: "",
+        dlgSetLevels: false,
+        dlgLevels: "",
+        dlgSetDiff: false,
+        dlgDiff: "",
+        dlgRenameTheme: "",
+        dlgMergeTarget: "",
+        dlgMergeDelete: true,
+        confirmTitle: "",
+        confirmText: "",
+        confirmBusy: false,
+        _confirmAction: null,
 
         editorOpen: false,
         mode: "visual",
@@ -389,6 +417,76 @@
         },
 
         /* ------------------------------------------------ explorateur */
+        toFiltersTab: function () {
+          this.explorerTab = "filters";
+        },
+        toTreeTab: function () {
+          this.explorerTab = "tree";
+        },
+        selectTreeFile: function (event) {
+          var el = event && event.currentTarget;
+          var rel = el ? el.getAttribute("data-relpath") : "";
+          if (!rel) {
+            return;
+          }
+          this.treeSelectedRelpath = rel;
+          var file = (this.allFacets.files || []).find(function (f) {
+            return f.relpath === rel;
+          });
+          if (!file) {
+            return;
+          }
+          this.fLevel = file.level_home || "";
+          this.fSubject = file.subject || "";
+          this.fTheme = file.theme || "";
+          this._search(false);
+        },
+        toggleSelectRow: function (event) {
+          var el = event && event.currentTarget;
+          var key = el ? el.getAttribute("data-key") : "";
+          if (!key) {
+            return;
+          }
+          var idx = this.selectedKeys.indexOf(key);
+          if (el.checked && idx === -1) {
+            this.selectedKeys.push(key);
+          } else if (!el.checked && idx !== -1) {
+            this.selectedKeys.splice(idx, 1);
+          }
+        },
+        toggleSelectAll: function () {
+          var visible = this.results.map(function (r) {
+            return r.relpath + "#" + r.qid;
+          });
+          if (!visible.length) {
+            return;
+          }
+          var self = this;
+          var allSel = visible.every(function (k) {
+            return self.selectedKeys.indexOf(k) !== -1;
+          });
+          this.selectedKeys = allSel ? [] : visible;
+        },
+        clearSelection: function () {
+          this.selectedKeys = [];
+        },
+        _selectedItems: function () {
+          return this.selectedKeys
+            .map(function (k) {
+              var pos = k.indexOf("#");
+              if (pos <= 0) {
+                return null;
+              }
+              return { relpath: k.slice(0, pos), qid: k.slice(pos + 1) };
+            })
+            .filter(Boolean);
+        },
+        _refreshAfterBankMutation: function () {
+          var self = this;
+          this._lastFacetKey = "";
+          return Promise.all([this.loadAllFacets(), this._search(true)]);
+        },
+
         onFilterChange: function (event) {
           /* Le champ texte a son propre @input (temporisé) : son « change » au blur ne relance rien. */
           if (event && event.target && event.target === this.$refs.fTextInput) {
@@ -825,6 +923,303 @@
             this.answers.splice(idx, 1);
             this._refreshPreview();
           }
+        },
+
+        /* ------------------------------------------------ cycle de vie & modales */
+        _openConfirm: function (title, text, actionFn) {
+          this.confirmTitle = title;
+          this.confirmText = text;
+          this.dialogError = "";
+          this.confirmBusy = false;
+          this._confirmAction = actionFn;
+          if (this.$refs.confirmDialog && !this.$refs.confirmDialog.open) {
+            this.$refs.confirmDialog.showModal();
+          }
+        },
+        cancelConfirmDialog: function () {
+          if (this.$refs.confirmDialog && this.$refs.confirmDialog.open) {
+            this.$refs.confirmDialog.close("cancel");
+          }
+        },
+        onConfirmDialogClose: function () {
+          if (this.$refs.confirmDialog) {
+            this.$refs.confirmDialog.returnValue = "";
+          }
+          this._confirmAction = null;
+          this.confirmBusy = false;
+        },
+        submitConfirmDialog: function () {
+          var self = this;
+          if (this.confirmBusy || typeof this._confirmAction !== "function") {
+            return;
+          }
+          this.confirmBusy = true;
+          this.dialogError = "";
+          Promise.resolve(this._confirmAction())
+            .then(function () {
+              self.confirmBusy = false;
+              if (self.$refs.confirmDialog && self.$refs.confirmDialog.open) {
+                self.$refs.confirmDialog.close("confirm");
+              }
+            })
+            .catch(function (err) {
+              self.confirmBusy = false;
+              self.dialogError = (err && err.message) || "Opération impossible.";
+            });
+        },
+        _openActionDialog: function (kind, title) {
+          this.dialogKind = kind;
+          this.dialogTitle = title;
+          this.dialogError = "";
+          this.dialogBusy = false;
+          if (this.$refs.actionDialog && !this.$refs.actionDialog.open) {
+            this.$refs.actionDialog.showModal();
+          }
+        },
+        cancelActionDialog: function () {
+          if (this.$refs.actionDialog && this.$refs.actionDialog.open) {
+            this.$refs.actionDialog.close("cancel");
+          }
+        },
+        onActionDialogClose: function () {
+          if (this.$refs.actionDialog) {
+            this.$refs.actionDialog.returnValue = "";
+          }
+          this.dialogBusy = false;
+        },
+        duplicateCurrent: function () {
+          var self = this;
+          if (this.busy || this.isNewQuestion || !this.relpath || !this.originalQid) {
+            return;
+          }
+          this.busy = true;
+          this.formErrors = [];
+          postJson("/api/banque/question/dupliquer", {
+            relpath: this.relpath,
+            qid: this.originalQid,
+          })
+            .then(function (res) {
+              self.busy = false;
+              return self._refreshAfterBankMutation().then(function () {
+                self.openQuestion(res.relpath, res.qid);
+                self.saveMessage = "Copie créée : " + res.qid + ".";
+              });
+            })
+            .catch(function (err) {
+              self.busy = false;
+              self.formErrors = err.errors && err.errors.length ? err.errors : [err.message];
+            });
+        },
+        openMoveCurrentModal: function () {
+          if (this.isNewQuestion || !this.relpath || !this.originalQid) {
+            return;
+          }
+          this.dlgTargetRelpath = "";
+          this.dlgNewLevel = "";
+          this.dlgNewSubject = "";
+          this.dlgNewTheme = "";
+          this._openActionDialog("move", "Déplacer « " + this.originalQid + " »");
+        },
+        confirmDeleteCurrent: function () {
+          var self = this;
+          if (this.isNewQuestion || !this.relpath || !this.originalQid) {
+            return;
+          }
+          var rel = this.relpath;
+          var qid = this.originalQid;
+          this._openConfirm(
+            "Supprimer la question ?",
+            "La question « " + qid + " » sera retirée définitivement du fichier " + rel + ".",
+            function () {
+              return fetchJson(
+                "/api/banque/question?relpath=" + encodeURIComponent(rel) + "&qid=" + encodeURIComponent(qid),
+                { method: "DELETE" }
+              ).then(function () {
+                self.editorOpen = false;
+                self._resetEditor();
+                self.selectedKeys = self.selectedKeys.filter(function (k) {
+                  return k !== rel + "#" + qid;
+                });
+                return self._refreshAfterBankMutation();
+              });
+            }
+          );
+        },
+        openBulkTagModal: function () {
+          if (!this.selectedKeys.length) {
+            return;
+          }
+          this.dlgSetSkill = false;
+          this.dlgSkill = "";
+          this.dlgSetLevels = false;
+          this.dlgLevels = "";
+          this.dlgSetDiff = false;
+          this.dlgDiff = "";
+          this._openActionDialog("bulk-tag", "Tagger " + this.selectedKeys.length + " question(s)");
+        },
+        openBulkMoveModal: function () {
+          if (!this.selectedKeys.length) {
+            return;
+          }
+          this.dlgTargetRelpath = "";
+          this.dlgNewLevel = "";
+          this.dlgNewSubject = "";
+          this.dlgNewTheme = "";
+          this._openActionDialog("bulk-move", "Déplacer " + this.selectedKeys.length + " question(s)");
+        },
+        confirmBulkDelete: function () {
+          var self = this;
+          var items = this._selectedItems();
+          if (!items.length) {
+            return;
+          }
+          this._openConfirm(
+            "Supprimer " + items.length + " question(s) ?",
+            "Les " + items.length + " questions sélectionnées seront retirées définitivement de leurs fichiers.",
+            function () {
+              return postJson("/api/banque/questions/lot", {
+                action: "delete",
+                items: items,
+              }).then(function () {
+                var openKey = self.relpath + "#" + self.originalQid;
+                if (self.editorOpen && !self.isNewQuestion && self.selectedKeys.indexOf(openKey) !== -1) {
+                  self.editorOpen = false;
+                  self._resetEditor();
+                }
+                self.selectedKeys = [];
+                return self._refreshAfterBankMutation();
+              });
+            }
+          );
+        },
+        openRenameThemeModal: function () {
+          var file = this.selectedTreeFile;
+          if (!file) {
+            return;
+          }
+          this.dlgRenameTheme = file.theme || "";
+          this._openActionDialog("rename-theme", "Renommer le thème");
+        },
+        openMergeThemeModal: function () {
+          var file = this.selectedTreeFile;
+          if (!file) {
+            return;
+          }
+          this.dlgMergeTarget = "";
+          this.dlgMergeDelete = true;
+          this._openActionDialog("merge-theme", "Fusionner le thème");
+        },
+        confirmDeleteTheme: function () {
+          var self = this;
+          var file = this.selectedTreeFile;
+          if (!file) {
+            return;
+          }
+          this._openConfirm(
+            "Supprimer le fichier thème ?",
+            "Le fichier vide " + file.relpath + " sera supprimé de la banque.",
+            function () {
+              return fetchJson("/api/banque/theme?relpath=" + encodeURIComponent(file.relpath), {
+                method: "DELETE",
+              }).then(function () {
+                self.treeSelectedRelpath = "";
+                self.fTheme = "";
+                return self._refreshAfterBankMutation();
+              });
+            }
+          );
+        },
+        submitActionDialog: function () {
+          var self = this;
+          if (this.dialogBusy) {
+            return;
+          }
+          this._pullFields(this.$refs.actionDialogForm);
+          this.dialogError = "";
+          this.dialogBusy = true;
+
+          var req;
+          if (this.dialogKind === "move") {
+            var moveBody = { relpath: this.relpath, qid: this.originalQid };
+            if (this.dlgTargetRelpath === NEW_FILE) {
+              moveBody.new_file = {
+                level: this.dlgNewLevel.trim(),
+                subject: this.dlgNewSubject.trim(),
+                theme: slugTheme(this.dlgNewTheme),
+              };
+            } else {
+              moveBody.target_relpath = this.dlgTargetRelpath;
+            }
+            req = postJson("/api/banque/question/deplacer", moveBody).then(function (res) {
+              return self._refreshAfterBankMutation().then(function () {
+                self.openQuestion(res.to_relpath, res.qid);
+                self.saveMessage = "Question déplacée vers " + res.to_relpath + ".";
+              });
+            });
+          } else if (this.dialogKind === "bulk-move") {
+            var bMove = { action: "move", items: this._selectedItems() };
+            if (this.dlgTargetRelpath === NEW_FILE) {
+              bMove.new_file = {
+                level: this.dlgNewLevel.trim(),
+                subject: this.dlgNewSubject.trim(),
+                theme: slugTheme(this.dlgNewTheme),
+              };
+            } else {
+              bMove.target_relpath = this.dlgTargetRelpath;
+            }
+            req = postJson("/api/banque/questions/lot", bMove).then(function () {
+              self.selectedKeys = [];
+              return self._refreshAfterBankMutation();
+            });
+          } else if (this.dialogKind === "bulk-tag") {
+            req = postJson("/api/banque/questions/lot", {
+              action: "tag",
+              items: this._selectedItems(),
+              set_skill: Boolean(this.dlgSetSkill),
+              skill: this.dlgSkill.trim(),
+              set_levels: Boolean(this.dlgSetLevels),
+              levels: splitLevels(this.dlgLevels),
+              set_diff: Boolean(this.dlgSetDiff),
+              diff: this.dlgDiff ? parseInt(this.dlgDiff, 10) : null,
+            }).then(function () {
+              return self._refreshAfterBankMutation();
+            });
+          } else if (this.dialogKind === "rename-theme") {
+            req = postJson("/api/banque/theme/renommer", {
+              relpath: this.treeSelectedRelpath,
+              new_theme: slugTheme(this.dlgRenameTheme),
+            }).then(function (res) {
+              self.treeSelectedRelpath = res.new_relpath;
+              self.fTheme = res.theme;
+              return self._refreshAfterBankMutation();
+            });
+          } else if (this.dialogKind === "merge-theme") {
+            req = postJson("/api/banque/theme/fusionner", {
+              source_relpath: this.treeSelectedRelpath,
+              target_relpath: this.dlgMergeTarget,
+              delete_source: Boolean(this.dlgMergeDelete),
+            }).then(function (res) {
+              if (res.deleted_source) {
+                self.treeSelectedRelpath = res.target_relpath;
+              }
+              return self._refreshAfterBankMutation();
+            });
+          } else {
+            this.dialogBusy = false;
+            return;
+          }
+
+          req
+            .then(function () {
+              self.dialogBusy = false;
+              if (self.$refs.actionDialog && self.$refs.actionDialog.open) {
+                self.$refs.actionDialog.close("apply");
+              }
+            })
+            .catch(function (err) {
+              self.dialogBusy = false;
+              self.dialogError = (err && err.message) || "Opération impossible.";
+            });
         },
 
         /* ------------------------------------------------ enregistrement */
@@ -2321,6 +2716,7 @@
         },
         get resultRows() {
           var active = this.relpath + "#" + this.originalQid;
+          var selected = this.selectedKeys;
           return this.results.map(function (r) {
             var fmt = r.multiple ? "questionmult" : r.compatible_qcm ? "qcm" : "short";
             var meta = [r.subject, r.theme];
@@ -2340,9 +2736,143 @@
               hasDiff: Boolean(r.diff),
               diffLabel: "diff. " + r.diff,
               metaLabel: meta.join(" · "),
+              selected: selected.indexOf(key) !== -1,
+              selectLabel: "Sélectionner " + r.qid,
               cls: key === active ? "bank-results__btn bank-results__btn--active" : "bank-results__btn",
             };
           });
+        },
+        get isFiltersTab() {
+          return this.explorerTab === "filters";
+        },
+        get isTreeTab() {
+          return this.explorerTab === "tree";
+        },
+        get filtersTabClass() {
+          return this.explorerTab === "filters" ? "seg__btn seg__btn--active" : "seg__btn";
+        },
+        get treeTabClass() {
+          return this.explorerTab === "tree" ? "seg__btn seg__btn--active" : "seg__btn";
+        },
+        get filtersTabSelected() {
+          return this.explorerTab === "filters" ? "true" : "false";
+        },
+        get treeTabSelected() {
+          return this.explorerTab === "tree" ? "true" : "false";
+        },
+        get treeGroups() {
+          var files = this.allFacets.files || [];
+          var sel = this.treeSelectedRelpath;
+          var byLvl = {};
+          files.forEach(function (f) {
+            var lvl = f.level_home || "Transversal";
+            var subj = f.subject || "general";
+            if (!byLvl[lvl]) {
+              byLvl[lvl] = {};
+            }
+            if (!byLvl[lvl][subj]) {
+              byLvl[lvl][subj] = [];
+            }
+            byLvl[lvl][subj].push({
+              relpath: f.relpath,
+              label: f.domain ? f.domain + " / " + f.theme : f.theme,
+              countLabel: String(f.count !== undefined ? f.count : 0),
+              cls: f.relpath === sel ? "bank-tree__file bank-tree__file--active" : "bank-tree__file",
+            });
+          });
+          return Object.keys(byLvl)
+            .sort()
+            .map(function (lvl) {
+              var subjects = Object.keys(byLvl[lvl])
+                .sort()
+                .map(function (subj) {
+                  return { key: lvl + "::" + subj, label: subj, files: byLvl[lvl][subj] };
+                });
+              return { key: lvl, label: lvl, subjects: subjects };
+            });
+        },
+        get noTreeGroups() {
+          return this.treeGroups.length === 0;
+        },
+        get selectedTreeFile() {
+          var rel = this.treeSelectedRelpath;
+          if (!rel) {
+            return null;
+          }
+          return (this.allFacets.files || []).find(function (f) {
+            return f.relpath === rel;
+          }) || null;
+        },
+        get hasSelectedTreeFile() {
+          return Boolean(this.selectedTreeFile);
+        },
+        get selectedTreeLabel() {
+          var f = this.selectedTreeFile;
+          return f ? "Thème sélectionné : " + f.relpath : "";
+        },
+        get selectedTreeDeleteDisabled() {
+          var f = this.selectedTreeFile;
+          return !f || Number(f.count || 0) > 0;
+        },
+        get hasResults() {
+          return this.results.length > 0;
+        },
+        get hasSelection() {
+          return this.selectedKeys.length > 0;
+        },
+        get selectionCountLabel() {
+          return this.selectedKeys.length + " sélectionnée(s)";
+        },
+        get selectAllLabel() {
+          if (!this.results.length) {
+            return "Tout sélectionner";
+          }
+          var self = this;
+          var allSel = this.results.every(function (r) {
+            return self.selectedKeys.indexOf(r.relpath + "#" + r.qid) !== -1;
+          });
+          return allSel ? "Tout effacer" : "Tout sélectionner";
+        },
+        get isDlgMove() {
+          return this.dialogKind === "move" || this.dialogKind === "bulk-move";
+        },
+        get isDlgBulkTag() {
+          return this.dialogKind === "bulk-tag";
+        },
+        get isDlgRenameTheme() {
+          return this.dialogKind === "rename-theme";
+        },
+        get isDlgMergeTheme() {
+          return this.dialogKind === "merge-theme";
+        },
+        get dlgIsNewFile() {
+          return this.dlgTargetRelpath === NEW_FILE;
+        },
+        get dlgSkillDisabled() {
+          return !this.dlgSetSkill;
+        },
+        get dlgLevelsDisabled() {
+          return !this.dlgSetLevels;
+        },
+        get dlgDiffDisabled() {
+          return !this.dlgSetDiff;
+        },
+        get dlgFileOptionRows() {
+          var cur = this.dlgTargetRelpath;
+          return (this.allFacets.files || []).map(function (f) {
+            return { relpath: f.relpath, selected: f.relpath === cur };
+          });
+        },
+        get dlgMergeTargetRows() {
+          var src = this.treeSelectedRelpath;
+          var cur = this.dlgMergeTarget;
+          return (this.allFacets.files || [])
+            .filter(function (f) {
+              return f.relpath !== src;
+            })
+            .map(function (f) {
+              return { relpath: f.relpath, selected: f.relpath === cur };
+            });
         },
         get hasEditor() {
           return this.editorOpen;

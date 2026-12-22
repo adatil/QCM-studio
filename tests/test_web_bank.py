@@ -826,3 +826,200 @@ def test_ai_endpoints_require_token(base: Path, tmp_path: Path) -> None:
     anon = TestClient(create_app(base_dir=base, session_token=TOKEN, allow_testserver=True, preview_dir=tmp_path / "p"))
     assert anon.post("/api/banque/ia/generer", json=AI_REQUEST).status_code == 403
     assert anon.post("/api/banque/ia/enregistrer", json={}).status_code == 403
+
+
+# --------------------------------------------------------------------------- cycle de vie, lots & thèmes
+
+
+def test_facets_include_file_question_counts(client: TestClient) -> None:
+    resp = client.get("/api/banque/facettes")
+    assert resp.status_code == 200
+    by_rel = {f["relpath"]: f for f in resp.json()["files"]}
+    assert by_rel["2nde/hg/hg-rome.tex"]["count"] == 3
+    assert by_rel["maths/automatismes/fractions.tex"]["count"] == 1
+
+
+def test_delete_question_updates_file_and_index(client: TestClient, base: Path) -> None:
+    resp = client.delete("/api/banque/question", params={"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-02"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["remaining"] == 2
+    content = (base / "banque" / "2nde" / "hg" / "hg-rome.tex").read_text(encoding="utf-8")
+    assert "hg-rome-02" not in content
+    assert "hg-rome-01" in content and "hg-rome-03" in content
+
+    q_res = client.get("/api/banque/questions", params={"theme": "hg-rome"})
+    assert [q["qid"] for q in q_res.json()["questions"]] == ["hg-rome-01", "hg-rome-03"]
+
+    missing = client.delete("/api/banque/question", params={"relpath": "2nde/hg/hg-rome.tex", "qid": "inconnu"})
+    assert missing.status_code == 400
+
+
+def test_duplicate_question_same_file_and_cross_folder_snippet(client: TestClient, base: Path) -> None:
+    r1 = client.post(
+        "/api/banque/question/dupliquer",
+        json={"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01"},
+    )
+    assert r1.status_code == 200, r1.text
+    assert r1.json()["qid"] == "hg-rome-01-copie"
+
+    r2 = client.post(
+        "/api/banque/question/dupliquer",
+        json={"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01"},
+    )
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["qid"] == "hg-rome-01-copie-2"
+
+    # Question avec snippet Python -> duplication vers un autre dossier
+    nsi_dir = base / "banque" / "1ere" / "nsi"
+    (nsi_dir / "snippets" / "exo_demo.py").write_text("x = 42\n", encoding="utf-8")
+    (nsi_dir / "nsi-algo.tex").write_text(
+        "\\element{nsi-algo}{\n"
+        "  \\begin{question}{nsi-algo-01}\n"
+        "    Que vaut $x$ ?\n"
+        "    \\codeSNT{exo_demo}\n"
+        "    \\reponsecourte{42}\n"
+        "  \\end{question}}\n",
+        encoding="utf-8",
+    )
+    r3 = client.post(
+        "/api/banque/question/dupliquer",
+        json={
+            "relpath": "1ere/nsi/nsi-algo.tex",
+            "qid": "nsi-algo-01",
+            "target_relpath": "2nde/hg/hg-rome.tex",
+        },
+    )
+    assert r3.status_code == 200, r3.text
+    assert r3.json()["relpath"] == "2nde/hg/hg-rome.tex"
+    assert (base / "banque" / "2nde" / "hg" / "snippets" / "exo_demo.py").is_file()
+    rome_txt = (base / "banque" / "2nde" / "hg" / "hg-rome.tex").read_text(encoding="utf-8")
+    assert r"\element{hg-rome}{" in rome_txt and "nsi-algo-01-copie" in rome_txt
+
+
+def test_move_question_preserves_qid_and_copies_assets(client: TestClient, base: Path) -> None:
+    # Même fichier refusé
+    same = client.post(
+        "/api/banque/question/deplacer",
+        json={"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01", "target_relpath": "2nde/hg/hg-rome.tex"},
+    )
+    assert same.status_code == 400
+
+    # Question avec snippet Python + image \snippetpath/...
+    nsi_dir = base / "banque" / "1ere" / "nsi"
+    (nsi_dir / "snippets" / "algo_mv.py").write_text("a = 1\n", encoding="utf-8")
+    (nsi_dir / "snippets" / "fig_mv.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    (nsi_dir / "nsi-mv.tex").write_text(
+        "\\element{nsi-mv}{\n"
+        "  \\begin{question}{nsi-mv-01}\n"
+        "    Observer \\includegraphics[width=0.5\\linewidth]{\\snippetpath/fig_mv.png}\n"
+        "    \\codeSNT{algo_mv}\n"
+        "    \\reponsecourte{1}\n"
+        "  \\end{question}}\n",
+        encoding="utf-8",
+    )
+
+    mv = client.post(
+        "/api/banque/question/deplacer",
+        json={
+            "relpath": "1ere/nsi/nsi-mv.tex",
+            "qid": "nsi-mv-01",
+            "new_file": {"level": "2nde", "subject": "hg", "theme": "hg-empire"},
+        },
+    )
+    assert mv.status_code == 200, mv.text
+    assert mv.json()["to_relpath"] == "2nde/hg/hg-empire.tex"
+    assert mv.json()["qid"] == "nsi-mv-01"
+    dst_dir = base / "banque" / "2nde" / "hg"
+    assert (dst_dir / "snippets" / "algo_mv.py").is_file()
+    assert (dst_dir / "snippets" / "fig_mv.png").read_bytes() == b"\x89PNG\r\n\x1a\nfake"
+    assert r"\element{hg-empire}{" in (dst_dir / "hg-empire.tex").read_text(encoding="utf-8")
+    assert "nsi-mv-01" not in (nsi_dir / "nsi-mv.tex").read_text(encoding="utf-8")
+
+
+def test_bulk_questions_tag_move_and_delete(client: TestClient, base: Path) -> None:
+    # Tag partiel : modifie skill et diff sans écraser les autres métadonnées
+    r_tag = client.post(
+        "/api/banque/questions/lot",
+        json={
+            "action": "tag",
+            "items": [
+                {"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01"},
+                {"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-02"},
+            ],
+            "set_skill": True,
+            "skill": "Repères chronologiques",
+            "set_diff": False,
+            "set_levels": False,
+        },
+    )
+    assert r_tag.status_code == 200, r_tag.text
+    q1 = client.get("/api/banque/question", params={"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01"}).json()
+    assert q1["meta"]["skill"] == "Repères chronologiques"
+    assert q1["meta"]["diff"] == 2  # préservé
+
+    # Move par lot vers un nouveau thème
+    r_move = client.post(
+        "/api/banque/questions/lot",
+        json={
+            "action": "move",
+            "items": [
+                {"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-01"},
+                {"relpath": "2nde/hg/hg-rome.tex", "qid": "hg-rome-02"},
+            ],
+            "new_file": {"level": "2nde", "subject": "hg", "theme": "hg-lot"},
+        },
+    )
+    assert r_move.status_code == 200, r_move.text
+    assert r_move.json()["count"] == 2
+    assert "hg-rome-01" in (base / "banque" / "2nde" / "hg" / "hg-lot.tex").read_text(encoding="utf-8")
+
+    # Delete par lot
+    r_del = client.post(
+        "/api/banque/questions/lot",
+        json={
+            "action": "delete",
+            "items": [
+                {"relpath": "2nde/hg/hg-lot.tex", "qid": "hg-rome-01"},
+                {"relpath": "2nde/hg/hg-lot.tex", "qid": "hg-rome-02"},
+            ],
+        },
+    )
+    assert r_del.status_code == 200, r_del.text
+    assert r_del.json()["count"] == 2
+
+
+def test_rename_merge_and_delete_theme(client: TestClient, base: Path) -> None:
+    # Créer un thème vide ou avec questions puis renommer
+    r_ren = client.post(
+        "/api/banque/theme/renommer",
+        json={"relpath": "2nde/hg/hg-rome.tex", "new_theme": "hg-republique"},
+    )
+    assert r_ren.status_code == 200, r_ren.text
+    assert r_ren.json()["new_relpath"] == "2nde/hg/hg-republique.tex"
+    assert not (base / "banque" / "2nde" / "hg" / "hg-rome.tex").exists()
+    assert r"\element{hg-republique}{" in (base / "banque" / "2nde" / "hg" / "hg-republique.tex").read_text(
+        encoding="utf-8"
+    )
+
+    # Refuser suppression d'un thème non vide
+    r_del_nonempty = client.delete("/api/banque/theme", params={"relpath": "2nde/hg/hg-republique.tex"})
+    assert r_del_nonempty.status_code == 400
+
+    # Fusionner vers un second thème sans supprimer la source -> vide la source
+    (base / "banque" / "2nde" / "hg" / "hg-cible.tex").write_text("% Banque — Cible\n", encoding="utf-8")
+    r_merge = client.post(
+        "/api/banque/theme/fusionner",
+        json={
+            "source_relpath": "2nde/hg/hg-republique.tex",
+            "target_relpath": "2nde/hg/hg-cible.tex",
+            "delete_source": False,
+        },
+    )
+    assert r_merge.status_code == 200, r_merge.text
+    assert r_merge.json()["moved"] == 3
+    assert "hg-rome-01" in (base / "banque" / "2nde" / "hg" / "hg-cible.tex").read_text(encoding="utf-8")
+
+    # Maintenant la source est vide -> suppression réussit
+    r_del_empty = client.delete("/api/banque/theme", params={"relpath": "2nde/hg/hg-republique.tex"})
+    assert r_del_empty.status_code == 200, r_del_empty.text
+    assert not (base / "banque" / "2nde" / "hg" / "hg-republique.tex").exists()

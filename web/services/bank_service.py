@@ -69,17 +69,24 @@ from web.services import conception_service as conception_svc
 __all__ = [
     "BankError",
     "analyse_latex",
+    "bulk_questions_action",
     "commit_import",
     "convert_question",
     "csv_template_bytes",
+    "delete_question",
+    "delete_theme",
+    "duplicate_question",
     "export_csv",
     "export_theme_zip",
     "facets",
     "get_question",
     "import_theme_zip",
     "list_subjects",
+    "merge_themes",
+    "move_question",
     "preview_import",
     "remove_subject",
+    "rename_theme",
     "save_question",
     "save_shared_document",
     "save_subject",
@@ -103,6 +110,7 @@ _META_TAG_LINE_RE = re.compile(
     r"^[ \t]*(?<!\\)%[ \t]*(?:skill|comp[eé]tence|tag|niveaux|diff|difficult[eé]|difficulty)[ \t]*:[^\n]*\n?",
     re.IGNORECASE | re.MULTILINE,
 )
+_SNIPPET_IMAGE_RE = re.compile(r"\\snippetpath/([A-Za-z0-9][A-Za-z0-9._-]{0,119})")
 
 
 class BankError(ValueError):
@@ -1507,3 +1515,515 @@ def sync_bank_webdav(
     db = _index(base_dir)
     stats = db.bank_stats() if db is not None else {}
     return {**report, "stats": stats}
+
+
+# --------------------------------------------------------------------------- cycle de vie & thèmes (éditeur)
+
+
+def _rewrite_element_theme(block: str, old_theme: str, new_theme: str) -> str:
+    try:
+        clean_new = validate_theme(new_theme)
+    except QuestionModelError as exc:
+        raise BankError(f"Thème invalide : {exc}") from exc
+    if clean_new == old_theme:
+        return block
+    pattern = re.compile(rf"^(\s*\\element\s*\{{){re.escape(old_theme)}(\}})")
+    updated, count = pattern.subn(rf"\g<1>{clean_new}\g<2>", block, count=1)
+    if count != 1:
+        raise BankError(f"En-tête \\element{{{old_theme}}} introuvable dans le bloc.")
+    return updated
+
+
+def _rewrite_block_qid(block: str, old_qid: str, new_qid: str) -> str:
+    pattern = re.compile(rf"(\\begin\{{question(?:mult)?\}}\{{){re.escape(old_qid)}(\}})")
+    updated, count = pattern.subn(rf"\g<1>{new_qid}\g<2>", block, count=1)
+    if count != 1:
+        raise BankError(f"Identifiant {old_qid} introuvable dans le bloc.")
+    return updated
+
+
+def _extract_theme_spans(content: str, theme: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for match in re.finditer(rf"\\element\s*\{{{re.escape(theme)}\}}", content):
+        block, end = extract_balanced_block(content, match.end())
+        if block is not None and end > match.start():
+            spans.append((match.start(), end))
+    return spans
+
+
+def _remove_spans(content: str, spans: list[tuple[int, int]]) -> str:
+    updated = content
+    for start, end in sorted(spans, reverse=True):
+        before = updated[:start].rstrip(" \t")
+        after = updated[end:].lstrip(" \t")
+        if before.endswith("\n\n") and after.startswith("\n"):
+            after = after.lstrip("\n")
+        elif before.endswith("\n") and after.startswith("\n\n"):
+            before = before.rstrip("\n")
+        updated = before + after
+    updated = re.sub(r"\n{3,}", "\n\n", updated).strip()
+    return f"{updated}\n" if updated else ""
+
+
+def _append_blocks(content: str, theme: str, blocks: list[str]) -> str:
+    joined = "\n\n".join(b.strip() for b in blocks if b.strip())
+    if not joined:
+        return content
+    if content.strip():
+        return f"{content.rstrip()}\n\n{joined}\n"
+    title = theme.replace("-", " ").strip().capitalize()
+    return f"% Banque de questions — {title}\n\n{joined}\n"
+
+
+def _collect_cross_folder_assets(
+    blocks: list[str], src_path: Path, dst_path: Path
+) -> tuple[dict[str, str], dict[str, bytes]]:
+    src_snip = _snippets_dir(src_path)
+    dst_snip = _snippets_dir(dst_path)
+    if src_snip.resolve() == dst_snip.resolve():
+        return {}, {}
+    py_snippets: dict[str, str] = {}
+    bin_assets: dict[str, bytes] = {}
+    for block in blocks:
+        for name in referenced_snippets(block):
+            code = _read_snippet(src_snip, name)
+            if code is None:
+                raise BankError(f"Bloc de code introuvable pour copie : snippets/{name}.py.")
+            existing = _read_snippet(dst_snip, name)
+            if existing is not None and existing != code:
+                raise BankError(
+                    f"Conflit de fichier : snippets/{name}.py existe déjà dans le dossier cible avec un autre contenu."
+                )
+            py_snippets[name] = code
+        for m in _SNIPPET_IMAGE_RE.finditer(block):
+            fname = m.group(1)
+            if ".." in fname or "/" in fname or "\\" in fname:
+                raise BankError(f"Nom de ressource invalide : {fname}")
+            src_file = src_snip / fname
+            try:
+                if not src_file.is_file() or not src_file.resolve().is_relative_to(src_snip.resolve()):
+                    raise BankError(f"Image introuvable pour copie : snippets/{fname}.")
+            except OSError as exc:
+                raise BankError(f"Image introuvable pour copie : snippets/{fname}.") from exc
+            raw = src_file.read_bytes()
+            dst_file = dst_snip / fname
+            if dst_file.exists():
+                try:
+                    if dst_file.read_bytes() != raw:
+                        raise BankError(
+                            f"Conflit de fichier : snippets/{fname} existe déjà dans le dossier cible."
+                        )
+                except OSError as exc:
+                    raise BankError(f"Impossible de vérifier snippets/{fname} dans la destination.") from exc
+            bin_assets[fname] = raw
+    return py_snippets, bin_assets
+
+
+def _write_assets(dst_path: Path, py_snippets: dict[str, str], bin_assets: dict[str, bytes]) -> None:
+    if not py_snippets and not bin_assets:
+        return
+    snip_dir = _snippets_dir(dst_path)
+    snip_dir.mkdir(parents=True, exist_ok=True)
+    for name, code in py_snippets.items():
+        _atomic_write(snip_dir / f"{name}.py", code)
+    for fname, raw in bin_assets.items():
+        target = snip_dir / fname
+        tmp = snip_dir / f".{fname}.{uuid.uuid4().hex[:8]}.tmp"
+        try:
+            tmp.write_bytes(raw)
+            os.replace(tmp, target)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _lint_delta(
+    new_content: str,
+    old_content: str,
+    bank: Path,
+    relpath: str,
+    snippets: dict[str, str] | None = None,
+) -> list[str]:
+    if not _QHEAD_RE.search(new_content):
+        return []
+    errors, warnings = _lint(new_content, bank, relpath, snippets or None)
+    if errors:
+        old_errors = set(_lint(old_content, bank, relpath)[0]) if _QHEAD_RE.search(old_content) else set()
+        fresh = [e for e in errors if e not in old_errors]
+        if fresh:
+            raise BankError("Validation refusée par le linter.", fresh)
+    return warnings
+
+
+def _generate_copy_qid(base_qid: str, used_ids: set[str]) -> str:
+    clean = re.sub(r"[^A-Za-z0-9-]+", "-", str(base_qid or "").replace("_", "-")).strip("-") or "question"
+    clean = re.sub(r"-copie(?:-\d+)?$", "", clean) or "question"
+    if clean.lower() == "dyn" or clean.lower().startswith("dyn-"):
+        clean = f"q-{clean}"
+    n = 1
+    while True:
+        suffix = "-copie" if n == 1 else f"-copie-{n}"
+        head = clean[: max(1, 120 - len(suffix))].rstrip("-") or "q"
+        cand = validate_id(f"{head}{suffix}")
+        if cand not in used_ids:
+            return cand
+        n += 1
+
+
+def _resolve_dest_target(
+    bank: Path, target_relpath: str | None, new_file: dict[str, Any] | None
+) -> tuple[str, Path, dict[str, str]]:
+    if target_relpath:
+        path, cls = _resolve_relpath(bank, target_relpath, must_exist=True)
+        return target_relpath, path, cls
+    if new_file:
+        return _new_file_target(bank, new_file)
+    raise BankError("Choisissez un thème de destination.")
+
+
+def delete_question(base_dir: Path, relpath: str, qid: str) -> dict[str, Any]:
+    """Supprime une question d'un fichier de la banque et rafraîchit ``studio.db``."""
+    bank = _bank(base_dir)
+    path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+    if not isinstance(qid, str) or not conception_svc._QID_RE.fullmatch(qid):
+        raise BankError("Identifiant de question invalide.")
+    content = path.read_text(encoding="utf-8")
+    span = _locate_block(content, cls["theme"], qid)
+    new_content = _remove_spans(content, [span])
+    _lint_delta(new_content, content, bank, relpath)
+    _atomic_write(path, new_content)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "relpath": relpath,
+        "qid": qid,
+        "remaining": len(_QHEAD_RE.findall(new_content)),
+    }
+
+
+def duplicate_question(
+    base_dir: Path,
+    relpath: str,
+    qid: str,
+    *,
+    target_relpath: str | None = None,
+    new_qid: str | None = None,
+) -> dict[str, Any]:
+    """Duplique une question (dans le même fichier ou vers un autre thème) avec un nouvel identifiant."""
+    bank = _bank(base_dir)
+    src_path, src_cls = _resolve_relpath(bank, relpath, must_exist=True)
+    if not isinstance(qid, str) or not conception_svc._QID_RE.fullmatch(qid):
+        raise BankError("Identifiant de question invalide.")
+    src_content = src_path.read_text(encoding="utf-8")
+    start, end = _locate_block(src_content, src_cls["theme"], qid)
+    block = src_content[start:end]
+
+    dst_rel = target_relpath or relpath
+    dst_path, dst_cls = _resolve_relpath(bank, dst_rel, must_exist=True)
+    used_ids = set(_bank_question_ids(bank))
+    if new_qid and new_qid.strip():
+        try:
+            final_qid = validate_id(new_qid.strip())
+        except QuestionModelError as exc:
+            raise BankError(str(exc)) from exc
+        if final_qid in used_ids:
+            raise BankError(f"Identifiant déjà utilisé dans la banque : {final_qid}.")
+    else:
+        final_qid = _generate_copy_qid(qid, used_ids)
+
+    dup_block = _rewrite_block_qid(block, qid, final_qid)
+    dup_block = _rewrite_element_theme(dup_block, src_cls["theme"], dst_cls["theme"])
+    py_snips, bin_assets = _collect_cross_folder_assets([dup_block], src_path, dst_path)
+
+    if dst_rel == relpath:
+        new_content = f"{src_content[:end]}\n\n{dup_block}{src_content[end:]}"
+        old_content = src_content
+    else:
+        old_content = dst_path.read_text(encoding="utf-8") if dst_path.is_file() else ""
+        new_content = _append_blocks(old_content, dst_cls["theme"], [dup_block])
+
+    _lint_delta(new_content, old_content, bank, dst_rel, py_snips)
+    _write_assets(dst_path, py_snips, bin_assets)
+    _atomic_write(dst_path, new_content)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "relpath": dst_rel,
+        "qid": final_qid,
+        "theme": dst_cls["theme"],
+    }
+
+
+def move_question(
+    base_dir: Path,
+    relpath: str,
+    qid: str,
+    *,
+    target_relpath: str | None = None,
+    new_file: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Déplace une question vers un autre fichier/thème en conservant son identifiant."""
+    bank = _bank(base_dir)
+    src_path, src_cls = _resolve_relpath(bank, relpath, must_exist=True)
+    if not isinstance(qid, str) or not conception_svc._QID_RE.fullmatch(qid):
+        raise BankError("Identifiant de question invalide.")
+    dst_rel, dst_path, dst_cls = _resolve_dest_target(bank, target_relpath, new_file)
+    if dst_rel == relpath:
+        raise BankError("La question est déjà dans ce thème.")
+
+    src_content = src_path.read_text(encoding="utf-8")
+    span = _locate_block(src_content, src_cls["theme"], qid)
+    block = _rewrite_element_theme(src_content[span[0] : span[1]], src_cls["theme"], dst_cls["theme"])
+    py_snips, bin_assets = _collect_cross_folder_assets([block], src_path, dst_path)
+
+    dst_old = dst_path.read_text(encoding="utf-8") if dst_path.is_file() else ""
+    dst_new = _append_blocks(dst_old, dst_cls["theme"], [block])
+    src_new = _remove_spans(src_content, [span])
+
+    _lint_delta(dst_new, dst_old, bank, dst_rel, py_snips)
+    _lint_delta(src_new, src_content, bank, relpath)
+
+    _write_assets(dst_path, py_snips, bin_assets)
+    _atomic_write(dst_path, dst_new)
+    _atomic_write(src_path, src_new)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "from_relpath": relpath,
+        "to_relpath": dst_rel,
+        "qid": qid,
+        "theme": dst_cls["theme"],
+    }
+
+
+def bulk_questions_action(
+    base_dir: Path,
+    *,
+    action: str,
+    items: list[dict[str, str]],
+    target_relpath: str | None = None,
+    new_file: dict[str, Any] | None = None,
+    set_skill: bool = False,
+    skill: str = "",
+    set_levels: bool = False,
+    levels: list[str] | None = None,
+    set_diff: bool = False,
+    diff: int | None = None,
+) -> dict[str, Any]:
+    """Applique une action par lot (``delete``, ``tag`` ou ``move``) sur une sélection de questions."""
+    if action not in ("delete", "tag", "move"):
+        raise BankError("Action par lot invalide (delete, tag ou move).")
+    if not isinstance(items, list) or not 1 <= len(items) <= 200:
+        raise BankError("Sélectionnez entre 1 et 200 questions.")
+
+    seen_keys: set[tuple[str, str]] = set()
+    clean_items: list[tuple[str, str]] = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            raise BankError("Élément de sélection invalide.")
+        rel = str(raw.get("relpath") or "")
+        qid = str(raw.get("qid") or "")
+        if not conception_svc._QID_RE.fullmatch(qid):
+            raise BankError(f"Identifiant invalide : {qid}")
+        key = (rel, qid)
+        if key not in seen_keys:
+            seen_keys.add(key)
+            clean_items.append(key)
+
+    bank = _bank(base_dir)
+    by_file: dict[str, list[str]] = {}
+    for rel, qid in clean_items:
+        by_file.setdefault(rel, []).append(qid)
+
+    if action == "delete":
+        pending_writes: list[tuple[Path, str]] = []
+        for rel, qids in by_file.items():
+            path, cls = _resolve_relpath(bank, rel, must_exist=True)
+            content = path.read_text(encoding="utf-8")
+            spans = [_locate_block(content, cls["theme"], qid) for qid in qids]
+            new_content = _remove_spans(content, spans)
+            _lint_delta(new_content, content, bank, rel)
+            pending_writes.append((path, new_content))
+        for path, new_content in pending_writes:
+            _atomic_write(path, new_content)
+        _index(base_dir)
+        return {"ok": True, "action": "delete", "count": len(clean_items), "skipped": [], "target_relpath": ""}
+
+    if action == "tag":
+        if not (set_skill or set_levels or set_diff):
+            raise BankError("Cochez au moins une métadonnée à modifier (compétence, niveaux ou difficulté).")
+        new_skill, new_levels, new_diff = _clean_meta(
+            skill if set_skill else "",
+            levels if set_levels else [],
+            diff if set_diff else None,
+        )
+        pending_writes = []
+        for rel, qids in by_file.items():
+            path, cls = _resolve_relpath(bank, rel, must_exist=True)
+            content = path.read_text(encoding="utf-8")
+            updated = content
+            # Remplacement de la fin vers le début pour préserver les indices.
+            spans_qids = sorted(
+                ((_locate_block(content, cls["theme"], qid), qid) for qid in qids),
+                key=lambda pair: pair[0][0],
+                reverse=True,
+            )
+            for (start, end), _qid in spans_qids:
+                blk = content[start:end]
+                cur = _block_meta(blk)
+                merged_skill = new_skill if set_skill else cur["skill"]
+                merged_levels = new_levels if set_levels else cur["levels"]
+                merged_diff = new_diff if set_diff else cur["diff"]
+                updated_blk = _apply_meta_tags(blk, merged_skill, merged_levels, merged_diff)
+                updated = updated[:start] + updated_blk + updated[end:]
+            _lint_delta(updated, content, bank, rel)
+            pending_writes.append((path, updated))
+        for path, new_content in pending_writes:
+            _atomic_write(path, new_content)
+        _index(base_dir)
+        return {"ok": True, "action": "tag", "count": len(clean_items), "skipped": [], "target_relpath": ""}
+
+    # action == "move"
+    dst_rel, dst_path, dst_cls = _resolve_dest_target(bank, target_relpath, new_file)
+    moved_blocks: list[str] = []
+    skipped: list[str] = []
+    src_updates: list[tuple[Path, str]] = []
+    all_py_snips: dict[str, str] = {}
+    all_bin_assets: dict[str, bytes] = {}
+
+    for rel, qids in by_file.items():
+        if rel == dst_rel:
+            skipped.extend(qids)
+            continue
+        src_path, src_cls = _resolve_relpath(bank, rel, must_exist=True)
+        src_content = src_path.read_text(encoding="utf-8")
+        spans: list[tuple[int, int]] = []
+        file_blocks: list[str] = []
+        for qid in qids:
+            span = _locate_block(src_content, src_cls["theme"], qid)
+            spans.append(span)
+            blk = _rewrite_element_theme(src_content[span[0] : span[1]], src_cls["theme"], dst_cls["theme"])
+            file_blocks.append(blk)
+        py_snips, bin_assets = _collect_cross_folder_assets(file_blocks, src_path, dst_path)
+        for k, v in py_snips.items():
+            if k in all_py_snips and all_py_snips[k] != v:
+                raise BankError(f"Conflit de fichier : snippets/{k}.py diffère entre les sources.")
+            all_py_snips[k] = v
+        for k, v in bin_assets.items():
+            if k in all_bin_assets and all_bin_assets[k] != v:
+                raise BankError(f"Conflit de fichier : snippets/{k} diffère entre les sources.")
+            all_bin_assets[k] = v
+        src_new = _remove_spans(src_content, spans)
+        _lint_delta(src_new, src_content, bank, rel)
+        src_updates.append((src_path, src_new))
+        moved_blocks.extend(file_blocks)
+
+    if not moved_blocks:
+        raise BankError("Toutes les questions sélectionnées sont déjà dans le thème cible.")
+
+    dst_old = dst_path.read_text(encoding="utf-8") if dst_path.is_file() else ""
+    dst_new = _append_blocks(dst_old, dst_cls["theme"], moved_blocks)
+    _lint_delta(dst_new, dst_old, bank, dst_rel, all_py_snips)
+
+    _write_assets(dst_path, all_py_snips, all_bin_assets)
+    _atomic_write(dst_path, dst_new)
+    for src_path, src_new in src_updates:
+        _atomic_write(src_path, src_new)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "action": "move",
+        "count": len(moved_blocks),
+        "skipped": skipped,
+        "target_relpath": dst_rel,
+    }
+
+
+def rename_theme(base_dir: Path, relpath: str, new_theme: str) -> dict[str, Any]:
+    """Renomme un fichier thème et met à jour ses en-têtes ``\\element{...}``."""
+    bank = _bank(base_dir)
+    path, cls = _resolve_relpath(bank, relpath, must_exist=True)
+    try:
+        clean_theme = validate_theme(str(new_theme or ""))
+    except QuestionModelError as exc:
+        raise BankError(f"Nom de thème invalide : {exc}") from exc
+    if clean_theme == cls["theme"]:
+        raise BankError("Le nouveau nom de thème est identique à l'actuel.")
+
+    new_rel = (path.parent / f"{clean_theme}.tex").relative_to(bank).as_posix()
+    new_path, _new_cls = _resolve_relpath(bank, new_rel, must_exist=False)
+    if new_path.exists():
+        raise BankError(f"Le fichier {new_rel} existe déjà (utilisez « Fusionner »).")
+
+    content = path.read_text(encoding="utf-8")
+    spans = _extract_theme_spans(content, cls["theme"])
+    updated = content
+    for start, end in sorted(spans, reverse=True):
+        blk = _rewrite_element_theme(content[start:end], cls["theme"], clean_theme)
+        updated = updated[:start] + blk + updated[end:]
+
+    _lint_delta(updated, content, bank, new_rel)
+    _atomic_write(new_path, updated)
+    path.unlink()
+    _index(base_dir)
+    return {"ok": True, "old_relpath": relpath, "new_relpath": new_rel, "theme": clean_theme}
+
+
+def merge_themes(
+    base_dir: Path,
+    source_relpath: str,
+    target_relpath: str,
+    *,
+    delete_source: bool = True,
+) -> dict[str, Any]:
+    """Fusionne toutes les questions d'un thème source vers un thème cible."""
+    bank = _bank(base_dir)
+    src_path, src_cls = _resolve_relpath(bank, source_relpath, must_exist=True)
+    dst_path, dst_cls = _resolve_relpath(bank, target_relpath, must_exist=True)
+    if source_relpath == target_relpath:
+        raise BankError("Choisissez deux thèmes différents pour la fusion.")
+
+    src_content = src_path.read_text(encoding="utf-8")
+    spans = _extract_theme_spans(src_content, src_cls["theme"])
+    if not spans:
+        raise BankError("Le thème source ne contient aucune question à fusionner.")
+
+    blocks = [
+        _rewrite_element_theme(src_content[start:end], src_cls["theme"], dst_cls["theme"])
+        for start, end in spans
+    ]
+    py_snips, bin_assets = _collect_cross_folder_assets(blocks, src_path, dst_path)
+
+    dst_old = dst_path.read_text(encoding="utf-8")
+    dst_new = _append_blocks(dst_old, dst_cls["theme"], blocks)
+    _lint_delta(dst_new, dst_old, bank, target_relpath, py_snips)
+
+    src_new = "" if delete_source else _remove_spans(src_content, spans)
+    if not delete_source:
+        _lint_delta(src_new, src_content, bank, source_relpath)
+
+    _write_assets(dst_path, py_snips, bin_assets)
+    _atomic_write(dst_path, dst_new)
+    if delete_source:
+        src_path.unlink()
+    else:
+        _atomic_write(src_path, src_new)
+    _index(base_dir)
+    return {
+        "ok": True,
+        "source_relpath": source_relpath,
+        "target_relpath": target_relpath,
+        "moved": len(blocks),
+        "deleted_source": delete_source,
+    }
+
+
+def delete_theme(base_dir: Path, relpath: str) -> dict[str, Any]:
+    """Supprime un fichier thème uniquement s'il ne contient plus aucune question."""
+    bank = _bank(base_dir)
+    path, _cls = _resolve_relpath(bank, relpath, must_exist=True)
+    content = path.read_text(encoding="utf-8")
+    if _QHEAD_RE.search(content):
+        raise BankError("Impossible de supprimer un thème qui contient encore des questions.")
+    path.unlink()
+    _index(base_dir)
+    return {"ok": True, "deleted_relpath": relpath}

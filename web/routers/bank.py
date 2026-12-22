@@ -185,6 +185,61 @@ class MathaleaSaveRequest(BaseModel):
     latex: str = Field(min_length=1, max_length=svc.LATEX_MAX)
 
 
+class DuplicateQuestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    qid: str = Field(min_length=1, max_length=120)
+    target_relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    new_qid: str | None = Field(default=None, max_length=120)
+
+
+class MoveQuestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    qid: str = Field(min_length=1, max_length=120)
+    target_relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    new_file: NewFileInput | None = None
+
+
+class BulkItemInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    qid: str = Field(min_length=1, max_length=120)
+
+
+class BulkQuestionsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["delete", "tag", "move"]
+    items: list[BulkItemInput] = Field(min_length=1, max_length=200)
+    target_relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    new_file: NewFileInput | None = None
+    set_skill: bool = False
+    skill: str = Field(default="", max_length=120)
+    set_levels: bool = False
+    levels: list[str] = Field(default_factory=list, max_length=12)
+    set_diff: bool = False
+    diff: int | None = Field(default=None, ge=1, le=5)
+
+
+class RenameThemeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    new_theme: str = Field(min_length=1, max_length=100)
+
+
+class MergeThemeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    target_relpath: str = Field(min_length=1, max_length=svc.RELPATH_MAX)
+    delete_source: bool = True
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -302,6 +357,88 @@ async def api_save_question(request: Request, payload: SaveRequest) -> JSONRespo
         meta=payload.meta.model_dump() if payload.meta else None,
         snippets=payload.snippets,
     )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.delete("/api/banque/question")
+async def api_delete_question(request: Request, relpath: str, qid: str) -> JSONResponse:
+    """Supprime une question d'un fichier de la banque."""
+    data = await _call(svc.delete_question, _base_dir(request), relpath, qid)
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/question/dupliquer")
+async def api_duplicate_question(request: Request, payload: DuplicateQuestionRequest) -> JSONResponse:
+    """Duplique une question avec un nouvel identifiant."""
+    data = await _call(
+        svc.duplicate_question,
+        _base_dir(request),
+        payload.relpath,
+        payload.qid,
+        target_relpath=payload.target_relpath or None,
+        new_qid=payload.new_qid or None,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/question/deplacer")
+async def api_move_question(request: Request, payload: MoveQuestionRequest) -> JSONResponse:
+    """Déplace une question vers un autre thème (existant ou nouveau)."""
+    data = await _call(
+        svc.move_question,
+        _base_dir(request),
+        payload.relpath,
+        payload.qid,
+        target_relpath=payload.target_relpath or None,
+        new_file=payload.new_file.model_dump() if payload.new_file else None,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/questions/lot")
+async def api_bulk_questions(request: Request, payload: BulkQuestionsRequest) -> JSONResponse:
+    """Applique une action par lot (tag, move, delete) sur les questions sélectionnées."""
+    data = await _call(
+        svc.bulk_questions_action,
+        _base_dir(request),
+        action=payload.action,
+        items=[it.model_dump() for it in payload.items],
+        target_relpath=payload.target_relpath or None,
+        new_file=payload.new_file.model_dump() if payload.new_file else None,
+        set_skill=payload.set_skill,
+        skill=payload.skill,
+        set_levels=payload.set_levels,
+        levels=payload.levels,
+        set_diff=payload.set_diff,
+        diff=payload.diff,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/theme/renommer")
+async def api_rename_theme(request: Request, payload: RenameThemeRequest) -> JSONResponse:
+    """Renomme un fichier thème et ses blocs ``\\element``."""
+    data = await _call(svc.rename_theme, _base_dir(request), payload.relpath, payload.new_theme)
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/theme/fusionner")
+async def api_merge_themes(request: Request, payload: MergeThemeRequest) -> JSONResponse:
+    """Fusionne un thème source vers un thème cible."""
+    data = await _call(
+        svc.merge_themes,
+        _base_dir(request),
+        payload.source_relpath,
+        payload.target_relpath,
+        delete_source=payload.delete_source,
+    )
+    return JSONResponse(data, headers=NO_STORE)
+
+
+@router.delete("/api/banque/theme")
+async def api_delete_theme(request: Request, relpath: str) -> JSONResponse:
+    """Supprime un fichier thème vide."""
+    data = await _call(svc.delete_theme, _base_dir(request), relpath)
     return JSONResponse(data, headers=NO_STORE)
 
 
