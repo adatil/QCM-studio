@@ -570,6 +570,7 @@
 
 .conception__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -2510,7 +2511,7 @@ th[aria-sort="descending"] .th-sort {
 /* ------------------------------------------------------------------ Gestionnaire de banque (/banque) */
 .bank-page {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(270px, 330px) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -2689,7 +2690,7 @@ th[aria-sort="descending"] .th-sort {
 
 /* Énoncé : police à chasse fixe pour que l'indentation des blocs ```python reste lisible. */
 .bank-stem {
-  min-height: 7rem;
+  min-height: 5.5rem;
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-sm, 0.875rem);
   tab-size: 4;
@@ -3007,4 +3008,57 @@ dialog.bank-dialog::backdrop {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.bank-editor__sub {
+  margin: 0;
+  font-size: var(--fs-xs, 0.75rem);
+  overflow-wrap: anywhere;
+}
+
+.bank-meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(110px, 0.7fr);
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.bank-meta-row .input {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .bank-meta-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bank-editor-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.bank-editor-split__form,
+.bank-editor-split__preview {
+  min-width: 0;
+}
+
+.bank-editor-split__preview {
+  position: sticky;
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (max-width: 1180px) {
+  .bank-editor-split {
+    grid-template-columns: 1fr;
+  }
+  .bank-editor-split__preview {
+    position: static;
+  }
 }

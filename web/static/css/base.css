@@ -123,7 +123,7 @@ table {
 
 .app-shell {
   display: grid;
-  grid-template-columns: var(--rail-width) 1fr;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
   grid-template-rows: var(--topbar-height) 1fr;
   grid-template-areas:
     "rail topbar"
@@ -222,6 +222,7 @@ table {
 .content {
   grid-area: content;
   width: 100%;
+  min-width: 0;
   max-width: var(--content-max);
   padding: var(--space-5) var(--space-5) var(--space-7);
 }
@@ -244,6 +245,7 @@ table {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+  min-width: 0;
 }
 
 .cluster {
