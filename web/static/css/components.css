@@ -2869,3 +2869,142 @@ dialog.bank-dialog::backdrop {
 .bank-dialog__actions {
   justify-content: flex-end;
 }
+
+.bank-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.bank-dirty-badge {
+  background: var(--partial-soft, rgba(245, 158, 11, 0.14));
+  color: var(--partial, #b45309);
+}
+
+.bank-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-soft, rgba(148, 163, 184, 0.08));
+}
+
+.bank-toolbar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bank-toolbar__sep {
+  display: inline-block;
+  width: 0;
+  height: 1.25rem;
+  border-inline-start: 1px solid var(--ink-line);
+  margin: 0 4px;
+}
+
+.bank-toolbar__btn {
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .bank-toolbar__btn:hover {
+    border-color: var(--ink-line);
+    background: var(--bg-card, #fff);
+  }
+}
+
+.bank-toolbar__btn:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+
+.bank-choice__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bank-live {
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  padding: var(--space-3);
+  background: var(--surface-soft, rgba(148, 163, 184, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bank-live__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.bank-live__stem p {
+  margin: 0 0 var(--space-1, 4px);
+}
+
+.bank-live__stem p:last-child {
+  margin-bottom: 0;
+}
+
+.bank-live__code {
+  margin: var(--space-1, 4px) 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-code, rgba(15, 23, 42, 0.06));
+  overflow-x: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-live__choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.bank-live__choice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--ink-line);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-live__choice--ok {
+  border-color: var(--ok, #16a34a);
+  background: var(--ok-soft, rgba(22, 163, 74, 0.1));
+  font-weight: 600;
+}
+
+.bank-live__mark {
+  flex: none;
+}
+
+.bank-live__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

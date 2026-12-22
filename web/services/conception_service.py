@@ -49,6 +49,7 @@ __all__ = [
     "list_generated_evaluations",
     "read_detailed_solution",
     "recompile_detailed_solution_job",
+    "compile_draft_loupe",
     "compile_preview_pdf",
     "compile_question_loupe",
     "find_cached_loupe",
@@ -969,6 +970,119 @@ def compile_question_loupe(
         is_solution=is_solution,
     )
     return {**result, "question_id": question_id, "theme": theme}
+
+
+def compile_draft_loupe(
+    reporter: Any,
+    base_dir: Path,
+    preview_dir: Path,
+    latex: str,
+    *,
+    theme: str = "apercu",
+    level: str = "2nde",
+    subject: str = "maths",
+    answer_format: str = "qcm",
+    snippets: dict[str, str] | None = None,
+    relpath: str | None = None,
+) -> dict[str, Any]:
+    """Compile un aperçu PDF/WebP d'un brouillon de question avant enregistrement."""
+    from core.latex_engine import extract_balanced_block
+    from core.paths import bank_root
+
+    clean_theme = re.sub(r"[^A-Za-z0-9-]+", "-", str(theme or "apercu")).strip("-") or "apercu"
+    clean_level = str(level or "2nde").strip() or "2nde"
+    clean_subject = str(subject or "maths").strip() or "maths"
+
+    block, qid = _validate_element_block(latex, clean_theme)
+    m_el = re.match(r"\s*\\element\s*\{[^{}]*\}", block)
+    body: str | None = None
+    if m_el:
+        body, _ = extract_balanced_block(block, m_el.end())
+    if body is None:
+        raise ConceptionError("Corps du bloc \\element introuvable.")
+
+    fmt = "short" if (r"\reponsecourte" in body and r"\begin{choices" not in body) else _normalize_format(answer_format)
+    base = Path(base_dir).resolve()
+    tex, mode = _build_document(
+        base,
+        clean_level,
+        clean_subject,
+        {clean_theme: [(qid, body)]},
+        fmt,
+        LOUPE_COLUMNS,
+        False,
+        False,
+        {qid: clean_level},
+    )
+    pending_snips = dict(snippets or {})
+    rev = hashlib.sha256((tex + json.dumps(pending_snips, sort_keys=True)).encode("utf-8")).hexdigest()[:24]
+    cached = read_preview_meta(preview_dir, rev)
+    if cached and cached.get("ok"):
+        reporter.update(100, "Aperçu déjà disponible")
+        return {**cached, "question_id": qid, "theme": clean_theme}
+
+    rev_dir = Path(preview_dir) / rev
+    rev_dir.mkdir(parents=True, exist_ok=True)
+    build_dir = rev_dir / f"draft-{uuid.uuid4().hex[:8]}"
+    build_dir.mkdir()
+    try:
+        _link_project_dirs(base, build_dir)
+        if relpath or pending_snips:
+            draft_snips = build_dir / "draft_snippets"
+            draft_snips.mkdir(exist_ok=True)
+            if relpath:
+                bank_dir = bank_root(base).resolve()
+                src_snips = (bank_dir / relpath).resolve().parent / SNIPPETS_DIRNAME
+                if src_snips.is_dir() and src_snips.is_relative_to(bank_dir):
+                    for existing in src_snips.iterdir():
+                        if existing.is_file():
+                            (draft_snips / existing.name).symlink_to(existing.resolve())
+            for name, code in pending_snips.items():
+                (draft_snips / f"{name}.py").unlink(missing_ok=True)
+                (draft_snips / f"{name}.py").write_text(code, encoding="utf-8")
+            snip_posix = draft_snips.as_posix()
+            tex = re.sub(r"\\(renewcommand|providecommand)\{\\snippetpath\}\{[^{}]*\}", rf"\\\1{{\\snippetpath}}{{{snip_posix}}}", tex)
+
+        (build_dir / PREVIEW_TEX).write_text(tex, encoding="utf-8")
+        if reporter.cancelled():
+            return _cancelled_result(rev, mode)
+
+        reporter.update(20, "Compilation LaTeX du brouillon…")
+        cmd = ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", PREVIEW_TEX]
+        try:
+            rc, out, err = run_latex_compilation(cmd, cwd=str(build_dir), timeout=PDFLATEX_TIMEOUT_S)
+        except FileNotFoundError:
+            rc, out, err = -1, "", "pdflatex est introuvable : installez une distribution TeX (TeX Live)."
+
+        pdf_path = build_dir / "preview.pdf"
+        log_path = build_dir / "preview.log"
+        log_text = _read_text(log_path) if log_path.is_file() else ""
+        if rc != 0 or not pdf_path.is_file():
+            errors = extract_latex_errors(log_text)
+            if not errors:
+                detail = (err or out or "").strip().splitlines()
+                errors = [detail[-1] if detail else f"Échec de la compilation LaTeX (code {rc})."]
+            meta = {
+                "rev": rev,
+                "ok": False,
+                "page_count": 0,
+                "errors": errors[:MAX_ERRORS],
+                "log": _tail(log_text or f"{out}\n{err}".strip()),
+                "mode": mode,
+            }
+            _write_meta(rev_dir, meta)
+            return {**meta, "question_id": qid, "theme": clean_theme}
+
+        reporter.update(70, "Rendu de l'aperçu en WebP…")
+        page_count = _render_webp_pages(pdf_path, rev_dir, reporter)
+        if reporter.cancelled():
+            return _cancelled_result(rev, mode)
+        meta = {"rev": rev, "ok": True, "page_count": page_count, "errors": [], "log": "", "mode": mode}
+        _write_meta(rev_dir, meta)
+        reporter.update(100, f"Aperçu prêt ({page_count} page(s))")
+        return {**meta, "question_id": qid, "theme": clean_theme}
+    finally:
+        shutil.rmtree(build_dir, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- classes & génération complète

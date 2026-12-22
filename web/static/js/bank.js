@@ -171,6 +171,192 @@
     });
   }
 
+  function escapeHtml(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderKatexMath(expr, displayMode) {
+    var clean = String(expr || "").trim();
+    if (!clean) {
+      return "";
+    }
+    if (!window.katex || typeof window.katex.renderToString !== "function") {
+      return escapeHtml(clean);
+    }
+    try {
+      return window.katex.renderToString(clean, {
+        throwOnError: false,
+        strict: false,
+        displayMode: Boolean(displayMode),
+        output: "mathml",
+      });
+    } catch (_err) {
+      return escapeHtml(clean);
+    }
+  }
+
+  function formatProseSegment(seg) {
+    var html = escapeHtml(seg);
+    html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    html = html.replace(/\\textbf\{([^{}]*)\}/g, "<strong>$1</strong>");
+    html = html.replace(/\\(?:emph|textit)\{([^{}]*)\}/g, "<em>$1</em>");
+    html = html.replace(/\\texttt\{([^{}]*)\}/g, "<code>$1</code>");
+    html = html.replace(/\\par\b/g, "<br>");
+    return html;
+  }
+
+  function renderInlineFormatted(text) {
+    var s = String(text || "");
+    if (!s) {
+      return "";
+    }
+    var re = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$)/g;
+    var out = "";
+    var last = 0;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) {
+        out += formatProseSegment(s.slice(last, m.index));
+      }
+      var tok = m[0];
+      if (tok.slice(0, 2) === "$$" && tok.slice(-2) === "$$") {
+        out += renderKatexMath(tok.slice(2, -2), true);
+      } else if (tok.slice(0, 2) === "\\[" && tok.slice(-2) === "\\]") {
+        out += renderKatexMath(tok.slice(2, -2), true);
+      } else if (tok.slice(0, 2) === "\\(" && tok.slice(-2) === "\\)") {
+        out += renderKatexMath(tok.slice(2, -2), false);
+      } else {
+        out += renderKatexMath(tok.slice(1, -1), false);
+      }
+      last = re.lastIndex;
+    }
+    if (last < s.length) {
+      out += formatProseSegment(s.slice(last));
+    }
+    return out;
+  }
+
+  function renderRichStemHtml(raw) {
+    var s = String(raw || "").replace(/\r\n/g, "\n").trim();
+    if (!s) {
+      return '<span class="muted">Saisissez un énoncé pour voir l’aperçu…</span>';
+    }
+    var lines = s.split("\n");
+    var htmlParts = [];
+    var proseLines = [];
+    var inCode = false;
+    var codeLines = [];
+    function flushProse() {
+      var chunk = proseLines.join("\n").trim();
+      proseLines = [];
+      if (!chunk) {
+        return;
+      }
+      chunk.split(/\n{2,}/).forEach(function (para) {
+        var trimmed = para.trim();
+        if (trimmed) {
+          htmlParts.push("<p>" + renderInlineFormatted(trimmed).replace(/\n/g, "<br>") + "</p>");
+        }
+      });
+    }
+    lines.forEach(function (line) {
+      if (!inCode && /^[ \t]*```/.test(line)) {
+        flushProse();
+        inCode = true;
+        codeLines = [];
+      } else if (inCode && /^[ \t]*```\s*$/.test(line)) {
+        htmlParts.push('<pre class="bank-live__code"><code>' + escapeHtml(codeLines.join("\n")) + "</code></pre>");
+        inCode = false;
+        codeLines = [];
+      } else if (inCode) {
+        codeLines.push(line);
+      } else {
+        proseLines.push(line);
+      }
+    });
+    if (inCode) {
+      htmlParts.push('<pre class="bank-live__code"><code>' + escapeHtml(codeLines.join("\n")) + "</code></pre>");
+    } else {
+      flushProse();
+    }
+    return htmlParts.join("") || '<span class="muted">Aperçu vide</span>';
+  }
+
+  function extractBalanced(src, openIdx) {
+    if (src[openIdx] !== "{") {
+      return null;
+    }
+    var depth = 0;
+    for (var i = openIdx; i < src.length; i++) {
+      var ch = src[i];
+      if (ch === "\\" && i + 1 < src.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === "{") {
+        depth += 1;
+      } else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          return { text: src.slice(openIdx + 1, i), end: i + 1 };
+        }
+      }
+    }
+    return null;
+  }
+
+  function extractRawPreviewParts(rawLatex) {
+    var src = String(rawLatex || "");
+    var qHead = /\\begin\{(question(?:mult)?)\}\{[^{}]*\}/.exec(src);
+    var body = src;
+    var qtype = qHead && qHead[1] === "questionmult" ? "questionmult" : "qcm";
+    if (qHead) {
+      var start = qHead.index + qHead[0].length;
+      var endTag = "\\end{" + qHead[1] + "}";
+      var endIdx = src.lastIndexOf(endTag);
+      body = endIdx > start ? src.slice(start, endIdx) : src.slice(start);
+    }
+    body = body.replace(/^[ \t]*%[^\n]*\n?/gm, "");
+    var choices = [];
+    var choiceRe = /\\(correctchoice|wrongchoice|bonne|mauvaise)\s*\{/g;
+    var cm;
+    while ((cm = choiceRe.exec(body)) !== null) {
+      var blk = extractBalanced(body, cm.index + cm[0].length - 1);
+      if (blk) {
+        choices.push({
+          text: blk.text.trim(),
+          correct: cm[1] === "correctchoice" || cm[1] === "bonne",
+        });
+        choiceRe.lastIndex = blk.end;
+      }
+    }
+    var answers = [];
+    var ansRe = /\\reponsecourte\s*\{/g;
+    var am;
+    while ((am = ansRe.exec(body)) !== null) {
+      var ablk = extractBalanced(body, am.index + am[0].length - 1);
+      if (ablk) {
+        answers.push(ablk.text.trim());
+        ansRe.lastIndex = ablk.end;
+      }
+    }
+    if (answers.length && !choices.length) {
+      qtype = "short";
+    }
+    var stem = body
+      .replace(/\\begin\{(?:choices|choiceshoriz|reponses|reponseshoriz)\}[\s\S]*?\\end\{(?:choices|choiceshoriz|reponses|reponseshoriz)\}/g, "")
+      .replace(/\\reponsecourte\s*\{[^{}]*\}/g, "")
+      .trim();
+    return { qtype: qtype, stem: stem, choices: choices, answers: answers };
+  }
+
   function rewriteElementTheme(latex, theme) {
     var clean = String(theme || "").trim();
     if (!clean || !latex) {
@@ -274,6 +460,7 @@
         warnings: [],
         saveMessage: "",
         busy: false,
+        dirty: false,
         previewTarget: null,
 
         loupeToken: 0,
@@ -666,6 +853,7 @@
           this.formErrors = [];
           this.warnings = [];
           this.saveMessage = "";
+          this.dirty = false;
           this.previewTarget = null;
           this.loupeVisible = false;
         },
@@ -738,7 +926,133 @@
         /* Saisie dans l'éditeur (évènement utilisateur) : relit le formulaire puis rafraîchit l'aperçu LaTeX. */
         onFormInput: function () {
           this._pullFields(this.$refs.editorForm);
+          this.dirty = true;
           this._refreshPreview();
+        },
+        onEditorKeydown: function (event) {
+          if ((event.ctrlKey || event.metaKey) && String(event.key || "").toLowerCase() === "s") {
+            event.preventDefault();
+            this.save();
+          }
+        },
+        onToolbarKeydown: function (event) {
+          var key = event.key;
+          if (key !== "ArrowRight" && key !== "ArrowLeft" && key !== "Home" && key !== "End") {
+            return;
+          }
+          var bar = event.currentTarget;
+          var btns = Array.prototype.slice.call(bar.querySelectorAll("button"));
+          var idx = btns.indexOf(document.activeElement);
+          if (idx === -1 || !btns.length) {
+            return;
+          }
+          event.preventDefault();
+          var next = idx;
+          if (key === "ArrowRight") { next = (idx + 1) % btns.length; }
+          else if (key === "ArrowLeft") { next = (idx - 1 + btns.length) % btns.length; }
+          else if (key === "Home") { next = 0; }
+          else if (key === "End") { next = btns.length - 1; }
+          btns[next].focus();
+        },
+        applyToolbarTool: function (event) {
+          var btn = event && event.currentTarget;
+          var tool = btn ? btn.getAttribute("data-tool") : "";
+          if (!tool) {
+            return;
+          }
+          if (tool === "python") {
+            this.insertCodeBlock();
+            return;
+          }
+          var area = this.$refs.stem;
+          var text = this.stem || "";
+          var start = area && typeof area.selectionStart === "number" ? area.selectionStart : text.length;
+          var end = area && typeof area.selectionEnd === "number" ? area.selectionEnd : start;
+          var sel = text.slice(start, end);
+          var insert = "";
+          var caretOffset = 0;
+          if (tool === "bold") {
+            insert = sel ? "**" + sel + "**" : "**texte**";
+            caretOffset = sel ? insert.length : 2;
+          } else if (tool === "italic") {
+            insert = sel ? "*" + sel + "*" : "*texte*";
+            caretOffset = sel ? insert.length : 1;
+          } else if (tool === "code") {
+            insert = sel ? "`" + sel + "`" : "`code`";
+            caretOffset = sel ? insert.length : 1;
+          } else if (tool === "math") {
+            insert = sel ? "$" + sel + "$" : "$x$";
+            caretOffset = sel ? insert.length : 1;
+          } else if (tool === "frac") {
+            insert = sel ? "$\\dfrac{" + sel + "}{b}$" : "$\\dfrac{a}{b}$";
+            caretOffset = insert.length;
+          } else if (tool === "sup") {
+            insert = sel ? sel + "^{2}" : "^{2}";
+            caretOffset = insert.length;
+          } else if (tool === "sqrt") {
+            insert = sel ? "\\sqrt{" + sel + "}" : "\\sqrt{x}";
+            caretOffset = insert.length;
+          } else if (tool === "leq") {
+            insert = "\\leqslant ";
+            caretOffset = insert.length;
+          } else {
+            return;
+          }
+          this.stem = text.slice(0, start) + insert + text.slice(end);
+          this.dirty = true;
+          var caret = start + caretOffset;
+          var self = this;
+          this.$nextTick(function () {
+            if (self.$refs.stem) {
+              self.$refs.stem.focus();
+              self.$refs.stem.setSelectionRange(caret, caret);
+            }
+            self._refreshPreview();
+          });
+        },
+        moveChoiceUp: function (event) {
+          var idx = indexOf(event);
+          if (idx > 0 && idx < this.choices.length) {
+            var tmp = this.choices[idx - 1];
+            this.choices[idx - 1] = this.choices[idx];
+            this.choices[idx] = tmp;
+            this.dirty = true;
+            this._refreshPreview();
+          }
+        },
+        moveChoiceDown: function (event) {
+          var idx = indexOf(event);
+          if (idx >= 0 && idx + 1 < this.choices.length) {
+            var tmp = this.choices[idx + 1];
+            this.choices[idx + 1] = this.choices[idx];
+            this.choices[idx] = tmp;
+            this.dirty = true;
+            this._refreshPreview();
+          }
+        },
+        _currentResultIndex: function () {
+          if (this.isNewQuestion || !this.relpath || !this.originalQid) {
+            return -1;
+          }
+          var rel = this.relpath;
+          var qid = this.originalQid;
+          return this.results.findIndex(function (r) {
+            return r.relpath === rel && r.qid === qid;
+          });
+        },
+        openPrevResult: function () {
+          var idx = this._currentResultIndex();
+          if (idx > 0) {
+            var prev = this.results[idx - 1];
+            this.openQuestion(prev.relpath, prev.qid);
+          }
+        },
+        openNextResult: function () {
+          var idx = this._currentResultIndex();
+          if (idx >= 0 && idx + 1 < this.results.length) {
+            var next = this.results[idx + 1];
+            this.openQuestion(next.relpath, next.qid);
+          }
         },
         onQTypeChange: function () {
           this._pullFields(this.$refs.editorForm);
@@ -1276,6 +1590,7 @@
               self.snippets = Object.assign({}, self.snippets, res.snippets || {});
               self.previewTarget = res.preview || null;
               self.warnings = res.warnings || [];
+              self.dirty = false;
               self.saveMessage = (res.created ? "✓ Question créée dans " : "✓ Question enregistrée dans ") + res.relpath + ".";
               self._lastFacetKey = "";
               self._search(false);
@@ -1289,8 +1604,7 @@
         /* ------------------------------------------------ aperçu PDF (loupe) */
         openLoupe: function () {
           var self = this;
-          var target = this.previewTarget;
-          if (!target) {
+          if (!this.editorOpen || this.loupeBusy) {
             return;
           }
           if (loupeSource) {
@@ -1306,28 +1620,64 @@
           this.loupePages = 0;
           this.loupeErrors = [];
           this.loupeMessage = "Préparation de l'aperçu…";
-          postJson("/api/conception/loupe", {
-            level: target.level,
-            subject: target.subject,
-            theme: target.theme,
-            id: target.id,
-            answer_format: this.qType === "short" ? "short" : "qcm",
-          })
+
+          var useSaved = !this.isNewQuestion && !this.dirty && Boolean(this.previewTarget);
+          if (useSaved) {
+            var target = this.previewTarget;
+            postJson("/api/conception/loupe", {
+              level: target.level,
+              subject: target.subject,
+              theme: target.theme,
+              id: target.id,
+              answer_format: this.qType === "short" ? "short" : "qcm",
+            })
+              .then(function (data) {
+                if (token !== self.loupeToken) {
+                  return;
+                }
+                if (data.cached) {
+                  self._loupeMeta(data.rev, token);
+                  return;
+                }
+                document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: data.job_id, label: "Loupe · " + target.id } }));
+                self._listenLoupe(data.job_id, token);
+              })
+              .catch(function (err) {
+                if (token === self.loupeToken) {
+                  self.loupeBusy = false;
+                  self.loupeMessage = err.message || "Aperçu impossible.";
+                }
+              });
+            return;
+          }
+
+          this._pullFields(this.$refs.editorForm);
+          var draftBody = {
+            mode: this.mode,
+            relpath: this.relpath || (this.targetRelpath && this.targetRelpath !== NEW_FILE ? this.targetRelpath : null),
+            theme: this._targetTheme() || "apercu",
+            level: this.newLevel ? this.newLevel.trim() : this.fLevel || "2nde",
+            subject: this.newSubject ? this.newSubject.trim() : this.fSubject || "maths",
+          };
+          if (this.mode === "visual") {
+            draftBody.question = this._questionPayload(false);
+          } else {
+            draftBody.latex = this.rawLatex;
+            draftBody.snippets = this.snippets;
+          }
+          postJson("/api/banque/loupe-brouillon", draftBody)
             .then(function (data) {
               if (token !== self.loupeToken) {
                 return;
               }
-              if (data.cached) {
-                self._loupeMeta(data.rev, token);
-                return;
-              }
-              document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: data.job_id, label: "Loupe · " + target.id } }));
+              document.dispatchEvent(new window.CustomEvent("amc:job", { detail: { id: data.job_id, label: data.label || "Aperçu PDF (brouillon)" } }));
               self._listenLoupe(data.job_id, token);
             })
             .catch(function (err) {
               if (token === self.loupeToken) {
                 self.loupeBusy = false;
-                self.loupeMessage = err.message || "Aperçu impossible.";
+                self.loupeErrors = err.errors && err.errors.length ? err.errors : [];
+                self.loupeMessage = err.message || "Aperçu brouillon impossible.";
               }
             });
         },
@@ -1441,11 +1791,20 @@
             });
         },
 
+        _closeAuxPanels: function (keep) {
+          if (keep !== "io") { this.ioOpen = false; }
+          if (keep !== "subjects") { this.subjectsOpen = false; }
+          if (keep !== "doc") { this.docOpen = false; }
+          if (keep !== "ai") { this.aiOpen = false; }
+          if (keep !== "ma") { this.maOpen = false; }
+        },
+
         /* ------------------------------------------------ import / export & médias */
         toggleIo: function () {
           if (this.ioOpen) {
             this.closeIo();
           } else {
+            this._closeAuxPanels("io");
             this.ioOpen = true;
             if (!this.ioLevel && this.fLevel) {
               this.ioLevel = this.fLevel;
@@ -1470,6 +1829,7 @@
           if (this.subjectsOpen) {
             this.closeSubjects();
           } else {
+            this._closeAuxPanels("subjects");
             this.subjectsOpen = true;
             this.loadSubjects();
           }
@@ -1544,6 +1904,7 @@
           if (this.docOpen) {
             this.closeDoc();
           } else {
+            this._closeAuxPanels("doc");
             this.docOpen = true;
             if (!this.docLevel && this.fLevel) { this.docLevel = this.fLevel; }
             if (!this.docSubject && this.fSubject) { this.docSubject = this.fSubject; }
@@ -1825,6 +2186,7 @@
           if (this.aiOpen) {
             this.closeAi();
           } else {
+            this._closeAuxPanels("ai");
             this.openAi();
           }
         },
@@ -2057,6 +2419,7 @@
           if (this.maOpen) {
             this.closeMathalea();
           } else {
+            this._closeAuxPanels("ma");
             this.maOpen = true;
             if (this.fLevel) { this.maTargetLevel = this.fLevel; }
             if (this.fSubject) { this.maTargetSubject = this.fSubject; }
@@ -2935,16 +3298,75 @@
           return Object.keys(this.snippets || {}).length > 0;
         },
         get choiceRows() {
+          var total = this.choices.length;
           return this.choices.map(function (c, idx) {
             return {
               key: "c" + idx,
               index: idx,
               text: c.text,
               correct: c.correct,
+              isFirst: idx === 0,
+              isLast: idx === total - 1,
               checkLabel: "Bonne réponse (choix " + (idx + 1) + ")",
               textLabel: "Texte du choix " + (idx + 1),
             };
           });
+        },
+        get isDirty() {
+          return Boolean(this.dirty);
+        },
+        get noPrevResult() {
+          return this._currentResultIndex() <= 0;
+        },
+        get noNextResult() {
+          var idx = this._currentResultIndex();
+          return idx < 0 || idx + 1 >= this.results.length;
+        },
+        get _liveParts() {
+          if (this.mode === "raw") {
+            return extractRawPreviewParts(this.rawLatex);
+          }
+          var apiQtype = this.qType === "truefalse" ? "qcm" : this.qType;
+          return {
+            qtype: apiQtype,
+            stem: this.stem,
+            choices: apiQtype === "short" ? [] : this.choices,
+            answers: apiQtype === "short" ? this.answers : [],
+          };
+        },
+        get liveFormatLabel() {
+          var fmt = this._liveParts.qtype;
+          return FORMAT_LABELS[fmt] || "QCM";
+        },
+        get liveStemHtml() {
+          return renderRichStemHtml(this._liveParts.stem);
+        },
+        get liveChoiceRows() {
+          return (this._liveParts.choices || []).map(function (c, idx) {
+            return {
+              key: "lc" + idx,
+              mark: c.correct ? "✓" : "○",
+              cls: c.correct ? "bank-live__choice bank-live__choice--ok" : "bank-live__choice",
+              html: renderInlineFormatted(c.text || "…"),
+            };
+          });
+        },
+        get liveHasChoices() {
+          return this.liveChoiceRows.length > 0;
+        },
+        get liveAnswerRows() {
+          return (this._liveParts.answers || [])
+            .map(function (a, idx) {
+              var clean = String(a || "").trim();
+              if (!clean) {
+                return null;
+              }
+              return { key: "la" + idx, html: renderInlineFormatted(clean) };
+            })
+            .filter(Boolean);
+        },
+        get liveHasAnswers() {
+          return this.liveAnswerRows.length > 0;
         },
         get answerRows() {
           return this.answers.map(function (a, idx) {
@@ -2964,7 +3386,7 @@
           return rows(this.warnings, "w");
         },
         get noLoupe() {
-          return !this.previewTarget || this.loupeBusy;
+          return this.loupeBusy || !this.editorOpen;
         },
         get loupeHasPage() {
           return Boolean(this.loupeRev) && this.loupePages > 0;

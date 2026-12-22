@@ -1023,3 +1023,91 @@ def test_rename_merge_and_delete_theme(client: TestClient, base: Path) -> None:
     r_del_empty = client.delete("/api/banque/theme", params={"relpath": "2nde/hg/hg-republique.tex"})
     assert r_del_empty.status_code == 200, r_del_empty.text
     assert not (base / "banque" / "2nde" / "hg" / "hg-republique.tex").exists()
+
+
+# --------------------------------------------------------------------------- Lot 2 : aperçu temps réel & loupe brouillon
+
+
+def test_bank_page_exposes_katex_ribbon_toolbar_and_live_preview(client: TestClient) -> None:
+    resp = client.get("/banque")
+    assert resp.status_code == 200
+    html = resp.text
+    assert "/static/vendor/katex/katex.min.css" in html
+    assert "/static/vendor/katex/katex.min.js" in html
+    assert "bank-ribbon" in html
+    assert 'role="toolbar"' in html
+    assert "bank-live" in html
+
+
+def test_draft_loupe_endpoint_and_security(
+    client: TestClient, base: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    called: dict[str, object] = {}
+
+    def _fake_draft_loupe(reporter, base_dir, preview_dir, latex, **kwargs):
+        called["latex"] = latex
+        called["kwargs"] = kwargs
+        return {"rev": "abc123", "ok": True, "page_count": 1, "errors": [], "log": "", "mode": "minimal"}
+
+    monkeypatch.setattr(conception_svc, "compile_draft_loupe", _fake_draft_loupe)
+
+    ok_resp = client.post(
+        "/api/banque/loupe-brouillon",
+        json={
+            "mode": "visual",
+            "relpath": "2nde/hg/hg-rome.tex",
+            "question": {
+                "id": "hg-rome-brouillon",
+                "theme": "hg-rome",
+                "qtype": "qcm",
+                "stem": "Calculer $\\dfrac{1}{2} + \\dfrac{1}{2}$.",
+                "choices": [{"text": "1", "correct": True}, {"text": "2", "correct": False}],
+            },
+        },
+    )
+    assert ok_resp.status_code == 202, ok_resp.text
+    assert "job_id" in ok_resp.json()
+
+    bad_visual = client.post(
+        "/api/banque/loupe-brouillon",
+        json={
+            "mode": "visual",
+            "question": {"id": "q1", "theme": "hg-rome", "qtype": "qcm", "stem": "", "choices": []},
+        },
+    )
+    assert bad_visual.status_code == 400
+
+    for bad_cmd in (r"\input{/etc/passwd}", r"\immediate\write18{id}"):
+        bad_raw = client.post(
+            "/api/banque/loupe-brouillon",
+            json={
+                "mode": "raw",
+                "theme": "hg-rome",
+                "latex": (
+                    "\\element{hg-rome}{\\begin{question}{q-bad}"
+                    f"{bad_cmd} Q?"
+                    "\\begin{choices}\\correctchoice{a}\\wrongchoice{b}\\end{choices}\\end{question}}"
+                ),
+            },
+        )
+        assert bad_raw.status_code == 400
+
+    anon = TestClient(create_app(base_dir=base, session_token=TOKEN, allow_testserver=True, preview_dir=tmp_path / "p"))
+    assert anon.post("/api/banque/loupe-brouillon", json={"mode": "raw", "latex": "x"}).status_code == 403
+
+
+def test_compile_draft_loupe_rejects_forbidden_command(base: Path, tmp_path: Path) -> None:
+    class _DummyReporter:
+        def update(self, *_a) -> None:
+            pass
+
+        def cancelled(self) -> bool:
+            return False
+
+    with pytest.raises(conception_svc.ConceptionError):
+        conception_svc.compile_draft_loupe(
+            _DummyReporter(),
+            base,
+            tmp_path / "previews",
+            r"\element{apercu}{\begin{question}{q1}\input{/etc/passwd}\begin{choices}\correctchoice{a}\end{choices}\end{question}}",
+        )

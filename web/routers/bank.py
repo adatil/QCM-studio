@@ -240,6 +240,19 @@ class MergeThemeRequest(BaseModel):
     delete_source: bool = True
 
 
+class DraftLoupeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["visual", "raw"]
+    question: QuestionInput | None = None
+    latex: str | None = Field(default=None, max_length=svc.LATEX_MAX)
+    relpath: str | None = Field(default=None, max_length=svc.RELPATH_MAX)
+    theme: str | None = Field(default=None, max_length=100)
+    level: str | None = Field(default=None, max_length=100)
+    subject: str | None = Field(default=None, max_length=100)
+    snippets: dict[str, str] | None = Field(default=None, max_length=svc.MAX_PENDING_SNIPPETS)
+
+
 def _base_dir(request: Request) -> Path:
     return request.app.state.base_dir
 
@@ -440,6 +453,61 @@ async def api_delete_theme(request: Request, relpath: str) -> JSONResponse:
     """Supprime un fichier thème vide."""
     data = await _call(svc.delete_theme, _base_dir(request), relpath)
     return JSONResponse(data, headers=NO_STORE)
+
+
+@router.post("/api/banque/loupe-brouillon", status_code=202)
+async def api_draft_loupe(request: Request, payload: DraftLoupeRequest) -> JSONResponse:
+    """Compile un aperçu PDF/WebP d'un brouillon en cours d'édition (avant enregistrement)."""
+    base = _base_dir(request)
+    preview_dir = request.app.state.preview_dir
+    level = (payload.level or "").strip() or "2nde"
+    subject = (payload.subject or "").strip() or "maths"
+    theme = (payload.theme or "").strip() or "apercu"
+
+    if payload.relpath:
+        _p, cls = await _call(svc._resolve_relpath, svc._bank(base), payload.relpath, must_exist=False)
+        level = (payload.level or "").strip() or cls.get("level_home") or "2nde"
+        subject = (payload.subject or "").strip() or cls.get("subject") or "maths"
+        theme = (payload.theme or "").strip() or cls.get("theme") or "apercu"
+
+    if payload.mode == "visual":
+        q_dict = payload.question.model_dump() if payload.question else {}
+        if not str(q_dict.get("theme") or "").strip():
+            q_dict["theme"] = theme
+        if not str(q_dict.get("id") or "").strip():
+            q_dict["id"] = "brouillon-apercu"
+        conv = svc.convert_question(q_dict)
+        if not conv.get("ok"):
+            raise HTTPException(
+                status_code=400,
+                detail={"message": "Question incomplète.", "errors": conv.get("errors") or ["Question invalide."]},
+            )
+        latex = str(conv["latex"])
+        snippets = conv.get("snippets") or {}
+    else:
+        raw_latex = str(payload.latex or "").strip()
+        if not raw_latex:
+            raise HTTPException(status_code=400, detail="Bloc LaTeX vide.")
+        try:
+            latex, _qid = conception_service._validate_element_block(raw_latex, theme)
+        except ConceptionError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        snippets = await _call(svc._clean_snippets, payload.snippets)
+
+    label = "Aperçu PDF (brouillon)"
+    job_id = request.app.state.job_manager.submit(
+        conception_service.compile_draft_loupe,
+        base,
+        preview_dir,
+        latex,
+        label=label,
+        theme=theme,
+        level=level,
+        subject=subject,
+        snippets=snippets,
+        relpath=payload.relpath or None,
+    )
+    return JSONResponse({"job_id": job_id, "label": label}, status_code=202, headers=NO_STORE)
 
 
 # --------------------------------------------------------------------------- génération IA

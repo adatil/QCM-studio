@@ -2,7 +2,12 @@
 
 {% block content_class %} content--fluid{% endblock %}
 
+{% block extra_styles %}
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+{% endblock %}
+
 {% block extra_scripts %}
+  <script src="/static/vendor/katex/katex.min.js"></script>
   <script src="/static/js/bank.js"></script>
 {% endblock %}
 
@@ -12,21 +17,7 @@
   <aside class="bank-page__explorer card" aria-label="Explorateur de la banque">
     <div class="conception__bar">
       <h2 class="conception__heading">Banque <span class="badge num" x-text="resultCountLabel">0</span></h2>
-      <span class="cluster">
-        <button type="button" class="btn btn--sm btn--ghost" @click="syncWebdav" :disabled="syncingWebdav"
-                title="Synchroniser la banque avec Nuage / Nextcloud (WebDAV)" x-text="syncWebdavLabel">☁️ Synchro</button>
-        <button type="button" class="btn btn--sm btn--ghost" @click="toggleSubjects" :aria-expanded="subjectsExpanded"
-                title="Gérer la liste des matières personnalisées (subjects.json)">🏷️ Matières</button>
-        <button type="button" class="btn btn--sm btn--ghost" @click="toggleDoc" :aria-expanded="docExpanded"
-                title="Créer un lot de questions liées à un même document partagé">📄 Document partagé</button>
-        <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
-                title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
-        <button type="button" class="btn btn--sm btn--ghost" @click="toggleMathalea" :aria-expanded="maExpanded"
-                title="Parcourir le catalogue MathALÉA (CoopMaths) et importer des exercices AMC">🧮 MathALÉA</button>
-        <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
-                title="Générer des questions par IA à partir d'un sujet ou d'un extrait de cours">✨ Générer IA</button>
-        <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
-      </span>
+      <button type="button" class="btn btn--primary btn--sm" @click="newQuestion">+ Nouvelle question</button>
     </div>
 
     <div class="seg" role="tablist" aria-label="Mode d'exploration">
@@ -177,6 +168,20 @@
   </aside>
 
   <div class="bank-page__main">
+    <div class="bank-ribbon card" role="region" aria-label="Outils de la banque">
+      <button type="button" class="btn btn--sm btn--ghost" @click="toggleMathalea" :aria-expanded="maExpanded"
+              title="Parcourir le catalogue MathALÉA (CoopMaths) et importer des exercices AMC">🧮 MathALÉA</button>
+      <button type="button" class="btn btn--sm" @click="toggleAi" :aria-expanded="aiExpanded"
+              title="Générer des questions par IA à partir d'un sujet ou d'un extrait de cours">✨ Générer IA</button>
+      <button type="button" class="btn btn--sm btn--ghost" @click="toggleDoc" :aria-expanded="docExpanded"
+              title="Créer un lot de questions liées à un même document partagé">📄 Document partagé</button>
+      <button type="button" class="btn btn--sm btn--ghost" @click="toggleIo" :aria-expanded="ioExpanded"
+              title="Importer / exporter des questions (CSV, Aiken, GIFT) ou partager un thème (.zip)">📥 Import / Export</button>
+      <button type="button" class="btn btn--sm btn--ghost" @click="toggleSubjects" :aria-expanded="subjectsExpanded"
+              title="Gérer la liste des matières personnalisées (subjects.json)">🏷️ Matières</button>
+      <button type="button" class="btn btn--sm btn--ghost" @click="syncWebdav" :disabled="syncingWebdav"
+              title="Synchroniser la banque avec Nuage / Nextcloud (WebDAV)" x-text="syncWebdavLabel">☁️ Synchro</button>
+    </div>
   <!-- Gestion personnalisée des matières (subjects.json) -->
   <section class="bank-ai card stack" aria-labelledby="bank-subjects-title" x-ref="subjectsPanel" x-show="subjectsOpen" x-cloak
            @input="syncField" @change="syncField" @keydown.escape="closeSubjects">
@@ -728,12 +733,21 @@
       les formules entre <code>$…$</code> et les blocs de code entre <code>```python</code> et <code>```</code> suffisent.
     </p>
 
-    <form class="stack" x-ref="editorForm" x-show="hasEditor" x-cloak @submit.prevent="save" @input.debounce.400ms="onFormInput" @change="onFormInput">
+    <form class="stack" x-ref="editorForm" x-show="hasEditor" x-cloak @submit.prevent="save" @input.debounce.400ms="onFormInput" @change="onFormInput" @keydown="onEditorKeydown">
       <div class="conception__bar">
-        <h2 class="conception__heading" x-text="editorTitle"></h2>
-        <div class="seg" role="tablist" aria-label="Mode d'édition">
-          <button type="button" role="tab" :class="visualTabClass" :aria-selected="visualTabSelected" @click="toVisual">Éditeur visuel</button>
-          <button type="button" role="tab" :class="rawTabClass" :aria-selected="rawTabSelected" @click="toRaw">LaTeX brut</button>
+        <div class="cluster">
+          <h2 class="conception__heading" x-text="editorTitle"></h2>
+          <span class="badge bank-dirty-badge" x-show="isDirty" x-cloak>● Non enregistré</span>
+        </div>
+        <div class="cluster">
+          <div class="cluster" x-show="hasResults" x-cloak>
+            <button type="button" class="btn btn--sm btn--ghost" @click="openPrevResult" :disabled="noPrevResult" title="Question précédente">← Préc.</button>
+            <button type="button" class="btn btn--sm btn--ghost" @click="openNextResult" :disabled="noNextResult" title="Question suivante">Suiv. →</button>
+          </div>
+          <div class="seg" role="tablist" aria-label="Mode d'édition">
+            <button type="button" role="tab" :class="visualTabClass" :aria-selected="visualTabSelected" @click="toVisual">Éditeur visuel</button>
+            <button type="button" role="tab" :class="rawTabClass" :aria-selected="rawTabSelected" @click="toRaw">LaTeX brut</button>
+          </div>
         </div>
       </div>
       <p class="muted" x-show="rawReason" x-text="rawReasonLabel"></p>
@@ -811,19 +825,36 @@
             <option value="short">Réponse courte</option>
           </select>
         </label>
-        <label class="field">
-          <span class="field__label">Énoncé</span>
-          <textarea class="input bank-stem" rows="8" maxlength="4000" data-model="stem" :value="stem" x-ref="stem" spellcheck="false"
+        <div class="field">
+          <label class="field__label" for="bank-stem-input">Énoncé</label>
+          <div class="bank-toolbar" role="toolbar" aria-label="Mise en forme et formules" aria-controls="bank-stem-input" @keydown="onToolbarKeydown">
+            <div class="bank-toolbar__group" role="group" aria-label="Style">
+              <button type="button" class="bank-toolbar__btn" data-tool="bold" title="Gras (**texte**)" aria-label="Gras" @click="applyToolbarTool"><strong>G</strong></button>
+              <button type="button" class="bank-toolbar__btn" data-tool="italic" title="Italique (*texte*)" aria-label="Italique" @click="applyToolbarTool"><em>I</em></button>
+              <button type="button" class="bank-toolbar__btn" data-tool="code" title="Code en ligne (`code`)" aria-label="Code en ligne" @click="applyToolbarTool">&lt;/&gt;</button>
+            </div>
+            <span class="bank-toolbar__sep" role="separator" aria-orientation="vertical"></span>
+            <div class="bank-toolbar__group" role="group" aria-label="Formules mathématiques">
+              <button type="button" class="bank-toolbar__btn" data-tool="math" title="Formule mathématique ($...$)" aria-label="Formule mathématique" @click="applyToolbarTool">$x$</button>
+              <button type="button" class="bank-toolbar__btn" data-tool="frac" title="Fraction ($\dfrac{a}{b}$)" aria-label="Fraction" @click="applyToolbarTool">a/b</button>
+              <button type="button" class="bank-toolbar__btn" data-tool="sup" title="Exposant (^{2})" aria-label="Exposant" @click="applyToolbarTool">x²</button>
+              <button type="button" class="bank-toolbar__btn" data-tool="sqrt" title="Racine carrée (\sqrt{x})" aria-label="Racine carrée" @click="applyToolbarTool">√x</button>
+              <button type="button" class="bank-toolbar__btn" data-tool="leq" title="Inférieur ou égal (\leqslant)" aria-label="Inférieur ou égal" @click="applyToolbarTool">≤</button>
+            </div>
+            <span class="bank-toolbar__sep" role="separator" aria-orientation="vertical"></span>
+            <div class="bank-toolbar__group" role="group" aria-label="Blocs">
+              <button type="button" class="bank-toolbar__btn" data-tool="python" title="Insérer un bloc de code Python" aria-label="Bloc Python" @click="applyToolbarTool">Python</button>
+              <button type="button" class="bank-toolbar__btn" title="Insérer une image (PNG/JPG/PDF)" aria-label="Insérer une image" @click="triggerImageUpload">🖼️ Image</button>
+            </div>
+          </div>
+          <textarea id="bank-stem-input" class="input bank-stem" rows="8" maxlength="4000" data-model="stem" :value="stem" x-ref="stem" spellcheck="false"
                     @keydown="onStemKeydown"
                     placeholder="Texte de la question. Ligne vide = nouveau paragraphe."></textarea>
-        </label>
-        <div class="cluster">
-          <button type="button" class="btn btn--sm btn--ghost" @click="insertCodeBlock">+ Bloc de code Python</button>
-          <span class="muted">
-            Code entre une ligne <code>```python</code> et une ligne <code>```</code> : indentation et retours
-            à la ligne conservés (Tab = 4 espaces dans le bloc).
-          </span>
         </div>
+        <span class="muted">
+          Code entre une ligne <code>```python</code> et une ligne <code>```</code> : indentation et retours
+          à la ligne conservés (Tab = 4 espaces dans le bloc).
+        </span>
 
         <div class="stack" x-show="isChoiceType">
           <span class="field__label">Choix (cochez la ou les bonnes réponses)</span>
@@ -832,8 +863,11 @@
               <input type="checkbox" :checked="ch.correct" :data-index="ch.index" :aria-label="ch.checkLabel" @change="onChoiceCorrect">
               <input type="text" class="input input--sm" maxlength="600" :value="ch.text" :data-index="ch.index"
                      :aria-label="ch.textLabel" @input="onChoiceText">
-              <button type="button" class="icon-btn icon-btn--sm" :data-index="ch.index" aria-label="Retirer ce choix"
-                      @click="removeChoice">✕</button>
+              <div class="bank-choice__actions">
+                <button type="button" class="icon-btn icon-btn--sm" :data-index="ch.index" :disabled="ch.isFirst" aria-label="Monter ce choix" @click="moveChoiceUp">↑</button>
+                <button type="button" class="icon-btn icon-btn--sm" :data-index="ch.index" :disabled="ch.isLast" aria-label="Descendre ce choix" @click="moveChoiceDown">↓</button>
+                <button type="button" class="icon-btn icon-btn--sm" :data-index="ch.index" aria-label="Retirer ce choix" @click="removeChoice">✕</button>
+              </div>
             </div>
           </template>
           <button type="button" class="btn btn--sm btn--ghost" @click="addChoice" :disabled="choicesFull">+ Ajouter un choix</button>
@@ -880,6 +914,29 @@
           </template>
         </div>
       </fieldset>
+
+      <!-- Aperçu temps réel (KaTeX MathML local) -->
+      <section class="bank-live" aria-label="Aperçu en direct">
+        <div class="bank-live__head">
+          <span class="field__label">Aperçu en direct</span>
+          <span class="badge" x-text="liveFormatLabel"></span>
+        </div>
+        <div class="bank-live__stem" x-html="liveStemHtml"></div>
+        <ul class="bank-live__choices" x-show="liveHasChoices" x-cloak>
+          <template x-for="ch in liveChoiceRows" :key="ch.key">
+            <li :class="ch.cls">
+              <span class="bank-live__mark" x-text="ch.mark"></span>
+              <span x-html="ch.html"></span>
+            </li>
+          </template>
+        </ul>
+        <div class="bank-live__answers" x-show="liveHasAnswers" x-cloak>
+          <span class="muted">Attendu :</span>
+          <template x-for="an in liveAnswerRows" :key="an.key">
+            <span class="badge" x-html="an.html"></span>
+          </template>
+        </div>
+      </section>
 
       <ul class="bank-errors" role="alert" x-show="hasFormErrors">
         <template x-for="er in formErrorRows" :key="er.key">
