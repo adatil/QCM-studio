@@ -2957,6 +2957,10 @@ dialog.bank-dialog::backdrop {
   gap: var(--space-2);
 }
 
+.bank-live__stem {
+  overflow-wrap: anywhere;
+}
+
 .bank-live__stem p {
   margin: 0 0 var(--space-1, 4px);
 }
@@ -2991,6 +2995,7 @@ dialog.bank-dialog::backdrop {
   border-radius: var(--radius-sm, 6px);
   border: 1px solid var(--ink-line);
   font-size: var(--fs-sm, 0.875rem);
+  overflow-wrap: anywhere;
 }
 
 .bank-live__choice--ok {
@@ -3008,6 +3013,33 @@ dialog.bank-dialog::backdrop {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.bank-live__figure {
+  padding: 6px 10px;
+  border: 1px dashed var(--ink-line);
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--fs-sm, 0.875rem);
+  color: var(--ink-2, inherit);
+}
+
+.bank-live__table-wrap {
+  overflow-x: auto;
+}
+
+.bank-live__table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.bank-live__table td {
+  border: 1px solid var(--ink-line);
+  padding: 4px 8px;
+}
+
+.bank-live__list {
+  margin: var(--space-1, 4px) 0;
+  padding-left: 1.25rem;
 }
 
 .bank-editor__sub {

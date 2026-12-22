@@ -357,6 +357,213 @@
     return { qtype: qtype, stem: stem, choices: choices, answers: answers };
   }
 
+  function formatRawProse(seg) {
+    var html = escapeHtml(seg);
+    html = html.replace(/\\textbf\{([^{}]*)\}/g, "<strong>$1</strong>");
+    html = html.replace(/\\(?:emph|textit)\{([^{}]*)\}/g, "<em>$1</em>");
+    html = html.replace(/\\texttt\{([^{}]*)\}/g, "<code>$1</code>");
+    html = html.replace(/\\underline\{([^{}]*)\}/g, "<u>$1</u>");
+    html = html.replace(/\\\\(?:\[[^\]]*\])?/g, "<br>");
+    html = html.replace(/\\par\b/g, "<br>");
+    html = html.replace(/\\hspace\*?\s*\{[^{}]*\}/g, "&nbsp;&nbsp;&nbsp;&nbsp;");
+    html = html.replace(/\\vspace\*?\s*\{[^{}]*\}/g, "");
+    html = html.replace(/\\(?:noindent|centering|smallskip|medskip|bigskip|quad|qquad)\b/g, "");
+    html = html.replace(/\\euro\b/g, "€");
+    html = html.replace(/\\%/g, "%");
+    html = html.replace(/\\_/g, "_");
+    html = html.replace(/\\&amp;/g, "&amp;");
+    html = html.replace(/\\\{/g, "{").replace(/\\\}/g, "}");
+    html = html.replace(/\\[,;]/g, "&thinsp;");
+    html = html.replace(/~/g, "&nbsp;");
+    return html;
+  }
+
+  function renderRawInline(text) {
+    var s = String(text || "");
+    if (!s) {
+      return "";
+    }
+    var re = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$)/g;
+    var out = "";
+    var last = 0;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) {
+        out += formatRawProse(s.slice(last, m.index));
+      }
+      var tok = m[0];
+      if (tok.slice(0, 2) === "$$" && tok.slice(-2) === "$$") {
+        out += renderKatexMath(tok.slice(2, -2), true);
+      } else if (tok.slice(0, 2) === "\\[" && tok.slice(-2) === "\\]") {
+        out += renderKatexMath(tok.slice(2, -2), true);
+      } else if (tok.slice(0, 2) === "\\(" && tok.slice(-2) === "\\)") {
+        out += renderKatexMath(tok.slice(2, -2), false);
+      } else {
+        out += renderKatexMath(tok.slice(1, -1), false);
+      }
+      last = re.lastIndex;
+    }
+    if (last < s.length) {
+      out += formatRawProse(s.slice(last));
+    }
+    return out;
+  }
+
+  function renderRawTable(inner) {
+    var cleaned = String(inner || "")
+      .replace(/\\def\\arraystretch\{[^{}]*\}/g, "")
+      .replace(/\\(?:hline|toprule|midrule|bottomrule)\b/g, "")
+      .replace(/\\cline\{[^{}]*\}/g, "");
+    var rawRows = cleaned.split(/\\\\(?:\[[^\]]*\])?/);
+    var rowsHtml = rawRows
+      .map(function (row) {
+        var r = row.trim();
+        if (!r) {
+          return "";
+        }
+        var cells = r.split(/(?<!\\)&/).map(function (cell) {
+          return "<td>" + renderRawInline(cell.trim()) + "</td>";
+        });
+        return "<tr>" + cells.join("") + "</tr>";
+      })
+      .filter(Boolean);
+    if (!rowsHtml.length) {
+      return "";
+    }
+    return '<div class="bank-live__table-wrap"><table class="bank-live__table"><tbody>' + rowsHtml.join("") + "</tbody></table></div>";
+  }
+
+  function renderRawList(tag, inner) {
+    var parts = String(inner || "").split(/\\item\b/);
+    var items = parts
+      .slice(1)
+      .map(function (it) {
+        var t = it.trim();
+        return t ? "<li>" + renderRawInline(t) + "</li>" : "";
+      })
+      .filter(Boolean);
+    if (!items.length) {
+      return "";
+    }
+    return "<" + tag + ' class="bank-live__list">' + items.join("") + "</" + tag + ">";
+  }
+
+  function renderRawMinipageCode(inner) {
+    var code = String(inner || "")
+      .replace(/\\ttfamily\b/g, "")
+      .replace(/\\\\(?:\[[^\]]*\])?/g, "\n")
+      .replace(/\\hspace\*?\s*\{[^{}]*\}/g, "    ")
+      .replace(/\\_/g, "_");
+    var lines = code
+      .split("\n")
+      .map(function (ln) {
+        return ln.replace(/\s+$/, "");
+      });
+    while (lines.length && !lines[0].trim()) {
+      lines.shift();
+    }
+    while (lines.length && !lines[lines.length - 1].trim()) {
+      lines.pop();
+    }
+    var minIndent = Infinity;
+    lines.forEach(function (ln) {
+      if (ln.trim()) {
+        var m = ln.match(/^ */);
+        if (m && m[0].length < minIndent) {
+          minIndent = m[0].length;
+        }
+      }
+    });
+    if (minIndent > 0 && minIndent < Infinity) {
+      lines = lines.map(function (ln) {
+        return ln.slice(minIndent);
+      });
+    }
+    return '<pre class="bank-live__code"><code>' + escapeHtml(lines.join("\n")) + "</code></pre>";
+  }
+
+  function renderRawLatexStemHtml(rawStem, snippets) {
+    var s = String(rawStem || "").replace(/\r\n/g, "\n").trim();
+    if (!s) {
+      return '<span class="muted">Aperçu vide</span>';
+    }
+    // Déplier \qcmoucourt{a}{b} en conservant la forme QCM (a)
+    var qcMatch;
+    var qcRe = /\\qcmoucourt\s*\{/g;
+    while ((qcMatch = qcRe.exec(s)) !== null) {
+      var aBlk = extractBalanced(s, qcMatch.index + qcMatch[0].length - 1);
+      if (!aBlk) {
+        break;
+      }
+      var bIdx = aBlk.end;
+      while (bIdx < s.length && /\s/.test(s[bIdx])) {
+        bIdx += 1;
+      }
+      var bBlk = extractBalanced(s, bIdx);
+      var endPos = bBlk ? bBlk.end : aBlk.end;
+      s = s.slice(0, qcMatch.index) + aBlk.text + s.slice(endPos);
+      qcRe.lastIndex = qcMatch.index + aBlk.text.length;
+    }
+
+    var blocks = [];
+    function stash(html) {
+      var tok = "@@BLK" + blocks.length + "@@";
+      blocks.push(html);
+      return "\n\n" + tok + "\n\n";
+    }
+
+    s = s.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g, function () {
+      return stash('<div class="bank-live__figure">📐 Figure TikZ (utilisez « Aperçu PDF » pour le rendu complet)</div>');
+    });
+    s = s.replace(/\\begin\{tabular\}(?:\[[^\]]*\])?\{[^{}]*\}([\s\S]*?)\\end\{tabular\}/g, function (_m, inner) {
+      return stash(renderRawTable(inner));
+    });
+    s = s.replace(/\\begin\{minipage\}(?:\[[^\]]*\])?\{[^{}]*\}([\s\S]*?)\\end\{minipage\}/g, function (_m, inner) {
+      if (/\\ttfamily\b/.test(inner)) {
+        return stash(renderRawMinipageCode(inner));
+      }
+      return inner;
+    });
+    s = s.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, function (_m, inner) {
+      return stash(renderRawList("ul", inner));
+    });
+    s = s.replace(/\\begin\{enumerate\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{enumerate\}/g, function (_m, inner) {
+      return stash(renderRawList("ol", inner));
+    });
+    s = s.replace(/\\codeSNT\s*\{([^{}]+)\}/g, function (_m, name) {
+      var cleanName = String(name || "").trim();
+      var code = snippets && snippets[cleanName];
+      if (code) {
+        return stash('<pre class="bank-live__code"><code>' + escapeHtml(String(code).replace(/\n+$/, "")) + "</code></pre>");
+      }
+      return stash('<div class="bank-live__figure">🐍 Code Python : <code>' + escapeHtml(cleanName) + ".py</code></div>");
+    });
+    s = s.replace(/\\includegraphics(?:\[[^\]]*\])?\{([^{}]+)\}/g, function (_m, path) {
+      var base = String(path || "").split("/").pop();
+      return stash('<div class="bank-live__figure">🖼️ Image : <code>' + escapeHtml(base) + "</code></div>");
+    });
+    s = s.replace(/\\(?:begin|end)\{center\}/g, "\n");
+
+    var htmlParts = s
+      .split(/\n{2,}/)
+      .map(function (para) {
+        var trimmed = para.trim();
+        if (!trimmed) {
+          return "";
+        }
+        var tokM = /^@@BLK(\d+)@@$/.exec(trimmed);
+        if (tokM) {
+          return blocks[parseInt(tokM[1], 10)] || "";
+        }
+        var rendered = renderRawInline(trimmed).replace(/\n/g, "<br>");
+        return "<p>" + rendered.replace(/@@BLK(\d+)@@/g, function (_m, idx) {
+          return blocks[parseInt(idx, 10)] || "";
+        }) + "</p>";
+      })
+      .filter(Boolean);
+    return htmlParts.join("") || '<span class="muted">Aperçu vide</span>';
+  }
+
   function rewriteElementTheme(latex, theme) {
     var clean = String(theme || "").trim();
     if (!clean || !latex) {
@@ -3339,15 +3546,19 @@
           return FORMAT_LABELS[fmt] || "QCM";
         },
         get liveStemHtml() {
+          if (this.mode === "raw") {
+            return renderRawLatexStemHtml(this._liveParts.stem, this.snippets);
+          }
           return renderRichStemHtml(this._liveParts.stem);
         },
         get liveChoiceRows() {
+          var isRaw = this.mode === "raw";
           return (this._liveParts.choices || []).map(function (c, idx) {
             return {
               key: "lc" + idx,
               mark: c.correct ? "✓" : "○",
               cls: c.correct ? "bank-live__choice bank-live__choice--ok" : "bank-live__choice",
-              html: renderInlineFormatted(c.text || "…"),
+              html: isRaw ? renderRawInline(c.text || "…") : renderInlineFormatted(c.text || "…"),
             };
           });
         },
@@ -3355,13 +3566,14 @@
           return this.liveChoiceRows.length > 0;
         },
         get liveAnswerRows() {
+          var isRaw = this.mode === "raw";
           return (this._liveParts.answers || [])
             .map(function (a, idx) {
               var clean = String(a || "").trim();
               if (!clean) {
                 return null;
               }
-              return { key: "la" + idx, html: renderInlineFormatted(clean) };
+              return { key: "la" + idx, html: isRaw ? renderRawInline(clean) : renderInlineFormatted(clean) };
             })
             .filter(Boolean);
         },
